@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2](https://github.com/medpd/quote-generator/compare/v1.0.1...v1.0.2) (2026-12-22)
+
+
+### Documentation
+
+* update project structure docs and add GitHub hygiene files ([5f68a2a](https://github.com/medpd/quote-generator/commit/5f68a2ad6e5858dd9af19044deb53854bb806318))
+
+
+### Code Refactoring
+
+* extract internal/config, internal/server, and cmd/quote-generator ([f68db45](https://github.com/medpd/quote-generator/commit/f68db45a49984fdb4017b9483f53d9b9274fa347))
+* extract internal/model and internal/importer packages ([c586792](https://github.com/medpd/quote-generator/commit/c58679262bb5255adffc22cfe464369e76f876f3))
+* extract internal/store SQLite persistence package ([def8466](https://github.com/medpd/quote-generator/commit/def8466c21c33ded86b56f637e33de6fd475c953))
+* move HTML templates and static assets into web/ ([dbdb3ce](https://github.com/medpd/quote-generator/commit/dbdb3ce379f2d96fcbd26b18ce9b733d1ad15e34))
+* reorganize project layout into cmd/, internal/, and web/ ([6440a90](https://github.com/medpd/quote-generator/commit/6440a905707f487bc1b379606f4b51ef95531050))
+
 ## [1.0.1](https://github.com/medpd/quote-generator/compare/v1.0.0...v1.0.1) (2026-12-22)
 
 
