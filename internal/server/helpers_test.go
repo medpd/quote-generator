@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -316,21 +316,6 @@ func TestRequirePost(t *testing.T) {
 			t.Errorf("Location = %q, want %q", loc, "/redirect-target")
 		}
 	})
-}
-
-func TestParseLogLevel(t *testing.T) {
-	if parseLogLevel("debug") != slog.LevelDebug {
-		t.Error("expected debug level")
-	}
-	if parseLogLevel("WARN") != slog.LevelWarn {
-		t.Error("expected warn level")
-	}
-	if parseLogLevel("error") != slog.LevelError {
-		t.Error("expected error level")
-	}
-	if parseLogLevel("") != slog.LevelInfo {
-		t.Error("expected default info level")
-	}
 }
 
 func TestFaviconHandler(t *testing.T) {

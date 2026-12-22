@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"database/sql"
@@ -24,7 +24,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	quoteName := strings.TrimSpace(r.FormValue("quote_name"))
 	if quoteName == "" {
-		quoteName = fmt.Sprintf("Oferta - %s", time.Now().In(warsawLoc).Format("2006-01-02 15:04"))
+		quoteName = fmt.Sprintf("Oferta - %s", time.Now().In(app.loc).Format("2006-01-02 15:04"))
 	}
 
 	dbRecords, err := app.store.GetAll(ctx, user.ID)
@@ -106,7 +106,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	var quoteID int64
 	for attempt := 0; attempt < store.MaxQuoteNumberAttempts; attempt++ {
-		quoteNumber := model.GenerateQuoteNumber(user.ID, warsawLoc)
+		quoteNumber := model.GenerateQuoteNumber(user.ID, app.loc)
 		quoteID, err = app.store.SaveQuoteFromDraftTx(ctx, user.ID, quoteName, clientName, quoteNumber, vatRatePct, totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords)
 		if err == nil {
 			break
@@ -354,7 +354,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 
 	for _, q := range quotes {
 		items := itemsByQuote[q.ID]
-		createdStr := q.CreatedAt.In(warsawLoc).Format("2006-01-02 15:04")
+		createdStr := q.CreatedAt.In(app.loc).Format("2006-01-02 15:04")
 		statusStr := quoteStatusLabel(q.Status)
 		versionStr := fmt.Sprintf("v%d", q.Version)
 		vatRateStr := formatPercent(q.VATRate)
@@ -490,7 +490,7 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 
 	activeVATRate := quote.VATRate
 	displayItems, totals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbItems, activeVATRate)
-	validUntil := quote.CreatedAt.In(warsawLoc).AddDate(0, 0, 30)
+	validUntil := quote.CreatedAt.In(app.loc).AddDate(0, 0, 30)
 
 	data := QuotePrintData{
 		Quote:                   quote,

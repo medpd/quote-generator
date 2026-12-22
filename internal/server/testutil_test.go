@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -11,9 +11,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 
+	"github.com/medpd/quote-generator/internal/config"
 	"github.com/medpd/quote-generator/internal/model"
 	"github.com/medpd/quote-generator/internal/store"
 	"github.com/medpd/quote-generator/web"
@@ -21,6 +23,10 @@ import (
 
 func init() {
 	gob.Register(&model.User{})
+}
+
+func testLocation() *time.Location {
+	return config.LoadLocation("")
 }
 
 func approxEqual(a, b float64) bool {
@@ -41,7 +47,7 @@ func newTestDB(t *testing.T) *store.SQLiteRecordStore {
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	s := store.NewSQLiteRecordStore(db, logger, warsawLoc)
+	s := store.NewSQLiteRecordStore(db, logger, testLocation())
 
 	if err := s.Init(context.Background()); err != nil {
 		t.Fatalf("init store: %v", err)
@@ -79,16 +85,16 @@ func seedRecord(t *testing.T, s *store.SQLiteRecordStore, userID int, name, valu
 
 func seedQuote(t *testing.T, s *store.SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
 	t.Helper()
-	id, err := s.CreateQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, warsawLoc), 100.0, 123.0, 20.0, items)
+	id, err := s.CreateQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, testLocation()), 100.0, 123.0, 20.0, items)
 	if err != nil {
 		t.Fatalf("seed quote: %v", err)
 	}
 	return id
 }
 
-func loadTestTemplates(t *testing.T) *template.Template {
+func loadTestTemplates(t *testing.T, loc *time.Location) *template.Template {
 	t.Helper()
-	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
+	tmpl, err := template.New("").Funcs(templateFuncs(loc)).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		t.Fatalf("parse templates: %v", err)
 	}
@@ -97,9 +103,10 @@ func loadTestTemplates(t *testing.T) *template.Template {
 
 func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 	t.Helper()
+	loc := testLocation()
 	s := newTestDB(t)
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	tmpl := loadTestTemplates(t)
+	tmpl := loadTestTemplates(t, loc)
 	cookieStore := newCookieStore(logger)
 
 	app := &Application{
@@ -107,6 +114,7 @@ func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 		store:     s,
 		templates: tmpl,
 		sessions:  cookieStore,
+		loc:       loc,
 	}
 	return app, s
 }

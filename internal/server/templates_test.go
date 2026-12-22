@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"html/template"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestTemplateFuncsAdd(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	add := funcs["add"].(func(int, int) int)
 	tests := []struct{ a, b, want int }{
 		{1, 2, 3},
@@ -25,7 +25,7 @@ func TestTemplateFuncsAdd(t *testing.T) {
 }
 
 func TestTemplateFuncsMul(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	mul := funcs["mul"].(func(float64, float64) float64)
 	tests := []struct{ a, b, want float64 }{
 		{2, 3, 6},
@@ -41,7 +41,7 @@ func TestTemplateFuncsMul(t *testing.T) {
 }
 
 func TestTemplateFuncsNl2br(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	nl2br := funcs["nl2br"].(func(any) template.HTML)
 
 	got := nl2br("line1\nline2")
@@ -69,7 +69,7 @@ func TestTemplateFuncsNl2br(t *testing.T) {
 }
 
 func TestTemplateFuncsActivityLabel(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	activityLabel := funcs["activityLabel"].(func(string) string)
 
 	tests := []struct{ action, want string }{
@@ -90,7 +90,7 @@ func TestTemplateFuncsActivityLabel(t *testing.T) {
 }
 
 func TestTemplateFuncsFormatTime(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	formatTime := funcs["formatTime"].(func(time.Time) string)
 
 	loc, err := time.LoadLocation("Europe/Warsaw")
@@ -122,7 +122,7 @@ func TestTemplateFuncsFormatTime(t *testing.T) {
 }
 
 func TestTemplateFuncsDefault(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	d := funcs["default"].(func(any, any) any)
 
 	if got := d("fallback", ""); got != "fallback" {
@@ -140,7 +140,7 @@ func TestTemplateFuncsDefault(t *testing.T) {
 }
 
 func TestTemplateFuncsStatusLabel(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	statusLabel := funcs["statusLabel"].(func(string) string)
 
 	tests := []struct{ in, want string }{
@@ -158,7 +158,7 @@ func TestTemplateFuncsStatusLabel(t *testing.T) {
 }
 
 func TestTemplateFuncsFormatPercent(t *testing.T) {
-	funcs := templateFuncs()
+	funcs := templateFuncs(testLocation())
 	fp := funcs["formatPercent"].(func(float64) string)
 
 	tests := []struct {

@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"fmt"
@@ -41,7 +41,10 @@ func formatPercent(v float64) string {
 	return strconv.FormatFloat(rounded, 'f', -1, 64)
 }
 
-func templateFuncs() template.FuncMap {
+func templateFuncs(loc *time.Location) template.FuncMap {
+	if loc == nil {
+		loc = time.UTC
+	}
 	return template.FuncMap{
 		"default": func(defValue, value any) any {
 			v := fmt.Sprintf("%v", value)
@@ -77,7 +80,7 @@ func templateFuncs() template.FuncMap {
 		"statusLabel":   quoteStatusLabel,
 		"formatPercent": formatPercent,
 		"formatTime": func(t time.Time) string {
-			return t.In(warsawLoc).Format("02.01.2006 15:04")
+			return t.In(loc).Format("02.01.2006 15:04")
 		},
 	}
 }
