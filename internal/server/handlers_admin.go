@@ -14,9 +14,9 @@ func (app *Application) adminHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := currentUser(r)
+	loc := app.localizer(r)
 	data := AdminPageData{
-		IsAuthenticated: true,
-		IsAdmin:         user.IsAdmin,
+		BasePageData: app.basePageData(r, loc, user),
 	}
 	app.render(w, r, "admin.html", data)
 }
@@ -24,6 +24,7 @@ func (app *Application) adminHandler(w http.ResponseWriter, r *http.Request) {
 func (app *Application) adminUsersHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	users, err := app.store.GetAllUsers(ctx)
 	if err != nil {
@@ -39,8 +40,7 @@ func (app *Application) adminUsersHandler(w http.ResponseWriter, r *http.Request
 	}
 
 	data := AdminUsersData{
-		IsAuthenticated:  true,
-		IsAdmin:          user.IsAdmin,
+		BasePageData:     app.basePageData(r, loc, user),
 		Users:            users,
 		Error:            r.URL.Query().Get("error"),
 		Message:          r.URL.Query().Get("message"),
@@ -52,30 +52,31 @@ func (app *Application) adminUsersHandler(w http.ResponseWriter, r *http.Request
 
 func (app *Application) adminDeleteUserHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/admin/users") {
 		return
 	}
 
 	userID, err := parseFormID(r, "user_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/admin/users", "Nieprawidłowe ID użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_invalid_id"))
 		return
 	}
 
 	loggedInUser := currentUser(r)
 	if loggedInUser.ID == userID {
-		redirectFlash(w, r, "error", "/admin/users", "Nie możesz usunąć własnego konta")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_cannot_delete_self"))
 		return
 	}
 
 	err = app.store.DeleteUser(ctx, userID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to delete user", slog.Int("userID", userID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/admin/users", "Nie udało się usunąć użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_delete_failed"))
 		return
 	}
 
-	redirectFlash(w, r, "message", "/admin/users", "Użytkownik został usunięty")
+	redirectFlash(w, r, "message", "/admin/users", loc.T("admin_users.deleted"))
 }
 
 func (app *Application) adminResetPasswordHandler(w http.ResponseWriter, r *http.Request) {
@@ -83,15 +84,16 @@ func (app *Application) adminResetPasswordHandler(w http.ResponseWriter, r *http
 		return
 	}
 	ctx := r.Context()
+	loc := app.localizer(r)
 
 	userID, err := parseFormID(r, "user_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/admin/users", "Nieprawidłowe ID użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_invalid_id"))
 		return
 	}
 
 	newPassword := r.FormValue("new_password")
-	if msg := validatePassword(newPassword); msg != "" {
+	if msg := validatePasswordForLocale(newPassword, loc); msg != "" {
 		redirectFlash(w, r, "error", "/admin/users", msg)
 		return
 	}
@@ -99,24 +101,24 @@ func (app *Application) adminResetPasswordHandler(w http.ResponseWriter, r *http
 	err = app.store.SetUserPassword(ctx, userID, newPassword)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to reset password", slog.Int("userID", userID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/admin/users", "Nie udało się zresetować hasła")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_reset_failed"))
 		return
 	}
 
-	redirectFlash(w, r, "message", "/admin/users", "Hasło zostało zresetowane")
+	redirectFlash(w, r, "message", "/admin/users", loc.T("admin_users.password_reset"))
 }
 
 func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	switch r.Method {
 	case http.MethodGet:
 		data := AdminPageData{
-			IsAuthenticated: true,
-			IsAdmin:         user.IsAdmin,
-			Error:           r.URL.Query().Get("error"),
-			Message:         r.URL.Query().Get("message"),
+			BasePageData: app.basePageData(r, loc, user),
+			Error:        r.URL.Query().Get("error"),
+			Message:      r.URL.Query().Get("message"),
 		}
 		app.render(w, r, "admin_create_user.html", data)
 	case http.MethodPost:
@@ -125,11 +127,11 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 		isAdmin := r.FormValue("is_admin") == "on"
 
 		if email == "" || password == "" {
-			redirectFlash(w, r, "error", "/admin/users/create", "Adres e-mail i hasło są wymagane")
+			redirectFlash(w, r, "error", "/admin/users/create", loc.T("auth.error_email_password_required"))
 			return
 		}
 
-		if msg := validatePassword(password); msg != "" {
+		if msg := validatePasswordForLocale(password, loc); msg != "" {
 			redirectFlash(w, r, "error", "/admin/users/create", msg)
 			return
 		}
@@ -137,10 +139,10 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 		if err := app.store.CreateUserAdmin(ctx, email, password, isAdmin); err != nil {
 			app.logger.ErrorContext(ctx, "Admin failed to create user", slog.Any("error", err))
 			if strings.Contains(err.Error(), "UNIQUE") {
-				redirectFlash(w, r, "error", "/admin/users/create", "Konto o podanym adresie e-mail już istnieje")
+				redirectFlash(w, r, "error", "/admin/users/create", loc.T("auth.error_email_exists"))
 				return
 			}
-			redirectFlash(w, r, "error", "/admin/users/create", "Nie udało się utworzyć użytkownika")
+			redirectFlash(w, r, "error", "/admin/users/create", loc.T("admin_create.error_failed"))
 			return
 		}
 
@@ -148,10 +150,10 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 		if err != nil {
 			app.logger.ErrorContext(ctx, "Could not retrieve user after admin creation", slog.Any("error", err))
 		} else {
-			app.store.SeedDefaultSettings(ctx, created.ID)
+			app.store.SeedSettings(ctx, created.ID, app.defaultSettingsOverrides(loc))
 		}
 
-		redirectFlash(w, r, "message", "/admin/users", "Użytkownik został utworzony")
+		redirectFlash(w, r, "message", "/admin/users", loc.T("admin_create.created"))
 	default:
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 	}
@@ -160,6 +162,7 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 func (app *Application) adminAllQuotesHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quotes, err := app.store.GetAllQuotesAdmin(ctx)
 	if err != nil {
@@ -169,11 +172,10 @@ func (app *Application) adminAllQuotesHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	data := AdminQuotesData{
-		IsAuthenticated: true,
-		IsAdmin:         user.IsAdmin,
-		Quotes:          quotes,
-		Error:           r.URL.Query().Get("error"),
-		Message:         r.URL.Query().Get("message"),
+		BasePageData: app.basePageData(r, loc, user),
+		Quotes:       quotes,
+		Error:        r.URL.Query().Get("error"),
+		Message:      r.URL.Query().Get("message"),
 	}
 
 	app.render(w, r, "admin_quotes.html", data)
@@ -185,22 +187,23 @@ func (app *Application) adminImportQuoteHandler(w http.ResponseWriter, r *http.R
 	}
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/admin/quotes", "Nieprawidłowe ID oferty")
+		redirectFlash(w, r, "error", "/admin/quotes", loc.T("quotes.error_invalid_id"))
 		return
 	}
 
 	newQuoteID, err := app.store.CopyQuote(ctx, quoteID, user.ID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Admin failed to import quote", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/admin/quotes", "Nie udało się zaimportować oferty")
+		redirectFlash(w, r, "error", "/admin/quotes", loc.T("admin_quotes.error_import_failed"))
 		return
 	}
 
 	app.logger.InfoContext(ctx, "Admin imported quote", slog.Int("originalQuoteID", quoteID), slog.Int64("newQuoteID", newQuoteID), slog.Int("adminID", user.ID))
-	redirectFlash(w, r, "message", "/admin/quotes", "Oferta została zaimportowana")
+	redirectFlash(w, r, "message", "/admin/quotes", loc.T("admin_quotes.imported"))
 }
 
 func (app *Application) adminToggleAdminHandler(w http.ResponseWriter, r *http.Request) {
@@ -208,22 +211,23 @@ func (app *Application) adminToggleAdminHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 	ctx := r.Context()
+	loc := app.localizer(r)
 
 	userID, err := parseFormID(r, "user_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/admin/users", "Nieprawidłowe ID użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_invalid_id"))
 		return
 	}
 
 	loggedInUser := currentUser(r)
 	if loggedInUser.ID == userID {
-		redirectFlash(w, r, "error", "/admin/users", "Nie możesz zmienić własnych uprawnień administratora")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_cannot_toggle_self"))
 		return
 	}
 
 	userToUpdate, err := app.store.GetUserByID(ctx, userID)
 	if err != nil {
-		redirectFlash(w, r, "error", "/admin/users", "Nie znaleziono użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_not_found"))
 		return
 	}
 
@@ -232,11 +236,11 @@ func (app *Application) adminToggleAdminHandler(w http.ResponseWriter, r *http.R
 	err = app.store.UpdateUserAdmin(ctx, *userToUpdate)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to toggle admin status", slog.Int("userID", userID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/admin/users", "Nie udało się zaktualizować użytkownika")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_update_failed"))
 		return
 	}
 
-	redirectFlash(w, r, "message", "/admin/users", "Uprawnienia administratora zostały zaktualizowane")
+	redirectFlash(w, r, "message", "/admin/users", loc.T("admin_users.admin_updated"))
 }
 
 func (app *Application) adminToggleRegistrationHandler(w http.ResponseWriter, r *http.Request) {
@@ -244,18 +248,19 @@ func (app *Application) adminToggleRegistrationHandler(w http.ResponseWriter, r 
 		return
 	}
 	ctx := r.Context()
+	loc := app.localizer(r)
 
 	open := r.FormValue("registration_open") == "on"
 	err := app.store.SetRegistrationOpen(ctx, open)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to toggle registration", slog.Any("error", err))
-		redirectFlash(w, r, "error", "/admin/users", "Nie udało się zmienić statusu rejestracji")
+		redirectFlash(w, r, "error", "/admin/users", loc.T("admin_users.error_registration_failed"))
 		return
 	}
 
-	msg := "Rejestracja została wyłączona"
+	msg := loc.T("admin_users.registration_disabled_msg")
 	if open {
-		msg = "Rejestracja została włączona"
+		msg = loc.T("admin_users.registration_enabled_msg")
 	}
 	redirectFlash(w, r, "message", "/admin/users", msg)
 }

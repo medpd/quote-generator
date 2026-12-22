@@ -1,78 +1,80 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="{{.Lang}}">
     {{template "print_head" .}}
+    {{$L := .L}}
 
     <body class="font-sans">
         <div class="no-print print-toolbar">
-            <a href="/print-quote-alt?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="Przełącz na szablon nowoczesny">
-                Szablon nowoczesny &rarr;
+            {{template "print_lang_switcher" .}}
+            <a href="/print-quote-alt?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="{{$L.T "print.switch_to_modern_tooltip"}}">
+                {{$L.T "print.switch_to_modern"}}
             </a>
             <label class="date-picker-label">
-                <strong>Data wydruku:</strong>
+                <strong>{{$L.T "print.print_date_label"}}</strong>
                 <input type="date" id="print-date-input" />
             </label>
             <label class="date-picker-label">
-                <strong>Ważna do:</strong>
+                <strong>{{$L.T "print.valid_until_label"}}</strong>
                 <input type="date" id="valid-until-input"
                     {{if .ValidUntil}}data-default="{{.ValidUntil.Format "2006-01-02"}}"{{end}} />
             </label>
             <button class="print-button" onclick="window.print()">
-                Drukuj ofertę
+                {{$L.T "print.print_button"}}
             </button>
         </div>
 
         <div class="header">
             <div class="company-info">
                 <h1>
-                    {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
+                    {{default ($L.T "print.default_company_name") .Settings.your_company_name}}
                 </h1>
                 <p>
-                    {{default "Twój Adres" .Settings.your_company_address}}
+                    {{default ($L.T "print.default_company_address") .Settings.your_company_address}}
                 </p>
                 <p>
-                    {{default "twoj.email@example.com" .Settings.your_company_email}}
+                    {{default ($L.T "print.default_company_email") .Settings.your_company_email}}
                 </p>
                 {{if .Settings.your_company_phone}}
                 <p>
-                    Tel: {{.Settings.your_company_phone}}
+                    {{$L.T "print.phone_prefix"}} {{.Settings.your_company_phone}}
                 </p>
                 {{end}}
                 {{if .Settings.your_company_vat_id}}
                 <p>
-                    NIP: {{.Settings.your_company_vat_id}}
+                    {{$L.T "print.vat_id_prefix"}} {{.Settings.your_company_vat_id}}
                 </p>
                 {{end}}
             </div>
 
             <div class="quote-info">
-                <h2>OFERTA</h2>
+                <h2>{{$L.T "print.heading_classic"}}</h2>
                 <p>
-                    <strong>Numer:</strong>
+                    <strong>{{$L.T "print.number_label"}}</strong>
                     {{.Quote.QuoteNumber}}{{if gt .Quote.Version 1}} (v{{.Quote.Version}}){{end}}
                 </p>
                 <p>
-                    <strong>Data:</strong>
+                    <strong>{{$L.T "print.date_label"}}</strong>
                     <span id="print-date"></span>
                 </p>
                 <p>
-                    <strong>Ważna do:</strong>
+                    <strong>{{$L.T "print.valid_until_label"}}</strong>
                     <span id="valid-until-date"></span>
                 </p>
             </div>
         </div>
 
         <div class="bill-to">
-            <h3>Wystawiono dla:</h3>
+            <h3>{{$L.T "print.bill_to_classic"}}</h3>
             <p>
                 <strong>
-                    {{default "Nazwa Firmy Klienta" .Quote.ClientCompanyName}}
+                    {{default ($L.T "print.default_client_name") .Quote.ClientCompanyName}}
                 </strong>
             </p>
         </div>
 
         {{if .Error}}
         <div class="error-message">
-            <strong>Błąd:</strong>
+            <strong>{{$L.T "common.error_prefix"}}</strong>
             {{.Error}}
         </div>
         {{end}} {{if .Items}}
@@ -82,7 +84,7 @@
             <p>{{nl2br .Settings.quote_footer}}</p>
             {{if .Settings.quote_payment_details}}
             <p>
-                <strong>Dane do płatności:</strong>
+                <strong>{{$L.T "print.payment_details_classic"}}</strong>
                 {{nl2br .Settings.quote_payment_details}}
             </p>
             {{end}}
@@ -90,7 +92,7 @@
 
         {{else}}
         <div class="no-records-message">
-            <h3>Brak pozycji w tej ofercie.</h3>
+            <h3>{{$L.T "print.no_items"}}</h3>
         </div>
         {{end}}
 

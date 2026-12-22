@@ -98,7 +98,7 @@ func (app *Application) rateLimitAuthPost(next http.HandlerFunc) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && app.authLimiter != nil && !app.authLimiter.Allow(clientIP(r)) {
 			w.Header().Set("Retry-After", "60")
-			http.Error(w, "Zbyt wiele prób. Spróbuj ponownie za kilka minut.", http.StatusTooManyRequests)
+			http.Error(w, app.localizer(r).T("error.too_many_requests"), http.StatusTooManyRequests)
 			return
 		}
 		next(w, r)

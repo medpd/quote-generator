@@ -1,42 +1,45 @@
 <!-- signup.html -->
 <!DOCTYPE html>
-<html lang="pl" class="light">
+<html lang="{{.Lang}}" class="light">
 <head>
-{{template "head" "Rejestracja - Generator Ofert"}}
+{{template "head" (.L.T "auth.signup_title")}}
 </head>
 <body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white flex items-center justify-center h-screen transition-colors duration-300">
     <div class="w-full max-w-md p-8 space-y-8 bg-white dark:bg-gray-800 rounded-xl shadow-lg">
+        <div class="text-right">
+            {{template "lang_switcher" .}}
+        </div>
         <div class="text-center">
             <svg class="mx-auto h-12 w-auto text-primary dark:text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
             </svg>
-            <h1 class="text-3xl font-bold mt-4 text-gray-900 dark:text-white">Utwórz konto</h1>
-            <p class="text-gray-500 dark:text-gray-400 mt-2">Dołącz i zacznij generować oferty</p>
+            <h1 class="text-3xl font-bold mt-4 text-gray-900 dark:text-white">{{.L.T "auth.signup_heading"}}</h1>
+            <p class="text-gray-500 dark:text-gray-400 mt-2">{{.L.T "auth.signup_subtitle"}}</p>
         </div>
 
         <form method="POST" action="/signup" class="space-y-6">
             {{if .Error}}
                 <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded dark:bg-red-900/20 dark:border-red-700 dark:text-red-300" role="alert">
-                    <strong class="font-bold">Błąd:</strong>
+                    <strong class="font-bold">{{.L.T "common.error_prefix"}}</strong>
                     <span class="block sm:inline">{{.Error}}</span>
                 </div>
             {{end}}
             <div>
-                <label for="email" class="text-sm font-bold text-gray-700 dark:text-gray-400 block mb-2">Adres e-mail</label>
-                <input class="w-full p-3 bg-white dark:bg-gray-700 rounded-lg border border-gray-300 dark:border-gray-600 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white placeholder-gray-400" id="email" type="email" name="email" required placeholder="twoj@example.com">
+                <label for="email" class="text-sm font-bold text-gray-700 dark:text-gray-400 block mb-2">{{.L.T "auth.email_label"}}</label>
+                <input class="w-full p-3 bg-white dark:bg-gray-700 rounded-lg border border-gray-300 dark:border-gray-600 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white placeholder-gray-400" id="email" type="email" name="email" required placeholder="{{.L.T "auth.email_placeholder"}}">
             </div>
             <div>
-                <label for="password" class="text-sm font-bold text-gray-700 dark:text-gray-400 block mb-2">Hasło</label>
+                <label for="password" class="text-sm font-bold text-gray-700 dark:text-gray-400 block mb-2">{{.L.T "auth.password_label"}}</label>
                 <input class="w-full p-3 bg-white dark:bg-gray-700 rounded-lg border border-gray-300 dark:border-gray-600 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white placeholder-gray-400" id="password" type="password" name="password" required minlength="8" maxlength="72" placeholder="••••••••">
             </div>
             <div>
                 <button class="w-full bg-primary hover:opacity-90 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:shadow-outline transition duration-300" type="submit">
-                    Zarejestruj się
+                    {{.L.T "auth.signup_submit"}}
                 </button>
             </div>
             <p class="text-center text-sm text-gray-500 dark:text-gray-400">
-                Masz już konto?
-                <a class="font-medium text-primary hover:opacity-80" href="/login">Zaloguj się</a>
+                {{.L.T "auth.has_account"}}
+                <a class="font-medium text-primary hover:opacity-80" href="/login">{{.L.T "auth.login_link"}}</a>
             </p>
         </form>
     </div>

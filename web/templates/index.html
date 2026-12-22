@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="pl" class="light">
+<html lang="{{.Lang}}" class="light">
 <head>
-{{template "head" "Zarządzanie rekordami - Generator Ofert"}}
+{{template "head" (.L.T "editor.title")}}
 </head>
 <body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
     {{template "navbar" .}}
+    {{$L := .L}}
     <div class="container mx-auto px-6 py-8">
-        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">Aktualny projekt oferty</h1>
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">{{$L.T "editor.heading"}}</h1>
 
         {{if .Error}}
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
@@ -19,37 +20,39 @@
             </div>
         {{end}}
 
-        {{$activeVAT := formatPercent .VATRatePercent}}
+        {{$rawVAT := formatPercent .VATRatePercent}}
+        {{$displayVAT := $L.Percent .VATRatePercent}}
+        {{$inputVAT := $L.PercentValue .VATRatePercent}}
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-3.5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 mr-1">Stawka VAT dla tej oferty:</span>
+                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 mr-1">{{$L.T "editor.vat_label"}}</span>
                 <form method="POST" action="/draft-vat" class="inline">
                     {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
                     <input type="hidden" name="vat_rate" value="23">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "23"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">23%</button>
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "23"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">23{{$L.Format.PercentSpace}}%</button>
                 </form>
                 <form method="POST" action="/draft-vat" class="inline">
                     {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
                     <input type="hidden" name="vat_rate" value="8">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "8"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">8%</button>
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "8"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">8{{$L.Format.PercentSpace}}%</button>
                 </form>
                 <form method="POST" action="/draft-vat" class="inline">
                     {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
                     <input type="hidden" name="vat_rate" value="5">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "5"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">5%</button>
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "5"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">5{{$L.Format.PercentSpace}}%</button>
                 </form>
                 <form method="POST" action="/draft-vat" class="inline">
                     {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
                     <input type="hidden" name="vat_rate" value="0">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "0"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">0%</button>
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "0"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">0{{$L.Format.PercentSpace}}%</button>
                 </form>
             </div>
             <form method="POST" action="/draft-vat" class="flex items-center gap-2">
                 {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                <label for="draft-vat-rate" class="text-xs text-gray-500 dark:text-gray-400">Własna (%):</label>
-                <input type="number" id="draft-vat-rate" name="vat_rate" step="0.01" min="0" max="100" value="{{$activeVAT}}" required
+                <label for="draft-vat-rate" class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.vat_custom_label"}}</label>
+                <input type="text" inputmode="decimal" autocomplete="off" id="draft-vat-rate" name="vat_rate" value="{{$inputVAT}}" required
                        class="w-24 px-2.5 py-1 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                <button type="submit" class="px-3 py-1 text-xs font-medium bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors">Zastosuj</button>
+                <button type="submit" class="px-3 py-1 text-xs font-medium bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors">{{$L.T "common.apply"}}</button>
             </form>
         </div>
 
@@ -57,18 +60,18 @@
         <div id="excel-import-section" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 mb-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-base font-semibold text-gray-800 dark:text-gray-200">Importuj pozycje z Excela (.xlsx / .xlsm)</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Obsługuje arkusze z kalkulatora ofertowego (np. zakładka „Kalkulator”) oraz standardowe tabele z cenami.</p>
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-gray-200">{{$L.T "editor.import_heading"}}</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.import_desc"}}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <input type="file" id="excel-import-file" accept=".xlsx,.xlsm" class="hidden">
                     <label for="excel-import-file" id="excel-import-trigger"
                            class="cursor-pointer px-4 py-2 text-sm font-medium bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
-                        Wybierz plik Excel
+                        {{$L.T "editor.import_choose_file"}}
                     </label>
                     <a href="/import/template.xlsx"
                        class="px-3 py-2 text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                        Pobierz szablon .xlsx
+                        {{$L.T "editor.import_download_template"}}
                     </a>
                 </div>
             </div>
@@ -79,19 +82,19 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-3">
                         <span id="excel-import-filename" class="text-sm font-semibold text-gray-800 dark:text-gray-200"></span>
-                        <label for="excel-import-sheet" class="text-xs text-gray-500 dark:text-gray-400">Arkusz:</label>
+                        <label for="excel-import-sheet" class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.import_sheet_label"}}</label>
                         <select id="excel-import-sheet"
                                 class="px-2.5 py-1 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary"></select>
                         <span id="excel-import-layout" class="text-xs text-gray-500 dark:text-gray-400"></span>
                     </div>
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
                         <input type="checkbox" id="excel-import-replace" class="rounded border-gray-300 dark:border-gray-600">
-                        <span>Zastąp obecne pozycje w projekcie</span>
+                        <span>{{$L.T "editor.import_replace_draft"}}</span>
                     </label>
                 </div>
 
                 <div id="excel-import-empty" class="hidden text-sm text-gray-600 dark:text-gray-400 py-3">
-                    W wybranym arkuszu nie znaleziono pozycji z nazwą i dodatnią ceną. Spróbuj wybrać inny arkusz powyżej.
+                    {{$L.T "editor.import_empty"}}
                 </div>
 
                 <div id="excel-import-table-wrap" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-md">
@@ -99,17 +102,17 @@
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
                                 <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                                    <input type="checkbox" id="excel-select-all" checked aria-label="Zaznacz wszystkie pozycje">
+                                    <input type="checkbox" id="excel-select-all" checked aria-label="{{$L.T "editor.import_select_all_aria"}}">
                                 </th>
-                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Wiersz</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Nazwa</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Cena jdn. netto</th>
-                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Marża %</th>
-                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Ilość</th>
-                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Gwarancja</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Komentarz</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Netto + marża</th>
-                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Brutto (VAT {{$activeVAT}}%)</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_row"}}</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_name"}}</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_unit_net"}}</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_markup"}}</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_qty"}}</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_warranty"}}</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_comments"}}</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_net_markup"}}</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.Tf "editor.import_col_gross_vat" $displayVAT}}</th>
                             </tr>
                         </thead>
                         <tbody id="excel-import-tbody" class="divide-y divide-gray-200 dark:divide-gray-700 text-sm"></tbody>
@@ -121,11 +124,11 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <button type="button" id="excel-import-confirm"
                             class="px-4 py-2 text-sm font-medium bg-success text-white rounded-md hover:opacity-90 transition-opacity">
-                        Importuj zaznaczone
+                        {{$L.T "editor.import_confirm"}}
                     </button>
                     <button type="button" id="excel-import-cancel"
                             class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
-                        Anuluj
+                        {{$L.T "common.cancel"}}
                     </button>
                 </div>
             </div>
@@ -134,156 +137,156 @@
 
         {{if .EditRecord}}
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Edytuj rekord</h3>
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.edit_heading"}}</h3>
                 <form method="POST" action="/update" class="space-y-4">
                     <input type="hidden" name="id" value="{{.EditRecord.ID}}">
                     <input type="hidden" name="value_source" value="">
 
                     <div>
-                        <label for="name-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Nazwa:</label>
+                        <label for="name-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
                         <input type="text" id="name-edit" name="name" value="{{.EditRecord.Name}}" required
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label for="value-net-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Netto):</label>
-                            <input type="text" inputmode="decimal" autocomplete="off" id="value-net-edit" name="value_net" value="{{printf "%.2f" .EditRecord.Value}}"
-                                   placeholder="np. 1 250,00"
+                            <label for="value-net-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-net-edit" name="value_net" value="{{$L.InputNumber .EditRecord.Value}}"
+                                   placeholder="{{$L.T "editor.field_net_placeholder"}}"
                                    class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                         </div>
                         <div>
-                            <label for="value-gross-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Brutto - z VAT {{$activeVAT}}%):</label>
-                            <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-edit" name="value_gross" value="{{printf "%.2f" .EditRecord.UnitBaseValueWithVAT}}"
-                                   placeholder="np. 1 537,50"
+                            <label for="value-gross-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-edit" name="value_gross" value="{{$L.InputNumber .EditRecord.UnitBaseValueWithVAT}}"
+                                   placeholder="{{$L.T "editor.field_gross_placeholder"}}"
                                    class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                         </div>
                     </div>
                     <div>
-                        <label for="quantity-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Ilość:</label>
+                        <label for="quantity-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
                         <input type="number" id="quantity-edit" name="quantity" value="{{.EditRecord.Quantity}}" required
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <div>
-                        <label for="markup-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Marża (%):</label>
-                        <input type="number" step="0.01" id="markup-edit" name="markup" value="{{printf "%.2f" .EditRecord.Markup}}"
+                        <label for="markup-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
+                        <input type="text" inputmode="decimal" autocomplete="off" id="markup-edit" name="markup" value="{{$L.InputNumber .EditRecord.Markup}}"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <div>
-                        <label for="gwarancja-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Gwarancja:</label>
+                        <label for="gwarancja-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
                         <input type="text" id="gwarancja-edit" name="gwarancja" list="gwarancja-options" value="{{.EditRecord.Gwarancja}}"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
-                               placeholder="Wybierz lub wpisz np. 36 mies">
+                               placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
                     </div>
                     <div>
-                        <label for="comments-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Komentarz:</label>
+                        <label for="comments-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
                         <textarea id="comments-edit" name="comments" rows="2"
                                   class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
                     </div>
                     <div class="flex gap-3">
                         <button type="submit"
                                 class="px-4 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity">
-                            Zaktualizuj rekord
+                            {{$L.T "editor.submit_update"}}
                         </button>
                         <a href="/new"
                            class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
-                            Anuluj
+                            {{$L.T "common.cancel"}}
                         </a>
                     </div>
                 </form>
             </div>
         {{else}}
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Dodaj nowy rekord</h3>
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.add_heading"}}</h3>
                 <form method="POST" action="/add" class="space-y-4">
                     <input type="hidden" name="value_source" value="">
                     <div>
-                        <label for="name-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Nazwa:</label>
+                        <label for="name-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
                         <input type="text" id="name-add" name="name" required
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label for="value-net-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Netto):</label>
+                            <label for="value-net-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-net-add" name="value_net"
-                                   placeholder="np. 1 250,00"
+                                   placeholder="{{$L.T "editor.field_net_placeholder"}}"
                                    class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Wprowadź wartość netto *lub* brutto (akceptowane spacje, przecinki i „zł”).</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.field_net_hint"}}</p>
                         </div>
                         <div>
-                            <label for="value-gross-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Brutto - z VAT {{$activeVAT}}%):</label>
+                            <label for="value-gross-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-add" name="value_gross"
-                                   placeholder="np. 1 537,50"
+                                   placeholder="{{$L.T "editor.field_gross_placeholder"}}"
                                    class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Druga wartość zostanie obliczona.</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.field_gross_hint"}}</p>
                         </div>
                     </div>
                     <div>
-                        <label for="quantity-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Ilość:</label>
+                        <label for="quantity-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
                         <input type="number" id="quantity-add" name="quantity" value="1" required
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <div>
-                        <label for="markup-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Marża (%):</label>
-                        <input type="number" step="0.01" id="markup-add" name="markup" value="0.00"
+                        <label for="markup-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
+                        <input type="text" inputmode="decimal" autocomplete="off" id="markup-add" name="markup" value="{{$L.InputNumber 0}}"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <div>
-                        <label for="gwarancja-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Gwarancja:</label>
+                        <label for="gwarancja-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
                         <input type="text" id="gwarancja-add" name="gwarancja" list="gwarancja-options"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
-                               placeholder="Wybierz lub wpisz np. 36 mies">
+                               placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
                     </div>
                     <div>
-                        <label for="comments-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Komentarz:</label>
+                        <label for="comments-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
                         <textarea id="comments-add" name="comments" rows="2"
                                   class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
                     </div>
                     <button type="submit"
                             class="px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
-                        Dodaj rekord
+                        {{$L.T "editor.submit_add"}}
                     </button>
                 </form>
             </div>
         {{end}}
 
         <datalist id="gwarancja-options">
-            <option value="6 mies">
-            <option value="12 mies">
-            <option value="24 mies">
-            <option value="36 mies">
+            <option value="{{$L.T "editor.warranty_opt_6"}}">
+            <option value="{{$L.T "editor.warranty_opt_12"}}">
+            <option value="{{$L.T "editor.warranty_opt_24"}}">
+            <option value="{{$L.T "editor.warranty_opt_36"}}">
         </datalist>
 
         {{if .Records}}
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden mb-8">
                 <div class="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700">
-                    <span class="text-xs text-gray-500 dark:text-gray-400">Przeciągnij wiersze myszką, aby zmienić kolejność pozycji</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.drag_hint"}}</span>
                     <span id="reorder-status" class="text-xs font-medium" aria-live="polite"></span>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
-                                <th class="px-3 py-3 w-10 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider" aria-label="Kolejność"></th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Lp.</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Nazwa</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Komentarz</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Wartość jednostkowa (Netto)</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Wartość jednostkowa (Brutto z VAT)</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Marża %</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Ilość</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Gwarancja</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita wartość (Netto)</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita + Marża</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita + Marża + VAT</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Akcje</th>
+                                <th class="px-3 py-3 w-10 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider" aria-label="{{$L.T "editor.drag_aria"}}"></th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_pos"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_name"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_comments"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_unit_net"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_unit_gross"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_markup"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_qty"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_warranty"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_net"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_net_markup"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_gross"}}</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_actions"}}</th>
                             </tr>
                         </thead>
                         <tbody id="records-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
                             {{range $index, $rec := .Records}}
                             <tr draggable="true" data-record-id="{{$rec.ID}}" class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="px-3 py-4 text-center text-gray-400 dark:text-gray-500 drag-handle" title="Przeciągnij, aby zmienić kolejność">
+                                <td class="px-3 py-4 text-center text-gray-400 dark:text-gray-500 drag-handle" title="{{$L.T "editor.drag_tooltip"}}">
                                     <svg class="inline-block w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                         <circle cx="5.5" cy="3.5" r="1.25"/>
                                         <circle cx="10.5" cy="3.5" r="1.25"/>
@@ -295,24 +298,23 @@
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400 row-position">{{add $index 1}}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$rec.Name}}</td>
-                                <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 comment-cell cursor-pointer" title="Kliknij, aby rozwinąć lub zwinąć komentarz">{{$rec.Comments}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.Value}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.UnitBaseValueWithVAT}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.Markup}}%</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$rec.Quantity}}</td>
+                                <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 comment-cell cursor-pointer" title="{{$L.T "editor.comment_tooltip"}}">{{$rec.Comments}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number $rec.Value}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number $rec.UnitBaseValueWithVAT}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.PercentFixed $rec.Markup}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Int $rec.Quantity}}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$rec.Gwarancja}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValue}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValueWithMarkup}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValueWithVAT}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValue}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValueWithMarkup}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValueWithVAT}}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm space-x-4">
                                     <a href="/edit?id={{$rec.ID}}"
-                                       class="text-primary hover:opacity-80 font-medium">Edytuj</a>
-                                    <form method="POST" action="/delete" class="inline">
+                                       class="text-primary hover:opacity-80 font-medium">{{$L.T "common.edit"}}</a>
+                                    <form method="POST" action="/delete" class="inline" data-confirm="{{$L.T "editor.delete_item_confirm"}}">
                                         <input type="hidden" name="id" value="{{$rec.ID}}">
                                         <button type="submit"
-                                                onclick="return confirm('Czy na pewno?')"
                                                 class="text-danger hover:opacity-80 font-medium">
-                                            Usuń
+                                            {{$L.T "common.delete"}}
                                         </button>
                                     </form>
                                 </td>
@@ -321,23 +323,23 @@
                         </tbody>
                         <tfoot class="bg-gray-100 dark:bg-gray-800/80 font-bold text-gray-800 dark:text-gray-200">
                             <tr>
-                                <td colspan="9" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Całkowita wartość netto:</td>
-                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValue}}</td>
+                                <td colspan="9" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_net"}}</td>
+                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValue}}</td>
                                 <td colspan="3"></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Marża:</td>
-                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalMarkup}}</td>
+                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_markup"}}</td>
+                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalMarkup}}</td>
                                 <td colspan="2"></td>
                             </tr>
                             <tr>
-                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Wartość netto + marża:</td>
-                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValueWithMarkup}}</td>
+                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_net_markup"}}</td>
+                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValueWithMarkup}}</td>
                                 <td colspan="2"></td>
                             </tr>
                             <tr class="text-base">
-                                <td colspan="11" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Całkowita wartość brutto (z marżą i VAT {{$activeVAT}}%):</td>
-                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValueWithVAT}}</td>
+                                <td colspan="11" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.Tf "editor.total_gross" $displayVAT}}</td>
+                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValueWithVAT}}</td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -346,53 +348,53 @@
             </div>
 
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Zapisz bieżący projekt</h3>
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.save_heading"}}</h3>
                 {{if .EditingQuoteID}}
                 <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 px-4 py-3 rounded mb-4 text-sm">
-                    Edytujesz ofertę <strong>#{{.EditingQuoteID}}</strong> (v{{.EditingQuoteVersion}}) — zapisanie bez zmiany nazwy utworzy nową wersję <strong>v{{add .EditingQuoteVersion 1}}</strong> o tym samym ID. Zmiana nazwy utworzy zupełnie nową ofertę.
+                    {{$L.T "editor.editing_banner_part1"}} <strong>#{{.EditingQuoteID}}</strong> (v{{.EditingQuoteVersion}}) {{$L.T "editor.editing_banner_part2"}} <strong>v{{add .EditingQuoteVersion 1}}</strong> {{$L.T "editor.editing_banner_part3"}}
                 </div>
                 {{end}}
                 <form action="/save-quote" method="post" class="flex flex-col md:flex-row md:items-end gap-3">
-                    <input type="hidden" name="vat_rate" value="{{$activeVAT}}">
+                    <input type="hidden" name="vat_rate" value="{{$rawVAT}}">
                     <div class="flex-grow w-full">
-                        <label for="client_company_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Nazwa firmy klienta:</label>
+                        <label for="client_company_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.client_company_label"}}</label>
                         <input type="text" id="client_company_name" name="client_company_name" value="{{.ClientCompanyName}}"
-                               placeholder="Nazwa firmy klienta"
+                               placeholder="{{$L.T "editor.client_company_placeholder"}}"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <div class="flex-grow w-full">
-                        <label for="quote_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Nazwa / Referencja oferty:</label>
-                        <input type="text" id="quote_name" name="quote_name" value="{{.QuoteName}}" placeholder="Opcjonalnie (np. Oferta #123, Projekt Alpha)"
+                        <label for="quote_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.quote_name_label"}}</label>
+                        <input type="text" id="quote_name" name="quote_name" value="{{.QuoteName}}" placeholder="{{$L.T "editor.quote_name_placeholder"}}"
                                class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                     </div>
                     <button type="submit"
                             class="px-6 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap w-full md:w-auto">
-                        💾 Zapisz jako ofertę
+                        💾 {{$L.T "editor.save_quote_btn"}}
                     </button>
                 </form>
-                <form action="/clear-draft" method="post" class="mt-3" onsubmit="return confirm('Wyczyścić cały bieżący projekt? Tej operacji nie można cofnąć.')">
+                <form action="/clear-draft" method="post" class="mt-3" data-confirm="{{$L.T "editor.clear_draft_confirm"}}">
                     <button type="submit"
                             class="px-4 py-2 bg-danger text-white rounded-md hover:opacity-90 transition-opacity text-sm">
-                        🗑️ Wyczyść projekt
+                        🗑️ {{$L.T "editor.clear_draft_btn"}}
                     </button>
                 </form>
             </div>
 
         {{else}}
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-8 text-center shadow-sm">
-                <p class="text-lg text-gray-700 dark:text-gray-300">Brak rekordów w bieżącym projekcie.</p>
-                <p class="mt-4 text-gray-600 dark:text-gray-400">Dodaj rekordy powyżej lub <a href="/quotes" class="text-primary hover:underline">załaduj zapisaną ofertę</a>.</p>
+                <p class="text-lg text-gray-700 dark:text-gray-300">{{$L.T "editor.empty_draft"}}</p>
+                <p class="mt-4 text-gray-600 dark:text-gray-400">{{$L.T "editor.empty_draft_prefix"}} <a href="/quotes" class="text-primary hover:underline">{{$L.T "editor.empty_draft_link"}}</a>.</p>
             </div>
         {{end}}
 
         {{if .Activity}}
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Ostatnia aktywność</h3>
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.activity_heading"}}</h3>
                 <ul class="space-y-2">
                     {{range .Activity}}
                     <li class="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
-                        <span class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{formatTime .CreatedAt}}</span>
-                        <span class="font-medium">{{activityLabel .Action}}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{$L.DateTime .CreatedAt}}</span>
+                        <span class="font-medium">{{$L.ActivityLabel .Action}}</span>
                         <span class="text-gray-600 dark:text-gray-400">{{.Detail}}</span>
                     </li>
                     {{end}}
@@ -404,6 +406,50 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const vatBps = Math.round({{ .VATRatePercent }} * 100);
+            const I18N = {{.JSConfig}};
+            const S = (I18N && I18N.strings) || {};
+
+            const fmtStr = (tmpl, ...args) => {
+                let idx = 0;
+                return String(tmpl || '').replace(/%s/g, () => (idx < args.length ? String(args[idx++]) : ''));
+            };
+
+            const groupIntStr = (digits) => {
+                const sep = I18N.thousandsSep || '';
+                const minDigits = I18N.minGroupingDigits || 4;
+                if (!sep || digits.length < minDigits || digits.length <= 3) return digits;
+                return digits.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+            };
+
+            const splitFixed2 = (val) => {
+                let n = Number(val);
+                if (!Number.isFinite(n)) n = 0;
+                const rounded = Math.round(n * 100);
+                if (rounded === 0) return { neg: false, intPart: '0', fracPart: '00' };
+                const neg = rounded < 0;
+                const fixed = (Math.abs(rounded) / 100).toFixed(2);
+                const [intPart, fracPart] = fixed.split('.');
+                return { neg, intPart, fracPart };
+            };
+
+            const formatInputNumber = (val) => {
+                const { neg, intPart, fracPart } = splitFixed2(val);
+                return (neg ? '-' : '') + intPart + (I18N.decimalSep || '.') + fracPart;
+            };
+
+            const formatDisplayNumber = (val) => {
+                const { neg, intPart, fracPart } = splitFixed2(val);
+                return (neg ? '-' : '') + groupIntStr(intPart) + (I18N.decimalSep || '.') + fracPart;
+            };
+
+            const formatDisplayPercent = (val) => {
+                return formatDisplayNumber(val) + (I18N.percentSpace || '') + '%';
+            };
+
+            const formatDisplayInt = (val) => {
+                const n = Math.trunc(Number(val) || 0);
+                return (n < 0 ? '-' : '') + groupIntStr(String(Math.abs(n)));
+            };
 
             // --- Calculation Logic ---
             function setupCalculation(form) {
@@ -521,7 +567,7 @@
                         if (Number.isFinite(netValue) && netValue >= 0) {
                             const netGrosze = Math.round(netValue * 100);
                             const grossGrosze = Math.floor((netGrosze * (10000 + vatBps) + 5000) / 10000);
-                            grossInput.value = (grossGrosze / 100).toFixed(2);
+                            grossInput.value = formatInputNumber(grossGrosze / 100);
                             grossInput.classList.add('js-calculating');
                             if (sourceInput) sourceInput.value = 'net';
                         } else {
@@ -542,7 +588,7 @@
                             const grossGrosze = Math.round(grossValue * 100);
                             const den = 10000 + vatBps;
                             const netGrosze = Math.floor((grossGrosze * 10000 + Math.floor(den / 2)) / den);
-                            netInput.value = (netGrosze / 100).toFixed(2);
+                            netInput.value = formatInputNumber(netGrosze / 100);
                             netInput.classList.add('js-calculating');
                             if (sourceInput) sourceInput.value = 'gross';
                         } else {
@@ -595,7 +641,7 @@
 
                     if (lastEdited === 'gross' && grossRaw !== '') {
                         if (!isValidGrossPrice(parseAmount(grossRaw))) {
-                            grossInput.setCustomValidity('Wprowadź poprawną cenę brutto (np. 120,50 lub 1 200,00 zł).');
+                            grossInput.setCustomValidity(S.invalidGross || '');
                             grossInput.reportValidity();
                             e.preventDefault();
                             return;
@@ -603,7 +649,7 @@
                         calculateNet();
                     } else if (lastEdited === 'net' && netRaw !== '') {
                         if (!isValidNetPrice(parseAmount(netRaw))) {
-                            netInput.setCustomValidity('Wprowadź poprawną cenę netto (np. 120,50 lub 1 200,00 zł).');
+                            netInput.setCustomValidity(S.invalidNet || '');
                             netInput.reportValidity();
                             e.preventDefault();
                             return;
@@ -611,20 +657,20 @@
                         calculateGross();
                     } else if (netRaw !== '') {
                         if (!isValidNetPrice(parseAmount(netRaw))) {
-                            netInput.setCustomValidity('Wprowadź poprawną cenę netto (np. 120,50 lub 1 200,00 zł).');
+                            netInput.setCustomValidity(S.invalidNet || '');
                             netInput.reportValidity();
                             e.preventDefault();
                             return;
                         }
                     } else if (grossRaw !== '') {
                         if (!isValidGrossPrice(parseAmount(grossRaw))) {
-                            grossInput.setCustomValidity('Wprowadź poprawną cenę brutto (np. 120,50 lub 1 200,00 zł).');
+                            grossInput.setCustomValidity(S.invalidGross || '');
                             grossInput.reportValidity();
                             e.preventDefault();
                             return;
                         }
                     } else {
-                        netInput.setCustomValidity('Wprowadź wartość netto lub brutto.');
+                        netInput.setCustomValidity(S.valueRequired || '');
                         netInput.reportValidity();
                         e.preventDefault();
                     }
@@ -763,13 +809,13 @@
                         if (!resp.ok) {
                             throw new Error('HTTP ' + resp.status);
                         }
-                        showStatus('Zapisano kolejność', false);
+                        showStatus(S.reorderSaved || '', false);
                     } catch (err) {
                         if (previousOrder) {
                             previousOrder.forEach(r => tbody.appendChild(r));
                             updateRowNumbers();
                         }
-                        showStatus('Nie udało się zapisać kolejności', true);
+                        showStatus(S.reorderFailed || '', true);
                     }
                 });
 
@@ -830,8 +876,8 @@
                 const updateConfirmLabel = () => {
                     const checked = previewTbody.querySelectorAll('input.excel-row-check:checked').length;
                     confirmBtn.textContent = checked > 0
-                        ? 'Importuj zaznaczone (' + checked + ')'
-                        : 'Importuj zaznaczone';
+                        ? fmtStr(S.importConfirmCount, formatDisplayInt(checked))
+                        : (S.importConfirm || '');
                     confirmBtn.disabled = checked === 0;
                     confirmBtn.classList.toggle('opacity-50', checked === 0);
                 };
@@ -850,9 +896,9 @@
                     }
 
                     const layoutLabels = {
-                        kalkulator: 'Format: Kalkulator ofertowy',
-                        table: 'Format: Tabela ofertowa',
-                        none: 'Nie rozpoznano tabeli cen',
+                        kalkulator: S.importLayoutKalkulator || '',
+                        table: S.importLayoutTable || '',
+                        none: S.importLayoutNone || '',
                     };
                     layoutEl.textContent = layoutLabels[sheet.layout] || '';
 
@@ -890,15 +936,15 @@
                                 tr.appendChild(td);
                             };
 
-                            addCell(String(item.row_number), 'px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400');
+                            addCell(formatDisplayInt(item.row_number), 'px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400');
                             addCell(item.name, 'px-4 py-2 font-medium text-gray-900 dark:text-gray-100');
-                            addCell(Number(item.value_net).toFixed(2));
-                            addCell(Number(item.markup).toFixed(2) + '%', 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
-                            addCell(String(item.quantity), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
+                            addCell(formatDisplayNumber(item.value_net));
+                            addCell(formatDisplayPercent(item.markup), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
+                            addCell(formatDisplayInt(item.quantity), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
                             addCell(item.gwarancja || '—', 'px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400');
                             addCell(item.comments || '—', 'px-4 py-2 text-gray-600 dark:text-gray-400');
-                            addCell(Number(item.line_total_net).toFixed(2), 'px-4 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100');
-                            addCell(Number(item.line_total_gross).toFixed(2), 'px-4 py-2 whitespace-nowrap font-bold text-gray-900 dark:text-gray-100');
+                            addCell(formatDisplayNumber(item.line_total_net), 'px-4 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100');
+                            addCell(formatDisplayNumber(item.line_total_gross), 'px-4 py-2 whitespace-nowrap font-bold text-gray-900 dark:text-gray-100');
 
                             previewTbody.appendChild(tr);
                         });
@@ -909,19 +955,19 @@
                     if (skipped.length > 0) {
                         const title = document.createElement('div');
                         title.className = 'font-semibold mb-1';
-                        title.textContent = 'Pominięte wiersze (' + skipped.length + '):';
+                        title.textContent = fmtStr(S.importSkippedTitle, formatDisplayInt(skipped.length));
                         skippedBox.appendChild(title);
 
                         const list = document.createElement('ul');
                         list.className = 'space-y-1';
                         skipped.slice(0, 10).forEach(sk => {
                             const li = document.createElement('li');
-                            li.textContent = 'Wiersz ' + sk.row_number + (sk.name ? ' (' + sk.name + ')' : '') + ': ' + sk.reason;
+                            li.textContent = fmtStr(S.importSkippedRow, formatDisplayInt(sk.row_number)) + (sk.name ? ' (' + sk.name + ')' : '') + ': ' + sk.reason;
                             list.appendChild(li);
                         });
                         if (skipped.length > 10) {
                             const li = document.createElement('li');
-                            li.textContent = '... oraz ' + (skipped.length - 10) + ' więcej.';
+                            li.textContent = fmtStr(S.importSkippedMore, formatDisplayInt(skipped.length - 10));
                             list.appendChild(li);
                         }
                         skippedBox.appendChild(list);
@@ -937,7 +983,7 @@
 
                     showImportError('');
                     const originalText = triggerLabel.textContent;
-                    triggerLabel.textContent = 'Wczytywanie...';
+                    triggerLabel.textContent = S.importLoading || originalText;
 
                     try {
                         const fd = new FormData();
@@ -949,7 +995,7 @@
                         });
                         const data = await resp.json().catch(() => ({}));
                         if (!resp.ok) {
-                            throw new Error(data.error || ('Błąd odczytu pliku (HTTP ' + resp.status + ')'));
+                            throw new Error(data.error || fmtStr(S.importReadError, resp.status));
                         }
 
                         currentPreview = data;
@@ -958,7 +1004,7 @@
                         (data.sheets || []).forEach(s => {
                             const opt = document.createElement('option');
                             opt.value = s.name;
-                            opt.textContent = s.name + ' (' + s.item_count + ' poz.)';
+                            opt.textContent = fmtStr(S.importSheetCount, s.name, formatDisplayInt(s.item_count));
                             sheetSelect.appendChild(opt);
                         });
                         if (data.default_sheet) {
@@ -968,7 +1014,7 @@
                         renderSheetPreview();
                     } catch (err) {
                         previewBox.classList.add('hidden');
-                        showImportError(err.message || 'Nie udało się odczytać pliku Excel.');
+                        showImportError(err.message || S.importReadFailed || '');
                     } finally {
                         triggerLabel.textContent = originalText;
                         fileInput.value = '';
@@ -1009,7 +1055,7 @@
 
                     showImportError('');
                     confirmBtn.disabled = true;
-                    confirmBtn.textContent = 'Importowanie...';
+                    confirmBtn.textContent = S.importImporting || '';
 
                     try {
                         const resp = await fetch('/import/excel', {
@@ -1025,13 +1071,13 @@
                         });
                         const data = await resp.json().catch(() => ({}));
                         if (!resp.ok) {
-                            throw new Error(data.error || ('Nie udało się zapisać importu (HTTP ' + resp.status + ')'));
+                            throw new Error(data.error || fmtStr(S.importSaveError, resp.status));
                         }
                         const count = data.imported || selectedItems.length;
-                        const msg = 'Zaimportowano ' + count + ' poz. z pliku ' + (currentPreview.filename || 'Excel');
+                        const msg = fmtStr(S.importSuccess, formatDisplayInt(count), currentPreview.filename || S.importDefaultFile || 'Excel');
                         window.location.href = '/new?message=' + encodeURIComponent(msg);
                     } catch (err) {
-                        showImportError(err.message || 'Nie udało się zaimportować pozycji.');
+                        showImportError(err.message || S.importSaveFailed || '');
                         updateConfirmLabel();
                     }
                 });

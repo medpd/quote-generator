@@ -24,7 +24,17 @@ func DefaultSettings() map[string]string {
 }
 
 func (s *SQLiteRecordStore) SeedDefaultSettings(ctx context.Context, userID int) {
-	for key, value := range DefaultSettings() {
+	s.SeedSettings(ctx, userID, nil)
+}
+
+func (s *SQLiteRecordStore) SeedSettings(ctx context.Context, userID int, overrides map[string]string) {
+	defaults := DefaultSettings()
+	for key, value := range overrides {
+		if value != "" {
+			defaults[key] = value
+		}
+	}
+	for key, value := range defaults {
 		if err := s.SetSetting(ctx, key, value, userID); err != nil {
 			s.logger.ErrorContext(
 				ctx,

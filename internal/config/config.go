@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/i18n"
 )
 
 const (
@@ -15,10 +17,11 @@ const (
 
 // Config holds runtime configuration loaded from environment variables.
 type Config struct {
-	Addr     string
-	DBPath   string
-	LogLevel slog.Level
-	Location *time.Location
+	Addr            string
+	DBPath          string
+	LogLevel        slog.Level
+	Location        *time.Location
+	DefaultLanguage string
 }
 
 // Load reads application configuration from environment variables with sensible defaults.
@@ -34,10 +37,11 @@ func Load() Config {
 	}
 
 	return Config{
-		Addr:     addr,
-		DBPath:   dbPath,
-		LogLevel: ParseLogLevel(os.Getenv("LOG_LEVEL")),
-		Location: LoadLocation(os.Getenv("TZ")),
+		Addr:            addr,
+		DBPath:          dbPath,
+		LogLevel:        ParseLogLevel(os.Getenv("LOG_LEVEL")),
+		Location:        LoadLocation(os.Getenv("TZ")),
+		DefaultLanguage: i18n.Default().Resolve(os.Getenv("DEFAULT_LANGUAGE")),
 	}
 }
 

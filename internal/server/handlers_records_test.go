@@ -269,11 +269,11 @@ func TestDashboardHandler_DraftTotalIsNet(t *testing.T) {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "220.00 PLN") {
-		t.Errorf("dashboard should show draft net total 220.00 PLN")
+	if !strings.Contains(body, "220,00\u00a0PLN") {
+		t.Errorf("dashboard should show draft net total 220,00 PLN")
 	}
-	if strings.Contains(body, "270.60 PLN") {
-		t.Errorf("dashboard should not show gross total 270.60 PLN under Suma netto")
+	if strings.Contains(body, "270,60\u00a0PLN") {
+		t.Errorf("dashboard should not show gross total 270,60 PLN under Suma netto")
 	}
 }
 
@@ -556,11 +556,11 @@ func TestIndexHandler_DraftTableUnitGrossExcludesMarkup(t *testing.T) {
 		t.Fatalf("GET /new status = %d, want 200", w.Code)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, ">123.00<") {
-		t.Errorf("draft table should display base unit gross 123.00 matching base unit net 100.00")
+	if !strings.Contains(body, ">123,00<") {
+		t.Errorf("draft table should display base unit gross 123,00 matching base unit net 100,00")
 	}
-	if strings.Contains(body, ">135.30<") {
-		t.Errorf("draft table unit gross column should not include markup (found 135.30)")
+	if strings.Contains(body, ">135,30<") {
+		t.Errorf("draft table unit gross column should not include markup (found 135,30)")
 	}
 	if !strings.Contains(body, `name="value_source"`) || !strings.Contains(body, "const vatBps") {
 		t.Errorf("/new page missing value_source tracking or integer vatBps calculator")

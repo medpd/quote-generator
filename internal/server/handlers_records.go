@@ -19,6 +19,7 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quotes, err := app.store.GetAllQuotes(ctx, user.ID)
 	if err != nil {
@@ -63,6 +64,7 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	data := DashboardData{
+		BasePageData:        app.basePageData(r, loc, user),
 		Quotes:              quotes[:quoteCount],
 		TotalQuotes:         len(quotes),
 		ActiveQuotes:        activeQuotes,
@@ -74,8 +76,6 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 		AverageQuoteValue:   avgQuote,
 		DraftItemCount:      draftItemCount,
 		DraftTotalValue:     draftTotal,
-		IsAuthenticated:     true,
-		IsAdmin:             user.IsAdmin,
 	}
 
 	app.render(w, r, "dashboard.html", data)
@@ -84,6 +84,7 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	errorMessage := r.URL.Query().Get("error")
 	editIDStr := r.URL.Query().Get("edit")
 
@@ -99,11 +100,11 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 	if editIDStr != "" {
 		editIDInt, convErr := strconv.Atoi(editIDStr)
 		if convErr != nil {
-			errorMessage = "Nieprawidłowe ID rekordu do edycji."
+			errorMessage = loc.T("error.record_edit_id_invalid")
 		} else {
 			dbEditRec, getErr := app.store.GetByID(ctx, editIDInt, user.ID)
 			if getErr != nil {
-				errorMessage = fmt.Sprintf("Nie znaleziono rekordu o ID %d do edycji.", editIDInt)
+				errorMessage = loc.Tf("error.record_edit_not_found", editIDInt)
 			} else {
 				valueF, _ := strconv.ParseFloat(dbEditRec.Value, 64)
 				markupF, _ := strconv.ParseFloat(dbEditRec.Markup, 64)
@@ -138,6 +139,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := PageData{
+		BasePageData:            app.basePageData(r, loc, user),
 		Records:                 displayRecords,
 		Error:                   errorMessage,
 		Message:                 r.URL.Query().Get("message"),
@@ -148,13 +150,12 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 		SumTotalValueWithVAT:    sumTotalValueWithVAT,
 		VatRate:                 vatRatePct / 100.0,
 		VATRatePercent:          vatRatePct,
-		IsAuthenticated:         true,
-		IsAdmin:                 user.IsAdmin,
 		Activity:                activity,
 		ClientCompanyName:       clientCompanyName,
 		QuoteName:               quoteName,
 		EditingQuoteID:          editingQuoteID,
 		EditingQuoteVersion:     editingQuoteVersion,
+		JSConfig:                editorJSConfig(loc),
 	}
 
 	app.render(w, r, "index.html", data)
@@ -163,6 +164,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/new") {
 		return
 	}
@@ -173,18 +175,18 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 	gwarancja := r.FormValue("gwarancja")
 
 	if name == "" {
-		redirectFlash(w, r, "error", "/new", "Nazwa nie może być pusta")
+		redirectFlash(w, r, "error", "/new", loc.T("error.name_empty"))
 		return
 	}
 
 	vatRateFrac := app.activeDraftVATRate(ctx, user.ID) / 100.0
-	valueFloat, err := parseAndCalculateNetValue(r, vatRateFrac)
+	valueFloat, err := parseAndCalculateNetValueForLocale(r, vatRateFrac, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", "/new", err.Error())
 		return
 	}
 
-	markupFloat, err := parseMarkupValue(r)
+	markupFloat, err := parseMarkupValueForLocale(r, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", "/new", err.Error())
 		return
@@ -196,7 +198,7 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 
 	quantity, err := strconv.Atoi(quantityStr)
 	if err != nil || quantity <= 0 {
-		redirectFlash(w, r, "error", "/new", "Ilość musi być dodatnią liczbą całkowitą.")
+		redirectFlash(w, r, "error", "/new", loc.T("error.quantity_positive_int"))
 		return
 	}
 
@@ -220,6 +222,7 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *Application) editHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	if r.Method != http.MethodGet {
 		http.Redirect(w, r, "/new", http.StatusSeeOther)
 		return
@@ -227,12 +230,12 @@ func (app *Application) editHandler(w http.ResponseWriter, r *http.Request) {
 
 	idStr := r.URL.Query().Get("id")
 	if idStr == "" {
-		redirectFlash(w, r, "error", "/new", "Nie podano ID rekordu do edycji")
+		redirectFlash(w, r, "error", "/new", loc.T("error.record_edit_id_missing"))
 		return
 	}
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
-		redirectFlash(w, r, "error", "/new", "Nieprawidłowe ID rekordu do edycji")
+		redirectFlash(w, r, "error", "/new", loc.T("error.record_edit_id_invalid"))
 		return
 	}
 
@@ -242,6 +245,7 @@ func (app *Application) editHandler(w http.ResponseWriter, r *http.Request) {
 func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/new") {
 		return
 	}
@@ -253,23 +257,23 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 
 	id, err := parseFormID(r, "id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/new", "Nieprawidłowe ID rekordu do aktualizacji")
+		redirectFlash(w, r, "error", "/new", loc.T("error.record_update_id_invalid"))
 		return
 	}
 
 	if name == "" {
-		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), "Nazwa nie może być pusta")
+		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), loc.T("error.name_empty"))
 		return
 	}
 
 	vatRateFrac := app.activeDraftVATRate(ctx, user.ID) / 100.0
-	valueFloat, err := parseAndCalculateNetValue(r, vatRateFrac)
+	valueFloat, err := parseAndCalculateNetValueForLocale(r, vatRateFrac, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), err.Error())
 		return
 	}
 
-	markupFloat, err := parseMarkupValue(r)
+	markupFloat, err := parseMarkupValueForLocale(r, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), err.Error())
 		return
@@ -281,7 +285,7 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 
 	quantity, err := strconv.Atoi(quantityStr)
 	if err != nil || quantity <= 0 {
-		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), "Ilość musi być liczbą dodatnią.")
+		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), loc.T("error.quantity_positive"))
 		return
 	}
 
@@ -293,7 +297,7 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rowsAffected == 0 {
-		redirectFlash(w, r, "error", "/new", "Nie znaleziono rekordu do aktualizacji")
+		redirectFlash(w, r, "error", "/new", loc.T("error.record_update_not_found"))
 		return
 	}
 
@@ -313,13 +317,14 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 func (app *Application) deleteHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/new") {
 		return
 	}
 
 	id, err := parseFormID(r, "id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/new", "Nieprawidłowe ID rekordu do usunięcia")
+		redirectFlash(w, r, "error", "/new", loc.T("error.record_delete_id_invalid"))
 		return
 	}
 
@@ -341,6 +346,7 @@ func (app *Application) deleteHandler(w http.ResponseWriter, r *http.Request) {
 func (app *Application) clearDraftHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/new") {
 		return
 	}
@@ -351,7 +357,7 @@ func (app *Application) clearDraftHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, model.ActionClear, "szkic"); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionClear, loc.T("activity.draft_detail")); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -362,6 +368,7 @@ func (app *Application) clearDraftHandler(w http.ResponseWriter, r *http.Request
 func (app *Application) draftVATHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/new") {
 		return
 	}
@@ -373,7 +380,7 @@ func (app *Application) draftVATHandler(w http.ResponseWriter, r *http.Request) 
 
 	rate, err := model.ParseVATRate(r.FormValue("vat_rate"))
 	if err != nil {
-		redirectFlash(w, r, "error", redirectTo, err.Error())
+		redirectFlash(w, r, "error", redirectTo, localizeVATError(loc, err))
 		return
 	}
 
@@ -387,6 +394,7 @@ func (app *Application) draftVATHandler(w http.ResponseWriter, r *http.Request) 
 }
 
 func (app *Application) reorderHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
@@ -400,19 +408,15 @@ func (app *Application) reorderHandler(w http.ResponseWriter, r *http.Request) {
 		IDs []int `json:"ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, `{"error":"Nieprawidłowe dane kolejności"}`, http.StatusBadRequest)
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("error.reorder_invalid")})
 		return
 	}
 
 	if err := app.store.Reorder(ctx, user.ID, payload.IDs); err != nil {
 		app.logger.WarnContext(ctx, "Failed to reorder records", slog.Int("userID", user.ID), slog.Any("error", err))
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = fmt.Fprint(w, `{"error":"Nie udało się zapisać kolejności pozycji"}`)
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("error.reorder_save_failed")})
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprint(w, `{"status":"ok"}`)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

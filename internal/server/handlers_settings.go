@@ -11,8 +11,10 @@ import (
 func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	if r.Method == http.MethodPost {
+		langRaw := strings.ToLower(strings.TrimSpace(r.FormValue("language")))
 		yourCompanyName := r.FormValue("your_company_name")
 		clientCompanyName := r.FormValue("client_company_name")
 		yourCompanyAddress := r.FormValue("your_company_address")
@@ -24,7 +26,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		defaultVATRaw := strings.TrimSpace(r.FormValue("default_vat_rate"))
 
 		if yourCompanyName == "" || clientCompanyName == "" {
-			redirectFlash(w, r, "error", "/settings", "Nazwy firm nie mogą być puste")
+			redirectFlash(w, r, "error", "/settings", loc.T("settings.error_company_required"))
 			return
 		}
 
@@ -32,7 +34,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		if defaultVATRaw != "" {
 			parsedVAT, err := model.ParseVATRate(defaultVATRaw)
 			if err != nil {
-				redirectFlash(w, r, "error", "/settings", err.Error())
+				redirectFlash(w, r, "error", "/settings", localizeVATError(loc, err))
 				return
 			}
 			defaultVATValue = formatPercent(parsedVAT)
@@ -48,6 +50,11 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 			"quote_footer":          quoteFooter,
 			"quote_payment_details": quotePaymentDetails,
 			"default_vat_rate":      defaultVATValue,
+		}
+		if langRaw != "" && app.bundle().IsSupported(langRaw) {
+			settings["language"] = langRaw
+			loc = app.bundle().Localizer(langRaw, app.loc)
+			app.setLangCookie(w, langRaw)
 		}
 
 		oldDefaultVAT, _ := app.store.GetSetting(ctx, "default_vat_rate", user.ID)
@@ -69,7 +76,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 
-		redirectFlash(w, r, "message", "/settings", "Ustawienia zostały zapisane")
+		redirectFlash(w, r, "message", "/settings", loc.T("settings.saved"))
 		return
 	}
 
@@ -80,12 +87,16 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	defaultVAT := settings["default_vat_rate"]
-	if defaultVAT == "" {
-		defaultVAT = formatPercent(model.DefaultVATRate)
+	defaultVAT := model.DefaultVATRate
+	if raw := settings["default_vat_rate"]; raw != "" {
+		if parsed, err := model.ParseVATRate(raw); err == nil {
+			defaultVAT = parsed
+		}
 	}
 
 	data := SettingsData{
+		BasePageData:        app.basePageData(r, loc, user),
+		Language:            loc.Lang(),
 		YourCompanyName:     settings["your_company_name"],
 		ClientCompanyName:   settings["client_company_name"],
 		YourCompanyAddress:  settings["your_company_address"],
@@ -94,11 +105,9 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		YourCompanyVatID:    settings["your_company_vat_id"],
 		QuoteFooter:         settings["quote_footer"],
 		QuotePaymentDetails: settings["quote_payment_details"],
-		DefaultVATRate:      defaultVAT,
+		DefaultVATRate:      loc.PercentValue(defaultVAT),
 		Error:               r.URL.Query().Get("error"),
 		Message:             r.URL.Query().Get("message"),
-		IsAuthenticated:     true,
-		IsAdmin:             user.IsAdmin,
 	}
 
 	app.render(w, r, "settings.html", data)
@@ -110,29 +119,30 @@ func (app *Application) settingsChangePasswordHandler(w http.ResponseWriter, r *
 	}
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	currentPassword := r.FormValue("current_password")
 	newPassword := r.FormValue("new_password")
 	confirmPassword := r.FormValue("confirm_password")
 
 	if currentPassword == "" || newPassword == "" {
-		redirectFlash(w, r, "error", "/settings", "Wszystkie pola hasła są wymagane")
+		redirectFlash(w, r, "error", "/settings", loc.T("settings.error_password_required"))
 		return
 	}
 	if newPassword != confirmPassword {
-		redirectFlash(w, r, "error", "/settings", "Nowe hasła nie są zgodne")
+		redirectFlash(w, r, "error", "/settings", loc.T("settings.error_password_mismatch"))
 		return
 	}
-	if msg := validatePassword(newPassword); msg != "" {
+	if msg := validatePasswordForLocale(newPassword, loc); msg != "" {
 		redirectFlash(w, r, "error", "/settings", msg)
 		return
 	}
 
 	if err := app.store.ChangePassword(ctx, user.ID, currentPassword, newPassword); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to change password", slog.Any("error", err))
-		redirectFlash(w, r, "error", "/settings", "Nie udało się zmienić hasła")
+		redirectFlash(w, r, "error", "/settings", loc.T("settings.error_password_change_failed"))
 		return
 	}
 
-	redirectFlash(w, r, "message", "/settings", "Hasło zostało zmienione")
+	redirectFlash(w, r, "message", "/settings", loc.T("settings.password_changed"))
 }

@@ -16,6 +16,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/medpd/quote-generator/internal/config"
+	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
 	"github.com/medpd/quote-generator/internal/store"
 	"github.com/medpd/quote-generator/web"
@@ -110,11 +111,13 @@ func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 	cookieStore := newCookieStore(logger)
 
 	app := &Application{
-		logger:    logger,
-		store:     s,
-		templates: tmpl,
-		sessions:  cookieStore,
-		loc:       loc,
+		logger:      logger,
+		store:       s,
+		templates:   tmpl,
+		sessions:    cookieStore,
+		loc:         loc,
+		i18n:        i18n.Default(),
+		defaultLang: i18n.DefaultLang,
 	}
 	return app, s
 }

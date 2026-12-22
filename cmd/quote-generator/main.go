@@ -54,6 +54,7 @@ func main() {
 		logger.Error("Failed to initialize application server", slog.Any("error", err))
 		os.Exit(1)
 	}
+	app.SetDefaultLanguage(cfg.DefaultLanguage)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

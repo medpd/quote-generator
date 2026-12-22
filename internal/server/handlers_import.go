@@ -22,27 +22,30 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func (app *Application) importTemplateHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	data, err := importer.GenerateTemplate()
+	data, err := importer.GenerateTemplateForLocale(loc)
 	if err != nil {
 		app.logger.ErrorContext(r.Context(), "Failed to generate Excel template", slog.Any("error", err))
-		http.Error(w, "Nie udało się wygenerować szablonu Excel", http.StatusInternalServerError)
+		http.Error(w, loc.T("import.error_template_failed"), http.StatusInternalServerError)
 		return
 	}
 
+	filename := loc.T("import.template_filename")
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", `attachment; filename="szablon-oferty.xlsx"`)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
 }
 
 func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Metoda niedozwolona"})
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": loc.T("error.method_not_allowed")})
 		return
 	}
 
@@ -51,13 +54,13 @@ func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Requ
 
 	r.Body = http.MaxBytesReader(w, r.Body, importer.MaxExcelUploadBytes)
 	if err := r.ParseMultipartForm(importer.MaxExcelUploadBytes); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Plik jest za duży (maks. 10 MB) lub uszkodzony"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_too_large_or_corrupt")})
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Wybierz plik Excel (.xlsx lub .xlsm)"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_choose_file")})
 		return
 	}
 	defer func() { _ = file.Close() }()
@@ -66,27 +69,27 @@ func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Requ
 	if ext != ".xlsx" && ext != ".xlsm" {
 		if ext == ".xls" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": "Stary format .xls nie jest obsługiwany — zapisz plik w Excelu jako .xlsx lub .xlsm",
+				"error": loc.T("import.error_legacy_xls"),
 			})
 			return
 		}
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Obsługiwane są wyłącznie pliki .xlsx i .xlsm"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_unsupported_ext")})
 		return
 	}
 
 	data, err := io.ReadAll(io.LimitReader(file, importer.MaxExcelUploadBytes+1))
 	if err != nil {
 		app.logger.WarnContext(ctx, "Failed reading uploaded Excel file", slog.Any("error", err))
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nie udało się odczytać przesłanego pliku"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_read_failed")})
 		return
 	}
 	if int64(len(data)) > importer.MaxExcelUploadBytes {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Plik jest za duży (maks. 10 MB)"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_too_large")})
 		return
 	}
 
 	vatRatePct := app.activeDraftVATRate(ctx, user.ID)
-	preview, err := importer.ParseWorkbook(data, header.Filename, vatRatePct)
+	preview, err := importer.ParseWorkbookForLocale(data, header.Filename, vatRatePct, loc)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -110,8 +113,9 @@ type importConfirmPayload struct {
 }
 
 func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "Metoda niedozwolona"})
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": loc.T("error.method_not_allowed")})
 		return
 	}
 
@@ -121,17 +125,17 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	var payload importConfirmPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nieprawidłowe dane importu"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_invalid_data")})
 		return
 	}
 
 	if len(payload.Items) == 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Wybierz co najmniej jedną pozycję do zaimportowania"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_no_items")})
 		return
 	}
 	if len(payload.Items) > importer.MaxImportRows {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": fmt.Sprintf("Można zaimportować maksymalnie %d pozycji naraz", importer.MaxImportRows),
+			"error": loc.Tf("import.error_max_rows", importer.MaxImportRows),
 		})
 		return
 	}
@@ -141,25 +145,25 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 		name := importer.SanitizeField(it.Name, 500)
 		if name == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("Pozycja #%d ma pustą nazwę", i+1),
+				"error": loc.Tf("import.error_empty_item_name", i+1),
 			})
 			return
 		}
 		if math.IsNaN(it.ValueNet) || math.IsInf(it.ValueNet, 0) || it.ValueNet <= 0 || math.Round(it.ValueNet*100) < 1 {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("Pozycja %q ma nieprawidłową cenę netto", name),
+				"error": loc.Tf("import.error_invalid_item_net", name),
 			})
 			return
 		}
 		if it.Quantity <= 0 {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("Pozycja %q ma nieprawidłową ilość", name),
+				"error": loc.Tf("import.error_invalid_item_qty", name),
 			})
 			return
 		}
 		if math.IsNaN(it.Markup) || math.IsInf(it.Markup, 0) || it.Markup < 0 {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("Pozycja %q ma ujemną lub nieprawidłową marżę", name),
+				"error": loc.Tf("import.error_invalid_item_markup", name),
 			})
 			return
 		}
@@ -178,15 +182,15 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 
 	if err := app.store.CreateBatchTx(ctx, user.ID, batch, payload.ReplaceDraft); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to import Excel records", slog.Int("userID", user.ID), slog.Any("error", err))
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Nie udało się zapisać zaimportowanych pozycji"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": loc.T("import.error_save_failed")})
 		return
 	}
 
 	sourceLabel := filepath.Base(strings.TrimSpace(payload.Filename))
 	if sourceLabel == "" || sourceLabel == "." {
-		sourceLabel = "plik Excel"
+		sourceLabel = loc.T("import.default_source_label")
 	}
-	detail := fmt.Sprintf("%s (%d poz.)", sourceLabel, len(batch))
+	detail := loc.Tf("activity.import_detail", sourceLabel, len(batch))
 	if err := app.store.LogActivity(ctx, user.ID, model.ActionImport, detail); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}

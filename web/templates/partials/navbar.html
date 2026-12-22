@@ -1,33 +1,47 @@
+{{define "lang_switcher"}}
+<form method="POST" action="/language" class="inline">
+    <input type="hidden" name="redirect" value="{{.CurrentPath}}">
+    <select name="lang" onchange="this.form.submit()" aria-label="{{.L.T "nav.language_label"}}"
+            class="px-2.5 py-1.5 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer">
+        {{$cur := .Lang}}
+        {{range .Languages}}
+        <option value="{{.Code}}" {{if eq .Code $cur}}selected{{end}}>{{.NativeName}}</option>
+        {{end}}
+    </select>
+</form>
+{{end}}
+
 {{define "navbar"}}
 <nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
             <div class="flex items-center">
-                <a href="/" class="text-xl font-bold text-gray-800 dark:text-white">Generator Ofert</a>
+                <a href="/" class="text-xl font-bold text-gray-800 dark:text-white">{{.L.T "app.name"}}</a>
                 <div class="ml-10 flex items-baseline space-x-4">
                     {{if .IsAuthenticated}}
-                    <a href="/" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Strona główna</a>
-                    <a href="/new" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Nowa oferta</a>
-                    <a href="/quotes" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Oferty</a>
-                    <a href="/settings" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Ustawienia</a>
+                    <a href="/" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.dashboard"}}</a>
+                    <a href="/new" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.new_quote"}}</a>
+                    <a href="/quotes" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.quotes"}}</a>
+                    <a href="/settings" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.settings"}}</a>
                     {{if .IsAdmin}}
-                    <a href="/admin" class="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">Panel administracyjny</a>
+                    <a href="/admin" class="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">{{.L.T "nav.admin"}}</a>
                     {{end}}
                     {{end}}
                 </div>
             </div>
             <div class="flex items-center space-x-2">
-                <button id="theme-toggle" class="px-3 py-2 text-sm font-medium rounded-md transition-colors bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" title="Przełącz tryb">
+                {{template "lang_switcher" .}}
+                <button id="theme-toggle" class="px-3 py-2 text-sm font-medium rounded-md transition-colors bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" title="{{.L.T "nav.theme_toggle"}}">
                     <span class="light-mode-text">🌙</span>
                     <span class="dark-mode-text" style="display:none;">☀️</span>
                 </button>
                 {{if .IsAuthenticated}}
                 <form action="/logout" method="POST" class="inline">
-                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">Wyloguj się</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">{{.L.T "nav.logout"}}</button>
                 </form>
                 {{else}}
-                <a href="/login" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Zaloguj się</a>
-                <a href="/signup" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">Rejestracja</a>
+                <a href="/login" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.login"}}</a>
+                <a href="/signup" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">{{.L.T "nav.signup"}}</a>
                 {{end}}
             </div>
         </div>
@@ -36,6 +50,15 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('submit', function(e) {
+        var form = e.target;
+        if (form && form.dataset && form.dataset.confirm) {
+            if (!window.confirm(form.dataset.confirm)) {
+                e.preventDefault();
+            }
+        }
+    });
+
     var html = document.documentElement;
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;

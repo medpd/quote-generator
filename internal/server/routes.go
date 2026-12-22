@@ -8,6 +8,7 @@ func (app *Application) routes() http.Handler {
 	mux.HandleFunc("/login", app.rateLimitAuthPost(app.loginHandler))
 	mux.HandleFunc("/signup", app.rateLimitAuthPost(app.signupHandler))
 	mux.HandleFunc("/logout", app.logoutHandler)
+	mux.HandleFunc("/language", app.languageHandler)
 	mux.HandleFunc("/health", app.healthHandler)
 	mux.HandleFunc("/favicon.ico", faviconHandler)
 	mux.HandleFunc("/static/app.css", appCSSHandler)

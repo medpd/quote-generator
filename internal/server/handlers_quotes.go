@@ -18,13 +18,14 @@ import (
 func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/") {
 		return
 	}
 
 	quoteName := strings.TrimSpace(r.FormValue("quote_name"))
 	if quoteName == "" {
-		quoteName = fmt.Sprintf("Oferta - %s", time.Now().In(app.loc).Format("2006-01-02 15:04"))
+		quoteName = loc.Tf("quotes.default_name", loc.DateTime(time.Now()))
 	}
 
 	dbRecords, err := app.store.GetAll(ctx, user.ID)
@@ -35,7 +36,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	if len(dbRecords) == 0 {
-		redirectFlash(w, r, "error", "/new", "Nie można zapisać pustej oferty.")
+		redirectFlash(w, r, "error", "/new", loc.T("quotes.error_empty_draft"))
 		return
 	}
 
@@ -44,14 +45,14 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 		clientName, _ = app.store.GetSetting(ctx, "client_company_name", user.ID)
 	}
 	if clientName == "" {
-		clientName = "N/A"
+		clientName = loc.T("common.na")
 	}
 
 	vatRatePct := app.activeDraftVATRate(ctx, user.ID)
 	if rawVAT := strings.TrimSpace(r.FormValue("vat_rate")); rawVAT != "" {
 		parsedVAT, parseErr := model.ParseVATRate(rawVAT)
 		if parseErr != nil {
-			redirectFlash(w, r, "error", "/new", parseErr.Error())
+			redirectFlash(w, r, "error", "/new", localizeVATError(loc, parseErr))
 			return
 		}
 		vatRatePct = parsedVAT
@@ -89,11 +90,11 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 				app.logger.WarnContext(ctx, "activity log failed", "err", err)
 			}
 			app.logger.InfoContext(ctx, "Quote version saved successfully", slog.Int("quoteID", targetQuoteID), slog.Int("version", newVersion), slog.String("name", quoteName))
-			redirectFlash(w, r, "message", "/quotes", fmt.Sprintf("Zapisano ofertę #%d jako wersję v%d", targetQuoteID, newVersion))
+			redirectFlash(w, r, "message", "/quotes", loc.Tf("quotes.saved_version", targetQuoteID, newVersion))
 			return
 		}
 		if errors.Is(err, store.ErrQuoteArchived) {
-			redirectFlash(w, r, "error", "/new", "Oferta o tej nazwie jest zarchiwizowana. Zmień nazwę oferty lub przywróć jej status.")
+			redirectFlash(w, r, "error", "/new", loc.T("quotes.error_archived_same_name"))
 			return
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -132,6 +133,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	allQuotes, err := app.store.GetAllQuotes(ctx, user.ID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to fetch quotes", slog.Any("error", err))
@@ -161,16 +163,15 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := QuotesPageData{
-		Quotes:          filtered,
-		StatusFilter:    statusFilter,
-		CountAll:        len(allQuotes),
-		CountActive:     countActive,
-		CountWon:        countWon,
-		CountArchived:   countArchived,
-		Error:           r.URL.Query().Get("error"),
-		Message:         r.URL.Query().Get("message"),
-		IsAuthenticated: true,
-		IsAdmin:         user.IsAdmin,
+		BasePageData:  app.basePageData(r, loc, user),
+		Quotes:        filtered,
+		StatusFilter:  statusFilter,
+		CountAll:      len(allQuotes),
+		CountActive:   countActive,
+		CountWon:      countWon,
+		CountArchived: countArchived,
+		Error:         r.URL.Query().Get("error"),
+		Message:       r.URL.Query().Get("message"),
 	}
 
 	app.render(w, r, "quotes.html", data)
@@ -182,6 +183,7 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	}
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	redirectPath := "/quotes"
 	if r.FormValue("redirect_to") == "dashboard" {
@@ -192,27 +194,27 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", redirectPath, "Nieprawidłowe ID oferty")
+		redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_invalid_id"))
 		return
 	}
 
 	status := r.FormValue("status")
 	if !model.IsValidQuoteStatus(status) {
-		redirectFlash(w, r, "error", redirectPath, "Nieprawidłowy status oferty")
+		redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_invalid_status"))
 		return
 	}
 
 	if err := app.store.UpdateQuoteStatus(ctx, quoteID, user.ID, status); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			redirectFlash(w, r, "error", redirectPath, "Nie znaleziono oferty")
+			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_not_found"))
 			return
 		}
 		app.logger.ErrorContext(ctx, "Failed to update quote status", slog.Int("quoteID", quoteID), slog.String("status", status), slog.Any("error", err))
-		redirectFlash(w, r, "error", redirectPath, "Nie udało się zmienić statusu oferty")
+		redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_status_failed"))
 		return
 	}
 
-	label := quoteStatusLabel(status)
+	label := loc.StatusLabel(status)
 	if err := app.store.LogActivity(ctx, user.ID, model.ActionQuoteStatus, fmt.Sprintf("ID %d → %s", quoteID, label)); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
@@ -222,12 +224,13 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	redirectFlash(w, r, "message", redirectPath, fmt.Sprintf("Status oferty został zmieniony na: %s", label))
+	redirectFlash(w, r, "message", redirectPath, loc.Tf("quotes.status_updated", label))
 }
 
 func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	if !requirePost(w, r, "/quotes") {
 		return
@@ -235,22 +238,22 @@ func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/quotes", "Nieprawidłowe ID oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_invalid_id"))
 		return
 	}
 
 	quoteName, err := app.store.LoadQuoteToDraftTx(ctx, quoteID, user.ID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			redirectFlash(w, r, "error", "/quotes", "Nie znaleziono oferty")
+			redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_not_found"))
 			return
 		}
 		if errors.Is(err, store.ErrQuoteArchived) {
-			redirectFlash(w, r, "error", "/quotes", "Nie można edytować zarchiwizowanej oferty. Zmień jej status, aby ją wczytać.")
+			redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_load_archived"))
 			return
 		}
 		app.logger.ErrorContext(ctx, "Failed to load quote into draft", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/quotes", "Nie udało się wczytać pozycji oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_load_failed"))
 		return
 	}
 
@@ -265,20 +268,21 @@ func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request)
 func (app *Application) deleteQuoteHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	if !requirePost(w, r, "/quotes") {
 		return
 	}
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/quotes", "Nieprawidłowe ID oferty do usunięcia")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_delete_id_invalid"))
 		return
 	}
 
 	err = app.store.DeleteQuote(ctx, quoteID, user.ID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to delete quote", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/quotes", "Nie udało się usunąć oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_delete_failed"))
 		return
 	}
 
@@ -292,30 +296,32 @@ func (app *Application) duplicateQuoteHandler(w http.ResponseWriter, r *http.Req
 	}
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/quotes", "Nieprawidłowe ID oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_invalid_id"))
 		return
 	}
 
 	if _, err := app.store.GetQuote(ctx, quoteID, user.ID); err != nil {
-		redirectFlash(w, r, "error", "/quotes", "Nie znaleziono oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_not_found"))
 		return
 	}
 
 	if _, err := app.store.CopyQuote(ctx, quoteID, user.ID); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to duplicate quote", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/quotes", "Nie udało się zduplikować oferty")
+		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_duplicate_failed"))
 		return
 	}
 
-	redirectFlash(w, r, "message", "/quotes", "Oferta została zduplikowana")
+	redirectFlash(w, r, "message", "/quotes", loc.T("quotes.duplicated"))
 }
 
 func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quotes, err := app.store.GetAllQuotes(ctx, user.ID)
 	if err != nil {
@@ -343,27 +349,35 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 	}()
 
 	header := []string{
-		"ID Oferty", "Nazwa oferty", "Numer oferty", "Klient", "Data utworzenia",
-		"Suma oferty netto", "Suma oferty brutto", "Marża całkowita",
-		"ID pozycji", "Nazwa pozycji", "Cena jdn. netto", "Ilość", "Marża %", "Komentarz", "Gwarancja", "Status", "Wersja", "Stawka VAT %",
+		loc.T("csv.id"), loc.T("csv.name"), loc.T("csv.quote_number"), loc.T("csv.client"), loc.T("csv.created_at"),
+		loc.T("csv.total_net"), loc.T("csv.total_gross"), loc.T("csv.total_markup"),
+		loc.T("csv.item_id"), loc.T("csv.item_name"), loc.T("csv.unit_net"), loc.T("csv.quantity"), loc.T("csv.markup_pct"), loc.T("csv.comments"), loc.T("csv.warranty"), loc.T("csv.status"), loc.T("csv.version"), loc.T("csv.vat_rate_pct"),
 	}
 	if err := writer.Write(header); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to write CSV header", slog.Any("error", err))
 		return
 	}
 
+	formatStoredDecimal := func(raw string) string {
+		v, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return raw
+		}
+		return loc.InputNumber(v)
+	}
+
 	for _, q := range quotes {
 		items := itemsByQuote[q.ID]
-		createdStr := q.CreatedAt.In(app.loc).Format("2006-01-02 15:04")
-		statusStr := quoteStatusLabel(q.Status)
+		createdStr := loc.DateTime(q.CreatedAt)
+		statusStr := loc.StatusLabel(q.Status)
 		versionStr := fmt.Sprintf("v%d", q.Version)
-		vatRateStr := formatPercent(q.VATRate)
+		vatRateStr := loc.PercentValue(q.VATRate)
 		if len(items) == 0 {
 			row := []string{
 				strconv.Itoa(q.ID), sanitizeCSVCell(q.Name), sanitizeCSVCell(q.QuoteNumber), sanitizeCSVCell(q.ClientCompanyName),
 				createdStr,
-				fmt.Sprintf("%.2f", q.TotalValue), fmt.Sprintf("%.2f", q.TotalValueWithVAT),
-				fmt.Sprintf("%.2f", q.TotalMarkup),
+				loc.InputNumber(q.TotalValue), loc.InputNumber(q.TotalValueWithVAT),
+				loc.InputNumber(q.TotalMarkup),
 				"", "", "", "", "", "", "", statusStr, versionStr, vatRateStr,
 			}
 			if err := writer.Write(row); err != nil {
@@ -376,10 +390,10 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 			row := []string{
 				strconv.Itoa(q.ID), sanitizeCSVCell(q.Name), sanitizeCSVCell(q.QuoteNumber), sanitizeCSVCell(q.ClientCompanyName),
 				createdStr,
-				fmt.Sprintf("%.2f", q.TotalValue), fmt.Sprintf("%.2f", q.TotalValueWithVAT),
-				fmt.Sprintf("%.2f", q.TotalMarkup),
-				strconv.Itoa(item.ID), sanitizeCSVCell(item.Name), item.Value,
-				strconv.Itoa(item.Quantity), item.Markup, sanitizeCSVCell(item.Comments), sanitizeCSVCell(item.Gwarancja), statusStr, versionStr, vatRateStr,
+				loc.InputNumber(q.TotalValue), loc.InputNumber(q.TotalValueWithVAT),
+				loc.InputNumber(q.TotalMarkup),
+				strconv.Itoa(item.ID), sanitizeCSVCell(item.Name), formatStoredDecimal(item.Value),
+				strconv.Itoa(item.Quantity), formatStoredDecimal(item.Markup), sanitizeCSVCell(item.Comments), sanitizeCSVCell(item.Gwarancja), statusStr, versionStr, vatRateStr,
 			}
 			if err := writer.Write(row); err != nil {
 				app.logger.ErrorContext(ctx, "Failed to write CSV row", slog.Int("quoteID", q.ID), slog.Any("error", err))
@@ -392,6 +406,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 func (app *Application) quoteVersionsHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 
 	quoteID, err := strconv.Atoi(r.URL.Query().Get("id"))
 	if err != nil || quoteID <= 0 {
@@ -418,10 +433,9 @@ func (app *Application) quoteVersionsHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	data := QuoteVersionsPageData{
-		Quote:           quote,
-		Versions:        versions,
-		IsAuthenticated: true,
-		IsAdmin:         user.IsAdmin,
+		BasePageData: app.basePageData(r, loc, user),
+		Quote:        quote,
+		Versions:     versions,
 	}
 	app.render(w, r, "quote_versions.html", data)
 }
@@ -429,6 +443,7 @@ func (app *Application) quoteVersionsHandler(w http.ResponseWriter, r *http.Requ
 func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request, templateName string) {
 	ctx := r.Context()
 	user := currentUser(r)
+	loc := app.localizer(r)
 	quoteIDStr := r.URL.Query().Get("id")
 	quoteID, err := strconv.Atoi(quoteIDStr)
 	if err != nil || quoteID <= 0 {
@@ -493,6 +508,7 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 	validUntil := quote.CreatedAt.In(app.loc).AddDate(0, 0, 30)
 
 	data := QuotePrintData{
+		BasePageData:            app.basePageData(r, loc, user),
 		Quote:                   quote,
 		Items:                   displayItems,
 		Settings:                settings,
@@ -503,8 +519,7 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 		SumTotalValueWithVAT:    totals.SumTotalValueWithVAT,
 		VatRate:                 activeVATRate / 100.0,
 		ValidUntil:              &validUntil,
-		IsAuthenticated:         true,
-		IsAdmin:                 user.IsAdmin,
+		JSConfig:                printJSConfig(loc),
 	}
 
 	app.render(w, r, templateName, data)
