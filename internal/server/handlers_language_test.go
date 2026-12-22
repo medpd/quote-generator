@@ -217,8 +217,8 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 			}
 
 			// Verify Alingua Polish vs English formatting on numeric pages.
-			switch {
-			case path == "/print-quote?id="+qidStr || path == "/print-quote-alt?id="+qidStr:
+			switch path {
+			case "/print-quote?id=" + qidStr, "/print-quote-alt?id=" + qidStr:
 				if lang == "pl" {
 					if !strings.Contains(body, "1500,00\u00a0PLN") || !strings.Contains(body, "12\u00a0500,50\u00a0PLN") {
 						t.Errorf("[pl] GET %s missing Alingua-formatted Polish prices", path)
@@ -231,7 +231,7 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 						t.Errorf("[en] GET %s missing English-formatted prices", path)
 					}
 				}
-			case path == "/new":
+			case "/new":
 				if lang == "pl" {
 					if !strings.Contains(body, ">1500,00<") || !strings.Contains(body, ">12\u00a0500,50<") {
 						t.Errorf("[pl] GET /new missing Alingua-formatted table prices")
@@ -241,7 +241,7 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 						t.Errorf("[en] GET /new missing English-formatted table prices")
 					}
 				}
-			case path == "/quote-versions?id="+qidStr:
+			case "/quote-versions?id=" + qidStr:
 				if lang == "pl" {
 					if !strings.Contains(body, "12\u00a0500,50\u00a0PLN") {
 						t.Errorf("[pl] GET %s missing Polish version total", path)

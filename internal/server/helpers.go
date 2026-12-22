@@ -208,10 +208,6 @@ func sanitizeCSVCell(s string) string {
 	return s
 }
 
-func validatePassword(password string) string {
-	return validatePasswordForLocale(password, i18n.Default().Localizer(i18n.DefaultLang, nil))
-}
-
 func validatePasswordForLocale(password string, loc *i18n.Localizer) string {
 	if len(password) < 8 {
 		return loc.T("auth.error_password_too_short")
