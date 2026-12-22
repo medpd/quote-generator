@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"errors"
@@ -440,45 +441,43 @@ func (app *Application) quoteVersionsHandler(w http.ResponseWriter, r *http.Requ
 	app.render(w, r, "quote_versions.html", data)
 }
 
-func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request, templateName string) {
-	ctx := r.Context()
-	user := currentUser(r)
-	loc := app.localizer(r)
-	quoteIDStr := r.URL.Query().Get("id")
+type loadedQuoteDoc struct {
+	Quote             *model.Quote
+	Items             []model.DisplayRecord
+	Totals            model.Totals
+	Settings          map[string]string
+	DefaultValidUntil time.Time
+}
+
+func (app *Application) loadQuoteForExport(ctx context.Context, userID int, quoteIDStr, versionStr string) (*loadedQuoteDoc, int, string) {
 	quoteID, err := strconv.Atoi(quoteIDStr)
 	if err != nil || quoteID <= 0 {
-		app.logger.ErrorContext(ctx, "Invalid Quote ID for printing", slog.String("quoteIDStr", quoteIDStr), slog.Any("error", err))
-		http.Error(w, "Invalid Quote ID", http.StatusBadRequest)
-		return
+		app.logger.ErrorContext(ctx, "Invalid Quote ID for export", slog.String("quoteIDStr", quoteIDStr), slog.Any("error", err))
+		return nil, http.StatusBadRequest, "Invalid Quote ID"
 	}
 
-	quote, err := app.store.GetQuote(ctx, quoteID, user.ID)
+	quote, err := app.store.GetQuote(ctx, quoteID, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			http.Error(w, "Quote not found", http.StatusNotFound)
-			return
+			return nil, http.StatusNotFound, "Quote not found"
 		}
-		app.logger.ErrorContext(ctx, "Failed to fetch quote for printing", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		http.Error(w, "Could not load quote details", http.StatusInternalServerError)
-		return
+		app.logger.ErrorContext(ctx, "Failed to fetch quote for export", slog.Int("quoteID", quoteID), slog.Any("error", err))
+		return nil, http.StatusInternalServerError, "Could not load quote details"
 	}
 
 	var dbItems []model.DBRecord
-	if verStr := r.URL.Query().Get("version"); verStr != "" {
-		ver, verErr := strconv.Atoi(verStr)
+	if versionStr != "" {
+		ver, verErr := strconv.Atoi(versionStr)
 		if verErr != nil || ver <= 0 {
-			http.Error(w, "Invalid Quote Version", http.StatusBadRequest)
-			return
+			return nil, http.StatusBadRequest, "Invalid Quote Version"
 		}
-		qv, vItems, vErr := app.store.GetQuoteVersionItems(ctx, quoteID, ver, user.ID)
+		qv, vItems, vErr := app.store.GetQuoteVersionItems(ctx, quoteID, ver, userID)
 		if vErr != nil {
 			if errors.Is(vErr, sql.ErrNoRows) {
-				http.Error(w, "Quote version not found", http.StatusNotFound)
-				return
+				return nil, http.StatusNotFound, "Quote version not found"
 			}
 			app.logger.ErrorContext(ctx, "Failed to fetch quote version items", slog.Int("quoteID", quoteID), slog.Int("version", ver), slog.Any("error", vErr))
-			http.Error(w, "Could not load quote version", http.StatusInternalServerError)
-			return
+			return nil, http.StatusInternalServerError, "Could not load quote version"
 		}
 		quoteCopy := *quote
 		quoteCopy.Version = qv.Version
@@ -489,35 +488,53 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 		quote = &quoteCopy
 		dbItems = vItems
 	} else {
-		dbItems, err = app.store.GetQuoteItems(ctx, quoteID, user.ID)
+		dbItems, err = app.store.GetQuoteItems(ctx, quoteID, userID)
 		if err != nil {
-			app.logger.ErrorContext(ctx, "Failed to fetch quote items for printing", slog.Int("quoteID", quoteID), slog.Any("error", err))
-			http.Error(w, "Could not load quote items", http.StatusInternalServerError)
-			return
+			app.logger.ErrorContext(ctx, "Failed to fetch quote items for export", slog.Int("quoteID", quoteID), slog.Any("error", err))
+			return nil, http.StatusInternalServerError, "Could not load quote items"
 		}
 	}
 
-	settings, err := app.store.GetAllSettings(ctx, user.ID)
+	settings, err := app.store.GetAllSettings(ctx, userID)
 	if err != nil {
-		app.logger.ErrorContext(ctx, "Failed to fetch settings for printing", slog.Any("error", err))
+		app.logger.ErrorContext(ctx, "Failed to fetch settings for export", slog.Any("error", err))
 		settings = make(map[string]string)
 	}
 
-	activeVATRate := quote.VATRate
-	displayItems, totals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbItems, activeVATRate)
+	displayItems, totals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbItems, quote.VATRate)
 	validUntil := quote.CreatedAt.In(app.loc).AddDate(0, 0, 30)
 
+	return &loadedQuoteDoc{
+		Quote:             quote,
+		Items:             displayItems,
+		Totals:            totals,
+		Settings:          settings,
+		DefaultValidUntil: validUntil,
+	}, 0, ""
+}
+
+func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request, templateName string) {
+	user := currentUser(r)
+	loc := app.localizer(r)
+
+	loaded, errStatus, errMsg := app.loadQuoteForExport(r.Context(), user.ID, r.URL.Query().Get("id"), r.URL.Query().Get("version"))
+	if errStatus != 0 {
+		http.Error(w, errMsg, errStatus)
+		return
+	}
+
+	validUntil := loaded.DefaultValidUntil
 	data := QuotePrintData{
 		BasePageData:            app.basePageData(r, loc, user),
-		Quote:                   quote,
-		Items:                   displayItems,
-		Settings:                settings,
-		SumTotalValue:           totals.SumTotalValue,
-		SumTotalMarkup:          totals.SumTotalMarkup,
-		SumTotalValueWithMarkup: totals.SumTotalValueWithMarkup,
-		SumVAT:                  totals.SumVAT,
-		SumTotalValueWithVAT:    totals.SumTotalValueWithVAT,
-		VatRate:                 activeVATRate / 100.0,
+		Quote:                   loaded.Quote,
+		Items:                   loaded.Items,
+		Settings:                loaded.Settings,
+		SumTotalValue:           loaded.Totals.SumTotalValue,
+		SumTotalMarkup:          loaded.Totals.SumTotalMarkup,
+		SumTotalValueWithMarkup: loaded.Totals.SumTotalValueWithMarkup,
+		SumVAT:                  loaded.Totals.SumVAT,
+		SumTotalValueWithVAT:    loaded.Totals.SumTotalValueWithVAT,
+		VatRate:                 loaded.Quote.VATRate / 100.0,
 		ValidUntil:              &validUntil,
 		JSConfig:                printJSConfig(loc),
 	}

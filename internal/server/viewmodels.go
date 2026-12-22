@@ -58,6 +58,7 @@ type SettingsData struct {
 	YourCompanyPhone    string
 	YourCompanyVatID    string
 	DefaultVATRate      string
+	DefaultPDFLayout    string
 	QuoteFooter         string
 	QuotePaymentDetails string
 	Error               string

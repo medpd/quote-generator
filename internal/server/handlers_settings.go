@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/pdf"
 )
 
 func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +52,12 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 			"quote_payment_details": quotePaymentDetails,
 			"default_vat_rate":      defaultVATValue,
 		}
+		defaultPDFLayoutRaw := strings.ToLower(strings.TrimSpace(r.FormValue("default_pdf_layout")))
+		if defaultPDFLayoutRaw != "" {
+			if parsed, ok := pdf.ParseLayout(defaultPDFLayoutRaw); ok {
+				settings["default_pdf_layout"] = string(parsed)
+			}
+		}
 		if langRaw != "" && app.bundle().IsSupported(langRaw) {
 			settings["language"] = langRaw
 			loc = app.bundle().Localizer(langRaw, app.loc)
@@ -94,6 +101,11 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	defaultPDFLayout, ok := pdf.ParseLayout(settings["default_pdf_layout"])
+	if !ok {
+		defaultPDFLayout = pdf.LayoutModern
+	}
+
 	data := SettingsData{
 		BasePageData:        app.basePageData(r, loc, user),
 		Language:            loc.Lang(),
@@ -106,6 +118,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		QuoteFooter:         settings["quote_footer"],
 		QuotePaymentDetails: settings["quote_payment_details"],
 		DefaultVATRate:      loc.PercentValue(defaultVAT),
+		DefaultPDFLayout:    string(defaultPDFLayout),
 		Error:               r.URL.Query().Get("error"),
 		Message:             r.URL.Query().Get("message"),
 	}

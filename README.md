@@ -23,8 +23,9 @@ A lightweight, self-hosted web application for creating, versioning, managing, a
 - **Excel (`.xlsx` / `.xlsm`) Import**
   - Downloadable ready-to-use `.xlsx` template (`/import/template.xlsx`).
   - Multi-sheet upload preview supporting both simple tabular sheets and multi-row *Kalkulator* margin spreadsheets, with append or replace-draft modes and ZIP-bomb protection.
-- **Two Printable Layouts**
-  - **Classic** (`/print-quote`) and **Modern Editorial** (`/print-quote-alt`) layouts with interactive print/validity date pickers and clean `@media print` pagination.
+- **Two Printable Layouts & Native Server-Side PDF Export**
+  - **Classic** (`/print-quote`) and **Modern Editorial** (`/print-quote-alt`) browser print layouts with interactive date pickers, column toggles, and clean `@media print` pagination.
+  - Pure-Go server-side PDF export (`/export-quote-pdf`) powered by `github.com/signintech/gopdf` with embedded **Liberation Sans** fonts (SIL OFL 1.1, full Polish/English glyph coverage and tabular numerals), font subsetting, repeating table headers, exact `Page X of Y` running footers, historical version export, live date/column-visibility sync, and a configurable default layout in user settings.
 - **Multi-User & Admin Panel**
   - Dashboard with revenue, markup, status counts, and active draft overview.
   - User management (create/delete users, password resets, admin promotion, toggle open self-registration) and cross-user quote import.
@@ -143,6 +144,7 @@ Locales are auto-discovered from embedded JSON files under `internal/i18n/locale
 │   ├── model/              # Domain structs, integer-grosze financial math, price/VAT parsing
 │   ├── store/              # SQLite schema, migrations, and transactional queries
 │   ├── importer/           # .xlsx/.xlsm workbook parser and Excel template generator
+│   ├── pdf/                # Pure-Go A4 PDF renderer (Modern/Classic layouts + embedded Liberation Sans fonts)
 │   └── server/             # HTTP routing, middleware, sessions, template funcs, handlers
 ├── web/
 │   ├── embed.go            # //go:embed directives for templates, CSS, and favicon
@@ -156,8 +158,11 @@ Locales are auto-discovered from embedded JSON files under `internal/i18n/locale
 ## Roadmap
 
 - Configurable currency symbol and formatting
-- Native server-side PDF export option
 - Client directory / saved customer profiles
+
+## Fonts & Third-Party Notices
+
+Native PDF export embeds **Liberation Sans** (`Regular` and `Bold`) under the **SIL Open Font License 1.1** (`internal/pdf/fonts/OFL.txt`).
 
 ## Contributing
 

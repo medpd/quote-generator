@@ -459,6 +459,19 @@
     "print.page_counter_prefix": "Page ",
     "print.page_counter_of": " of ",
     "print.page_counter_probe": "Page 999 of 999",
+    "print.download_pdf": "Download PDF",
+    "print.download_pdf_tooltip": "Download native PDF with current settings",
+
+    "pdf.filename_prefix": "Quote",
+
+    "dashboard.pdf": "PDF",
+    "dashboard.pdf_tooltip": "Download quote as PDF",
+    "quotes.pdf": "PDF",
+    "quotes.pdf_tooltip": "Download quote as PDF",
+    "settings.default_pdf_layout": "Default PDF template:",
+    "settings.default_pdf_layout_help": "Used for direct PDF downloads from the quotes list, version history, and dashboard.",
+    "settings.pdf_layout_modern": "Modern (editorial)",
+    "settings.pdf_layout_classic": "Classic",
 
     "import.template_filename": "quote-template.xlsx",
     "import.template_sheet": "Quote",

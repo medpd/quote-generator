@@ -460,6 +460,19 @@
     "print.page_counter_prefix": "Strona ",
     "print.page_counter_of": " z ",
     "print.page_counter_probe": "Strona 999 z 999",
+    "print.download_pdf": "Pobierz PDF",
+    "print.download_pdf_tooltip": "Pobierz natywny plik PDF z bieżącymi ustawieniami",
+
+    "pdf.filename_prefix": "Oferta",
+
+    "dashboard.pdf": "PDF",
+    "dashboard.pdf_tooltip": "Pobierz ofertę jako PDF",
+    "quotes.pdf": "PDF",
+    "quotes.pdf_tooltip": "Pobierz ofertę jako PDF",
+    "settings.default_pdf_layout": "Domyślny szablon PDF:",
+    "settings.default_pdf_layout_help": "Używany przy bezpośrednim pobieraniu PDF z listy ofert, historii wersji i strony głównej.",
+    "settings.pdf_layout_modern": "Nowoczesny (edytorski)",
+    "settings.pdf_layout_classic": "Klasyczny",
 
     "import.template_filename": "szablon-oferty.xlsx",
     "import.template_sheet": "Oferta",

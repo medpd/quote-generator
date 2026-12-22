@@ -115,6 +115,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm space-x-3">
                             <a href="/print-quote?id={{.ID}}" target="_blank" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 font-medium">{{$L.T "dashboard.print"}}</a>
                             <a href="/print-quote-alt?id={{.ID}}" target="_blank" class="text-indigo-600 dark:text-indigo-400 hover:opacity-80 text-xs font-medium" title="{{$L.T "dashboard.print_modern_tooltip"}}">{{$L.T "dashboard.print_modern"}}</a>
+                            <a href="/export-quote-pdf?id={{.ID}}" class="text-emerald-600 dark:text-emerald-400 hover:opacity-80 text-xs font-medium" title="{{$L.T "dashboard.pdf_tooltip"}}">{{$L.T "dashboard.pdf"}}</a>
                             {{if eq .Status "archived"}}
                             <span title="{{$L.T "quotes.archived_tooltip"}}" class="text-gray-400 dark:text-gray-500 font-medium cursor-not-allowed">{{$L.T "dashboard.load"}}</span>
                             {{else}}

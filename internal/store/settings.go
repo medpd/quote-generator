@@ -18,6 +18,7 @@ func DefaultSettings() map[string]string {
 		"your_company_phone":    "",
 		"your_company_vat_id":   "",
 		"default_vat_rate":      "23",
+		"default_pdf_layout":    "modern",
 		"quote_footer":          "Dziękujemy za zaufanie. Zapraszamy do współpracy.",
 		"quote_payment_details": "Płatność w terminie 14 dni od akceptacji oferty.",
 	}
