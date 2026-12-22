@@ -102,44 +102,6 @@ func newTestServer(t *testing.T) (*Application, *SQLiteRecordStore) {
 	return app, store
 }
 
-func loginAs(t *testing.T, app *Application, user *User) *http.Cookie {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	w := httptest.NewRecorder()
-
-	session, err := app.sessions.Get(req, "session-name")
-	if err != nil {
-		t.Fatalf("get session: %v", err)
-	}
-	session.Values["user_id"] = user.ID
-	if err := session.Save(req, w); err != nil {
-		t.Fatalf("save session: %v", err)
-	}
-
-	for _, cookie := range w.Result().Cookies() {
-		if cookie.Name == "session-name" {
-			return cookie
-		}
-	}
-	t.Fatal("no session cookie found")
-	return nil
-}
-
-func newRequest(method, path string) *http.Request {
-	return httptest.NewRequest(method, path, nil)
-}
-
-func newFormRequest(method, path string, formValues map[string]string) *http.Request {
-	req := httptest.NewRequest(method, path, nil)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	vals := make(map[string][]string)
-	for k, v := range formValues {
-		vals[k] = []string{v}
-	}
-	req.Form = vals
-	return req
-}
-
 func attachSession(req *http.Request, app *Application, user *User) {
 	session, err := app.sessions.Get(req, "session-name")
 	if err != nil {

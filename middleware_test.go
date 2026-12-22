@@ -98,7 +98,9 @@ func TestRequireAdmin_NonAdmin(t *testing.T) {
 	w := httptest.NewRecorder()
 	session, _ := app.sessions.Get(req, "session-name")
 	session.Values["user"] = u
-	session.Save(req, w)
+	if err := session.Save(req, w); err != nil {
+		t.Fatalf("session.Save: %v", err)
+	}
 	for _, c := range w.Result().Cookies() {
 		req.AddCookie(c)
 	}

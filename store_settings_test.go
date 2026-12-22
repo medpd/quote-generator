@@ -45,8 +45,12 @@ func TestGetAllSettings(t *testing.T) {
 
 	u := seedUser(t, store, "allset@test.com", "pass", false)
 
-	store.SetSetting(ctx, "key1", "val1", u.ID)
-	store.SetSetting(ctx, "key2", "val2", u.ID)
+	if err := store.SetSetting(ctx, "key1", "val1", u.ID); err != nil {
+		t.Fatalf("SetSetting key1: %v", err)
+	}
+	if err := store.SetSetting(ctx, "key2", "val2", u.ID); err != nil {
+		t.Fatalf("SetSetting key2: %v", err)
+	}
 
 	settings, err := store.GetAllSettings(ctx, u.ID)
 	if err != nil {
@@ -64,7 +68,9 @@ func TestSettingsIsolation(t *testing.T) {
 	u1 := seedUser(t, store, "iso_s1@test.com", "pass", false)
 	u2 := seedUser(t, store, "iso_s2@test.com", "pass", false)
 
-	store.SetSetting(ctx, "secret", "u1only", u1.ID)
+	if err := store.SetSetting(ctx, "secret", "u1only", u1.ID); err != nil {
+		t.Fatalf("SetSetting secret: %v", err)
+	}
 
 	val, _ := store.GetSetting(ctx, "secret", u2.ID)
 	if val != "" {
@@ -78,8 +84,12 @@ func TestSetSettingOverwrite(t *testing.T) {
 
 	u := seedUser(t, store, "ow@test.com", "pass", false)
 
-	store.SetSetting(ctx, "k", "old", u.ID)
-	store.SetSetting(ctx, "k", "new", u.ID)
+	if err := store.SetSetting(ctx, "k", "old", u.ID); err != nil {
+		t.Fatalf("SetSetting old: %v", err)
+	}
+	if err := store.SetSetting(ctx, "k", "new", u.ID); err != nil {
+		t.Fatalf("SetSetting new: %v", err)
+	}
 
 	val, _ := store.GetSetting(ctx, "k", u.ID)
 	if val != "new" {
@@ -128,8 +138,12 @@ func TestAppSettingsVsUserSettings(t *testing.T) {
 	u := seedUser(t, store, "mix@test.com", "pass", false)
 
 	// Set a user setting with the same key as the app setting
-	store.SetSetting(ctx, "registration_open", "user_value", u.ID)
-	store.SetRegistrationOpen(ctx, false)
+	if err := store.SetSetting(ctx, "registration_open", "user_value", u.ID); err != nil {
+		t.Fatalf("SetSetting registration_open: %v", err)
+	}
+	if err := store.SetRegistrationOpen(ctx, false); err != nil {
+		t.Fatalf("SetRegistrationOpen: %v", err)
+	}
 
 	// App setting should be independent
 	open, _ := store.IsRegistrationOpen(ctx)

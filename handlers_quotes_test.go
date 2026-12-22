@@ -71,7 +71,9 @@ func TestQuotesHandler(t *testing.T) {
 	u := seedUser(t, store, "ql@test.com", "pass", false)
 	handler := app.routes()
 
-	store.CreateQuote(context.Background(), u.ID, "Q1", "C1", "", 100, 123, 0)
+	if _, err := store.CreateQuote(context.Background(), u.ID, "Q1", "C1", "", 100, 123, 0); err != nil {
+		t.Fatalf("CreateQuote: %v", err)
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/quotes", nil)
 	attachSession(req, app, u)

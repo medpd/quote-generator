@@ -98,7 +98,9 @@ func TestSignupHandler_GET(t *testing.T) {
 func TestSignupHandler_POST_Success(t *testing.T) {
 	app, store := newTestServer(t)
 	// Need a first user so CreateUser doesn't auto-admin
-	store.CreateUserAdmin(context.Background(), "existing@test.com", "pass", true)
+	if err := store.CreateUserAdmin(context.Background(), "existing@test.com", "pass", true); err != nil {
+		t.Fatalf("CreateUserAdmin: %v", err)
+	}
 
 	form := strings.NewReader("email=newuser@test.com&password=pass1234")
 	req := httptest.NewRequest(http.MethodPost, "/signup", form)
@@ -161,7 +163,9 @@ func TestSignupHandler_RegistrationClosed(t *testing.T) {
 	app, store := newTestServer(t)
 	ctx := context.Background()
 
-	store.SetRegistrationOpen(ctx, false)
+	if err := store.SetRegistrationOpen(ctx, false); err != nil {
+		t.Fatalf("SetRegistrationOpen: %v", err)
+	}
 
 	form := strings.NewReader("email=closed@test.com&password=pass1234")
 	req := httptest.NewRequest(http.MethodPost, "/signup", form)

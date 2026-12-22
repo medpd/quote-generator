@@ -47,7 +47,7 @@ func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID i
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx,
 		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -126,7 +126,7 @@ func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx,
 		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, version, vat_rate, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
@@ -182,7 +182,7 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var origName, origClient, status string
 	var curVersion int
@@ -280,7 +280,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	if err != nil {
 		return "", fmt.Errorf("error starting transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var quoteName, clientName, status string
 	var vatRate float64
@@ -526,7 +526,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	row := tx.QueryRowContext(ctx,
 		"SELECT name, client_company_name, COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ?", quoteID)

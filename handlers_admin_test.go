@@ -29,7 +29,9 @@ func TestAdminRoutes_NonAdmin_403(t *testing.T) {
 	app, store := newTestServer(t)
 	ctx := context.Background()
 
-	store.CreateUserAdmin(ctx, "nonadmin@test.com", "pass", false)
+	if err := store.CreateUserAdmin(ctx, "nonadmin@test.com", "pass", false); err != nil {
+		t.Fatalf("CreateUserAdmin: %v", err)
+	}
 	u, _ := store.GetUserByEmail(ctx, "nonadmin@test.com")
 	handler := app.routes()
 
@@ -224,7 +226,9 @@ func TestAdminAllQuotesHandler(t *testing.T) {
 	admin := seedUser(t, store, "adm_q@test.com", "pass", true)
 	handler := app.routes()
 
-	store.CreateQuote(context.Background(), admin.ID, "Admin Quote", "", "", 100, 123, 0)
+	if _, err := store.CreateQuote(context.Background(), admin.ID, "Admin Quote", "", "", 100, 123, 0); err != nil {
+		t.Fatalf("CreateQuote: %v", err)
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/quotes", nil)
 	attachSession(req, app, admin)

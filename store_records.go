@@ -120,7 +120,7 @@ func (s *SQLiteRecordStore) Reorder(ctx context.Context, userID int, orderedIDs 
 	if err != nil {
 		return fmt.Errorf("error starting reorder transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx, "UPDATE records SET position = ? WHERE id = ? AND user_id = ?")
 	if err != nil {
@@ -167,7 +167,7 @@ func (s *SQLiteRecordStore) CreateBatchTx(ctx context.Context, userID int, items
 	if err != nil {
 		return fmt.Errorf("error starting batch import transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if replace {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", userID); err != nil {

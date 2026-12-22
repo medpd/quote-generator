@@ -37,7 +37,9 @@ func TestGetRecentActivity_Limit(t *testing.T) {
 	u := seedUser(t, store, "lim@test.com", "pass", false)
 
 	for i := 0; i < 5; i++ {
-		store.LogActivity(ctx, u.ID, ActionAdd, "")
+		if err := store.LogActivity(ctx, u.ID, ActionAdd, ""); err != nil {
+			t.Fatalf("LogActivity: %v", err)
+		}
 	}
 
 	entries, _ := store.GetRecentActivity(ctx, u.ID, 3)
@@ -76,8 +78,12 @@ func TestLogActivityScoped(t *testing.T) {
 	u1 := seedUser(t, store, "act1@test.com", "pass", false)
 	u2 := seedUser(t, store, "act2@test.com", "pass", false)
 
-	store.LogActivity(ctx, u1.ID, ActionAdd, "u1 item")
-	store.LogActivity(ctx, u2.ID, ActionEdit, "u2 item")
+	if err := store.LogActivity(ctx, u1.ID, ActionAdd, "u1 item"); err != nil {
+		t.Fatalf("LogActivity u1: %v", err)
+	}
+	if err := store.LogActivity(ctx, u2.ID, ActionEdit, "u2 item"); err != nil {
+		t.Fatalf("LogActivity u2: %v", err)
+	}
 
 	e1, _ := store.GetRecentActivity(ctx, u1.ID, 10)
 	e2, _ := store.GetRecentActivity(ctx, u2.ID, 10)
@@ -96,9 +102,15 @@ func TestGetRecentActivity_OldestFirst(t *testing.T) {
 
 	u := seedUser(t, store, "ord@test.com", "pass", false)
 
-	store.LogActivity(ctx, u.ID, ActionAdd, "first")
-	store.LogActivity(ctx, u.ID, ActionEdit, "second")
-	store.LogActivity(ctx, u.ID, ActionDelete, "third")
+	if err := store.LogActivity(ctx, u.ID, ActionAdd, "first"); err != nil {
+		t.Fatalf("LogActivity first: %v", err)
+	}
+	if err := store.LogActivity(ctx, u.ID, ActionEdit, "second"); err != nil {
+		t.Fatalf("LogActivity second: %v", err)
+	}
+	if err := store.LogActivity(ctx, u.ID, ActionDelete, "third"); err != nil {
+		t.Fatalf("LogActivity third: %v", err)
+	}
 
 	entries, _ := store.GetRecentActivity(ctx, u.ID, 10)
 	if len(entries) != 3 {

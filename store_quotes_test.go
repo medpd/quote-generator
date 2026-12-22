@@ -28,8 +28,12 @@ func TestGetAllQuotesScoped(t *testing.T) {
 	u1 := seedUser(t, store, "qa@test.com", "pass", false)
 	u2 := seedUser(t, store, "qb@test.com", "pass", false)
 
-	store.CreateQuote(ctx, u1.ID, "Q1", "C1", "", 100, 123, 20)
-	store.CreateQuote(ctx, u2.ID, "Q2", "C2", "", 200, 246, 40)
+	if _, err := store.CreateQuote(ctx, u1.ID, "Q1", "C1", "", 100, 123, 20); err != nil {
+		t.Fatalf("CreateQuote u1: %v", err)
+	}
+	if _, err := store.CreateQuote(ctx, u2.ID, "Q2", "C2", "", 200, 246, 40); err != nil {
+		t.Fatalf("CreateQuote u2: %v", err)
+	}
 
 	q1, _ := store.GetAllQuotes(ctx, u1.ID)
 	q2, _ := store.GetAllQuotes(ctx, u2.ID)
@@ -215,8 +219,12 @@ func TestGetAllQuotesAdmin(t *testing.T) {
 	u1 := seedUser(t, store, "adm1@test.com", "pass", false)
 	u2 := seedUser(t, store, "adm2@test.com", "pass", false)
 
-	store.CreateQuote(ctx, u1.ID, "Q1", "", "", 100, 123, 0)
-	store.CreateQuote(ctx, u2.ID, "Q2", "", "", 200, 246, 0)
+	if _, err := store.CreateQuote(ctx, u1.ID, "Q1", "", "", 100, 123, 0); err != nil {
+		t.Fatalf("CreateQuote u1: %v", err)
+	}
+	if _, err := store.CreateQuote(ctx, u2.ID, "Q2", "", "", 200, 246, 0); err != nil {
+		t.Fatalf("CreateQuote u2: %v", err)
+	}
 
 	all, err := store.GetAllQuotesAdmin(ctx)
 	if err != nil {

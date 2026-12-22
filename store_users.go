@@ -19,7 +19,7 @@ func (s *SQLiteRecordStore) CreateUser(ctx context.Context, email, password stri
 	if err != nil {
 		return fmt.Errorf("could not begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var userCount int
 	err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM users").Scan(&userCount)
