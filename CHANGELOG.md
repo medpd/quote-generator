@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0](https://github.com/medpd/quote-generator/compare/v1.0.2...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* add Polish/English i18n and fix Polish number formatting ([9e1fab1](https://github.com/medpd/quote-generator/commit/9e1fab10094c4d1a05afe262712c27b7ae927d5f))
+* add Polish/English i18n and fix Polish number formatting ([1ce83b4](https://github.com/medpd/quote-generator/commit/1ce83b49d0ddde8e1869ffebac038650ec5a5d14))
+
+
+### Bug Fixes
+
+* resolve golangci-lint issues in server helpers and i18n tests ([88d2980](https://github.com/medpd/quote-generator/commit/88d29805f37b58bdce469072acca31f5f318ecf3))
+
 ## [1.0.2](https://github.com/medpd/quote-generator/compare/v1.0.1...v1.0.2) (2026-12-22)
 
 
