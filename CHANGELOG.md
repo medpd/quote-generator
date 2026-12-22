@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1](https://github.com/medpd/quote-generator/compare/v1.0.0...v1.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* check error returns and remove unused test helpers ([b1c3cf1](https://github.com/medpd/quote-generator/commit/b1c3cf1fd08a7af43b8b9e7e18f726160effca7a))
+* handle remaining unchecked Close and Fprint errors ([2c568a4](https://github.com/medpd/quote-generator/commit/2c568a4c9c79dde14364476efdf87bb17a341997))
+* handle remaining unchecked Close and Fprint errors ([30c445f](https://github.com/medpd/quote-generator/commit/30c445f785be1b1147ac7fe5174aa5e92fac83fe))
+* handle remaining unchecked error returns for errcheck ([7d737db](https://github.com/medpd/quote-generator/commit/7d737db00517e75770e5bf9f483720d76e55260d))
+
 ## [1.0.0] - 2026-12-21
 
 ### Added
