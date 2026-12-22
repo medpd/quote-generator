@@ -33,7 +33,7 @@ func (s *SQLiteRecordStore) CreateQuote(ctx context.Context, userID int, name, c
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote insert: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, total, totalVAT, totalMarkup)
 	if err != nil {
@@ -54,7 +54,7 @@ func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID i
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote insert: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, total, totalVAT, totalMarkup)
 	if err != nil {
@@ -71,7 +71,7 @@ func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID i
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
 	}
-	defer itemStmt.Close()
+	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
@@ -111,7 +111,7 @@ func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64
 	if err != nil {
 		return fmt.Errorf("error preparing quote version item insert: %w", err)
 	}
-	defer itemStmt.Close()
+	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, versionID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
@@ -133,7 +133,7 @@ func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote insert: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, vatRate, total, totalVAT, totalMarkup)
 	if err != nil {
@@ -150,7 +150,7 @@ func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
 	}
-	defer itemStmt.Close()
+	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
@@ -217,12 +217,12 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		for origRows.Next() {
 			var rec DBRecord
 			if err := origRows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
-				origRows.Close()
+				_ = origRows.Close()
 				return 0, fmt.Errorf("error scanning original quote item: %w", err)
 			}
 			origItems = append(origItems, rec)
 		}
-		origRows.Close()
+		_ = origRows.Close()
 		if err := origRows.Err(); err != nil {
 			return 0, fmt.Errorf("error iterating original quote items: %w", err)
 		}
@@ -248,7 +248,7 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
 	}
-	defer itemStmt.Close()
+	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
@@ -302,7 +302,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	if err != nil {
 		return "", fmt.Errorf("error querying quote items: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []DBRecord
 	for rows.Next() {
@@ -325,7 +325,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	if err != nil {
 		return "", fmt.Errorf("error preparing draft insert: %w", err)
 	}
-	defer insertStmt.Close()
+	defer func() { _ = insertStmt.Close() }()
 
 	for idx, item := range items {
 		if _, err := insertStmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, idx+1); err != nil {
@@ -421,7 +421,7 @@ func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, u
 	if err != nil {
 		return nil, fmt.Errorf("error querying quote versions: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var versions []QuoteVersion
 	for rows.Next() {
@@ -493,7 +493,7 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	if err != nil {
 		return nil, nil, fmt.Errorf("error querying quote version items: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []DBRecord
 	for rows.Next() {
@@ -512,7 +512,7 @@ func (s *SQLiteRecordStore) SaveQuoteItem(ctx context.Context, quoteID int64, it
 	if err != nil {
 		return fmt.Errorf("error preparing quote item insert: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	_, err = stmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja)
 	if err != nil {
@@ -542,7 +542,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	if err != nil {
 		return 0, fmt.Errorf("error querying quote items: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []DBRecord
 	for rows.Next() {
@@ -562,7 +562,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote insert: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	var res sql.Result
 	for attempt := 0; attempt < maxQuoteNumberAttempts; attempt++ {
@@ -589,7 +589,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
 	}
-	defer itemStmt.Close()
+	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, newQuoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
@@ -614,7 +614,7 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]Quo
 	if err != nil {
 		return nil, fmt.Errorf("error querying quotes: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var quotes []Quote
 	for rows.Next() {
@@ -642,7 +642,7 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 	if err != nil {
 		return nil, fmt.Errorf("error querying quote items: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var records []DBRecord
 	for rows.Next() {
@@ -666,7 +666,7 @@ func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID i
 	if err != nil {
 		return nil, fmt.Errorf("error querying user quote items: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	itemsByQuote := make(map[int][]DBRecord)
 	for rows.Next() {
@@ -730,7 +730,7 @@ func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]Quote, err
 	if err != nil {
 		return nil, fmt.Errorf("error querying all quotes: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var quotes []Quote
 	for rows.Next() {

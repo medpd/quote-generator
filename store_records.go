@@ -13,7 +13,7 @@ func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]DBRecord,
 	if err != nil {
 		return nil, fmt.Errorf("error querying records: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var records []DBRecord
 	for rows.Next() {
@@ -50,7 +50,7 @@ func (s *SQLiteRecordStore) Create(ctx context.Context, userID int, name, valueS
 	if err != nil {
 		return 0, fmt.Errorf("error preparing insert statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, userID, name, valueStr, quantity, markupStr, comments, gwarancja, userID)
 	if err != nil {
@@ -65,7 +65,7 @@ func (s *SQLiteRecordStore) Update(ctx context.Context, id int, userID int, name
 	if err != nil {
 		return 0, fmt.Errorf("error preparing update statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, name, valueStr, quantity, markupStr, comments, gwarancja, id, userID)
 	if err != nil {
@@ -80,7 +80,7 @@ func (s *SQLiteRecordStore) Delete(ctx context.Context, id int, userID int) (int
 	if err != nil {
 		return 0, fmt.Errorf("error preparing delete statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	res, err := stmt.ExecContext(ctx, id, userID)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *SQLiteRecordStore) Reorder(ctx context.Context, userID int, orderedIDs 
 	if err != nil {
 		return fmt.Errorf("error preparing reorder statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	for idx, id := range orderedIDs {
 		res, err := stmt.ExecContext(ctx, idx+1, id, userID)
@@ -185,7 +185,7 @@ func (s *SQLiteRecordStore) CreateBatchTx(ctx context.Context, userID int, items
 	if err != nil {
 		return fmt.Errorf("error preparing batch insert statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	for i, item := range items {
 		if _, err := stmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, maxPos+i+1); err != nil {
