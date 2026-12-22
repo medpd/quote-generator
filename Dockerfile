@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build stage
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=1 go build -trimpath -o quote-generator -ldflags="-s -w" .
 
 # Minimal runtime stage
-FROM alpine:3.20
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.title="Generator Ofert (quote-generator)" \
       org.opencontainers.image.description="Self-hosted B2B sales quote generator with versioning, Excel import, and print layouts" \

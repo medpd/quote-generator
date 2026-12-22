@@ -78,7 +78,7 @@ When running behind Nginx, Caddy, Traefik, or another TLS-terminating reverse pr
 
 ### Prerequisites
 
-- Go **1.23+**
+- Go **1.26+**
 - C compiler (`gcc` / `clang`) for CGO (`github.com/mattn/go-sqlite3`)
 - Node.js / `npx` *(only required if modifying Tailwind classes in HTML templates or `static/input.css`)*
 

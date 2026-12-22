@@ -8,7 +8,7 @@ Thank you for considering contributing! Below are the guidelines to help keep co
    ```bash
    git checkout -b feat/my-change
    ```
-2. Make sure you have Go 1.23+ and a C compiler (`gcc` or `clang`) installed for SQLite CGO builds.
+2. Make sure you have Go 1.26+ and a C compiler (`gcc` or `clang`) installed for SQLite CGO builds.
 3. Run the existing test suite to verify your local environment:
    ```bash
    make test
