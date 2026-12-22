@@ -1,5 +1,11 @@
 .git
 .github
+.golangci.yml
+.release-please-manifest.json
+release-please-config.json
+*.md
+Makefile
+docker-compose.yml
 *.tar
 *.db
 *.db-shm

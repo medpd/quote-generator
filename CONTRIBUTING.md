@@ -27,11 +27,13 @@ Thank you for considering contributing! Below are the guidelines to help keep co
 - **Database Migrations**: Schema changes in `store_schema.go` must remain backward-compatible and idempotent on existing SQLite databases.
 - **Financial Arithmetic**: Keep monetary calculations in integer minor units (*grosze* in `models.go`) to avoid floating-point rounding drift.
 
-## Pull Request Process
+## Pull Request & Release Process
 
 1. Keep pull requests focused on a single feature or fix.
-2. Fill out the pull request template clearly describing what changed and how it was verified.
-3. Ensure all CI checks pass.
+2. Use [Conventional Commits](https://www.conventionalcommits.org/) for PR titles and commit messages on `main` (e.g., `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`, or `feat!: ...` for breaking changes).
+3. Fill out the pull request template clearly describing what changed and how it was verified.
+4. Ensure all CI checks pass.
+5. **Automated Releases**: Merging conventional commits into `main` automatically creates/updates a Release Please PR with version bumps and `CHANGELOG.md` entries. Merging that Release PR automatically tags the release, builds multi-arch (`linux/amd64`, `linux/arm64`) Docker images on native runners, publishes them to GHCR (`ghcr.io/medpd/quote-generator`), attaches build provenance attestations, and updates the GitHub Release.
 
 ## License
 

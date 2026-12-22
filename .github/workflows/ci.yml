@@ -5,6 +5,17 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref (branch, tag, or SHA) to check out"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -15,6 +26,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -35,9 +48,9 @@ jobs:
         run: go vet ./...
 
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
+          version: v2.1.6
 
       - name: Run tests with race detector
         env:
@@ -50,13 +63,17 @@ jobs:
       - name: Build binary
         env:
           CGO_ENABLED: "1"
-        run: go build -ldflags="-s -w" -o quote-generator .
+        run: go build -trimpath -ldflags="-s -w" -o quote-generator .
 
-  docker-build:
+  docker-verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -65,7 +82,37 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
+          load: true
           tags: quote-generator:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=ci-docker
+          cache-to: type=gha,mode=max,scope=ci-docker
+
+      - name: Smoke-test container health endpoint
+        run: |
+          set -euo pipefail
+          docker run -d --name smoke-test \
+            -p 127.0.0.1:8080:8080 \
+            -e SESSION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+            quote-generator:ci
+          trap 'docker logs smoke-test || true; docker rm -f smoke-test || true' EXIT
+
+          for _ in $(seq 1 20); do
+            if response=$(curl -fsS http://127.0.0.1:8080/health 2>/dev/null); then
+              echo "Health response: ${response}"
+              echo "${response}" | grep -q '"status":"ok"'
+              exit 0
+            fi
+            sleep 0.5
+          done
+
+          echo "Container failed /health smoke test"
+          exit 1
+
+      - name: Scan image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: quote-generator:ci
+          format: table
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          exit-code: "0"

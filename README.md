@@ -45,10 +45,17 @@ A lightweight, self-hosted web application for creating, versioning, managing, a
    openssl rand -hex 32
    ```
 
-3. Build and start the container:
+3. Start the container (either building locally or using the published multi-arch GHCR image):
 
    ```bash
+   # Build locally from source:
    docker compose up -d --build
+   ```
+
+   Or pull the prebuilt multi-architecture (`linux/amd64`, `linux/arm64`) image from GitHub Container Registry by switching `build: .` to `image: ghcr.io/medpd/quote-generator:latest` in `docker-compose.yml` and running:
+
+   ```bash
+   docker compose pull && docker compose up -d
    ```
 
 4. Check the initial admin password (if you left `DEFAULT_ADMIN_PASSWORD` empty, a random one-time password is logged once on first boot):

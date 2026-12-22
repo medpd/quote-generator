@@ -2,22 +2,76 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches: [main]
+  workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
 
 jobs:
-  docker-release:
+  release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      minor: ${{ steps.release.outputs.minor }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Run Release Please
+        id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+  verify:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
+
+  docker-build:
+    name: Build Docker (${{ matrix.arch }})
+    needs: [release-please, verify]
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Prepare image metadata
+        id: vars
+        run: |
+          {
+            echo "image=ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "revision=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -29,36 +83,157 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push multi-arch Docker image
+      - name: Build and push platform image by digest
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: ${{ matrix.platform }}
+          provenance: mode=max
+          sbom: true
+          labels: |
+            org.opencontainers.image.version=${{ needs.release-please.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.vars.outputs.revision }}
+            org.opencontainers.image.created=${{ steps.vars.outputs.created }}
+          cache-from: type=gha,scope=release-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.arch }}
+          outputs: |
+            type=image,name=${{ steps.vars.outputs.image }},push-by-digest=true,name-canonical=true,push=true
 
-  github-release:
-    needs: docker-release
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Export digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload digest artifact
+        uses: actions/upload-artifact@v4
         with:
-          generate_release_notes: true
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-merge:
+    name: Publish Multi-Arch Manifest & Attest
+    needs: [release-please, docker-build]
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download platform digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Prepare image name
+        id: vars
+        run: |
+          echo "image=ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push multi-arch manifest
+        id: merge
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+          MAJOR: ${{ needs.release-please.outputs.major }}
+          MINOR: ${{ needs.release-please.outputs.minor }}
+        run: |
+          set -euo pipefail
+
+          TAG_ARGS=("-t" "${IMAGE}:${VERSION}")
+          if [[ "${VERSION}" != *-* ]]; then
+            TAG_ARGS+=("-t" "${IMAGE}:${MAJOR}.${MINOR}" "-t" "${IMAGE}:${MAJOR}" "-t" "${IMAGE}:latest")
+          fi
+
+          DIGEST_ARGS=()
+          for f in "${{ runner.temp }}/digests"/*; do
+            sha="$(basename "$f")"
+            DIGEST_ARGS+=("${IMAGE}@sha256:${sha}")
+          done
+
+          docker buildx imagetools create "${TAG_ARGS[@]}" "${DIGEST_ARGS[@]}"
+
+          MANIFEST_DIGEST="$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          echo "digest=${MANIFEST_DIGEST}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+
+      - name: Smoke-test published GHCR image
+        env:
+          IMAGE: ${{ steps.vars.outputs.image }}
+          DIGEST: ${{ steps.merge.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker run -d --name release-smoke-test \
+            -p 127.0.0.1:8080:8080 \
+            -e SESSION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+            "${IMAGE}@${DIGEST}"
+          trap 'docker logs release-smoke-test || true; docker rm -f release-smoke-test || true' EXIT
+
+          for _ in $(seq 1 20); do
+            if response=$(curl -fsS http://127.0.0.1:8080/health 2>/dev/null); then
+              echo "Health response: ${response}"
+              echo "${response}" | grep -q '"status":"ok"'
+              exit 0
+            fi
+            sleep 0.5
+          done
+
+          echo "Published container failed /health smoke test"
+          exit 1
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: ${{ steps.vars.outputs.image }}
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true
+
+      - name: Append Docker instructions to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.vars.outputs.image }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+          DIGEST: ${{ steps.merge.outputs.digest }}
+        run: |
+          set -euo pipefail
+          EXISTING_BODY="$(gh release view "${TAG_NAME}" -R "${GITHUB_REPOSITORY}" --json body -q .body)"
+          {
+            printf '%s\n\n' "${EXISTING_BODY}"
+            cat <<EOF
+          ### Docker Image (GHCR)
+
+          Multi-architecture image (\`linux/amd64\`, \`linux/arm64\`):
+
+          \`\`\`bash
+          docker pull ${IMAGE}:${VERSION}
+          # or pinned by digest:
+          docker pull ${IMAGE}@${DIGEST}
+          \`\`\`
+
+          Verify build provenance:
+
+          \`\`\`bash
+          gh attestation verify oci://${IMAGE}@${DIGEST} -R ${GITHUB_REPOSITORY}
+          \`\`\`
+          EOF
+          } > /tmp/release-notes.md
+
+          gh release edit "${TAG_NAME}" -R "${GITHUB_REPOSITORY}" --notes-file /tmp/release-notes.md
