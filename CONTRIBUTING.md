@@ -18,14 +18,14 @@ Thank you for considering contributing! Below are the guidelines to help keep co
 
 - **Formatting & Linting**: Run `make lint` (`gofmt`, `go vet`, and optionally `golangci-lint`) before pushing.
 - **Tests**: Add or update unit/handler tests for new features and bug fixes. Ensure `CGO_ENABLED=1 go test -race -count=1 ./...` passes with zero warnings or races.
-- **Tailwind CSS**: Whenever you add or change Tailwind utility classes in `*.html` or `static/input.css`, regenerate the embedded stylesheet with:
+- **Tailwind CSS**: Whenever you add or change Tailwind utility classes in `web/templates/` or `web/static/input.css`, regenerate the embedded stylesheet with:
   ```bash
   make css
   ```
-  Commit the updated `static/app.css` alongside your template changes.
+  Commit the updated `web/static/app.css` alongside your template changes.
 - **No Real Client Data**: Never commit real customer names, invoices, spreadsheets, or `.env` files. Use synthetic, anonymized fixtures in tests.
-- **Database Migrations**: Schema changes in `store_schema.go` must remain backward-compatible and idempotent on existing SQLite databases.
-- **Financial Arithmetic**: Keep monetary calculations in integer minor units (*grosze* in `models.go`) to avoid floating-point rounding drift.
+- **Database Migrations**: Schema changes in `internal/store/schema.go` must remain backward-compatible and idempotent on existing SQLite databases.
+- **Financial Arithmetic**: Keep monetary calculations in integer minor units (*grosze* in `internal/model/`) to avoid floating-point rounding drift.
 
 ## Pull Request & Release Process
 
