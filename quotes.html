@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+{{template "head" "Zapisane oferty - Generator Ofert"}}
+
+    <style>
+        :root {
+            --border-color-table: #ddd;
+            --table-header-bg: #f2f2f2;
+            --error-color: red;
+            --error-bg: #ffebee;
+        }
+
+        .dark {
+            --border-color-table: #444;
+            --table-header-bg: #3a3a3a;
+            --error-color: #ff9999;
+            --error-bg: #4d0000;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid var(--border-color-table);
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: var(--table-header-bg);
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            padding-right: 20px;
+        }
+        th.sort-asc::after {
+            content: " ▲";
+            font-size: 0.7em;
+        }
+        th.sort-desc::after {
+            content: " ▼";
+            font-size: 0.7em;
+        }
+        th:hover {
+            filter: brightness(0.95);
+        }
+        .dark th:hover {
+            filter: brightness(1.2);
+        }
+        .error {
+            color: var(--error-color);
+            background-color: var(--error-bg);
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .actions {
+            white-space: nowrap;
+        }
+        .actions form {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+    <div class="container mx-auto px-6 py-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">Zapisane oferty</h1>
+
+        {{if .Error}}
+            <p class="error">Błąd: {{.Error}}</p>
+        {{end}}
+        {{if .Message}}
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+                {{.Message}}
+            </div>
+        {{end}}
+
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="/quotes" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter ""}}bg-primary text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                    Wszystkie ({{.CountAll}})
+                </a>
+                <a href="/quotes?status=active" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "active"}}bg-blue-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                    Aktywne ({{.CountActive}})
+                </a>
+                <a href="/quotes?status=won" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "won"}}bg-success text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                    Wygrane ({{.CountWon}})
+                </a>
+                <a href="/quotes?status=archived" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "archived"}}bg-gray-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                    Zarchiwizowane ({{.CountArchived}})
+                </a>
+            </div>
+            <a href="/export-quotes-csv" class="inline-block px-4 py-2 text-sm font-medium text-white bg-success rounded-md hover:opacity-90 transition-opacity">
+                Eksportuj CSV
+            </a>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Numer oferty</th>
+                        <th>Nazwa oferty</th>
+                        <th>Firma klienta</th>
+                        <th>Status</th>
+                        <th>Utworzono</th>
+                        <th>Suma (netto)</th>
+                        <th>Suma (VAT)</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{$filter := .StatusFilter}}
+                    {{range .Quotes}}
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors {{if eq .Status "archived"}}opacity-75{{end}}">
+                        <td>{{.ID}}</td>
+                        <td>{{.QuoteNumber}}</td>
+                        <td>
+                            {{.Name}}
+                            <a href="/quote-versions?id={{.ID}}" title="Zobacz historię wersji" class="ml-1 inline-block px-1.5 py-0.5 text-xs font-mono rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">v{{.Version}}</a>
+                        </td>
+                        <td>{{.ClientCompanyName}}</td>
+                        <td>
+                            <form action="/quote-status" method="post" class="inline">
+                                <input type="hidden" name="quote_id" value="{{.ID}}">
+                                {{if $filter}}<input type="hidden" name="redirect_status" value="{{$filter}}">{{end}}
+                                <select name="status" onchange="this.form.submit()" aria-label="Status oferty {{.ID}}"
+                                    class="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-primary {{if eq .Status "won"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else if eq .Status "archived"}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
+                                    <option value="active" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "active"}}selected{{end}}>Aktywna</option>
+                                    <option value="won" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "won"}}selected{{end}}>Wygrana</option>
+                                    <option value="archived" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "archived"}}selected{{end}}>Zarchiwizowana</option>
+                                </select>
+                            </form>
+                        </td>
+                        <td>{{formatTime .CreatedAt}}</td>
+                        <td>{{printf "%.2f" .TotalValue}}</td>
+                        <td>{{printf "%.2f" .TotalValueWithVAT}}</td>
+                        <td class="actions">
+                            {{if eq .Status "archived"}}
+                            <button type="button" disabled title="Oferta zarchiwizowana — zmień status, aby edytować" class="inline-block mr-1 px-3 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-300 dark:bg-gray-600 rounded-md cursor-not-allowed border-none">Wczytaj</button>
+                            {{else}}
+                            <form action="/load-quote" method="post" class="inline-block mr-1">
+                                <input type="hidden" name="quote_id" value="{{.ID}}">
+                                <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-md hover:opacity-90 transition-opacity cursor-pointer border-none">Wczytaj</button>
+                            </form>
+                            {{end}}
+                            <a href="/print-quote?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-colors mr-1">Drukuj</a>
+                            <a href="/print-quote-alt?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors mr-1" title="Drukuj (szablon nowoczesny)">Drukuj (alt)</a>
+                            <form action="/delete-quote" method="post" class="inline-block" onsubmit="return confirm('Czy na pewno chcesz usunąć ofertę {{.ID}}?');">
+                                <input type="hidden" name="quote_id" value="{{.ID}}">
+                                <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-danger rounded-md hover:opacity-90 transition-opacity cursor-pointer border-none">Usuń</button>
+                            </form>
+                            <form action="/duplicate-quote" method="post" class="inline-block ml-1">
+                                <input type="hidden" name="quote_id" value="{{.ID}}">
+                                <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-opacity cursor-pointer border-none">Duplikuj</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="9" class="text-center text-gray-500 dark:text-gray-400 py-4">Brak zapisanych ofert.</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const table = document.querySelector('table');
+            const tbody = table.querySelector('tbody');
+            const headers = table.querySelectorAll('thead th');
+            const actionsIdx = headers.length - 1;
+
+            headers.forEach((th, idx) => {
+                if (idx === actionsIdx) return;
+                th.style.cursor = 'pointer';
+                th.addEventListener('click', () => {
+                    const isAsc = th.classList.contains('sort-asc');
+                    headers.forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+                    th.classList.toggle('sort-asc', !isAsc);
+                    th.classList.toggle('sort-desc', isAsc);
+
+                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    if (rows.length === 0 || rows[0].querySelectorAll('td').length === 0) return;
+
+                    const dir = isAsc ? -1 : 1;
+
+                    rows.sort((a, b) => {
+                        const aTd = a.querySelectorAll('td')[idx];
+                        const bTd = b.querySelectorAll('td')[idx];
+                        if (!aTd || !bTd) return 0;
+                        const readCell = (td) => {
+                            const sel = td.querySelector('select');
+                            if (sel && sel.selectedOptions && sel.selectedOptions.length > 0) {
+                                return sel.selectedOptions[0].textContent.trim();
+                            }
+                            return td.textContent.trim();
+                        };
+                        let aVal = readCell(aTd);
+                        let bVal = readCell(bTd);
+
+                        const plDateRe = /^(\d{2})\.(\d{2})\.(\d{4})(?: (\d{2}):(\d{2}))?$/;
+                        const aMatch = aVal.match(plDateRe);
+                        const bMatch = bVal.match(plDateRe);
+                        if (aMatch && bMatch) {
+                            const aIso = `${aMatch[3]}-${aMatch[2]}-${aMatch[1]} ${aMatch[4] || '00'}:${aMatch[5] || '00'}`;
+                            const bIso = `${bMatch[3]}-${bMatch[2]}-${bMatch[1]} ${bMatch[4] || '00'}:${bMatch[5] || '00'}`;
+                            return aIso.localeCompare(bIso) * dir;
+                        }
+                        if (/^\d{4}-\d{2}-\d{2}/.test(aVal) && /^\d{4}-\d{2}-\d{2}/.test(bVal)) {
+                            return aVal.localeCompare(bVal) * dir;
+                        }
+                        const aNum = parseFloat(aVal.replace(',', '.'));
+                        const bNum = parseFloat(bVal.replace(',', '.'));
+                        if (!isNaN(aNum) && !isNaN(bNum)) {
+                            return (aNum - bNum) * dir;
+                        }
+                        return aVal.localeCompare(bVal, 'pl') * dir;
+                    });
+
+                    rows.forEach(row => tbody.appendChild(row));
+                });
+            });
+        });
+    </script>
+</body>
+</html>

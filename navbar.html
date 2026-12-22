@@ -1,0 +1,66 @@
+{{define "navbar"}}
+<nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+            <div class="flex items-center">
+                <a href="/" class="text-xl font-bold text-gray-800 dark:text-white">Generator Ofert</a>
+                <div class="ml-10 flex items-baseline space-x-4">
+                    {{if .IsAuthenticated}}
+                    <a href="/" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Strona główna</a>
+                    <a href="/new" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Nowa oferta</a>
+                    <a href="/quotes" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Oferty</a>
+                    <a href="/settings" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Ustawienia</a>
+                    {{if .IsAdmin}}
+                    <a href="/admin" class="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">Panel administracyjny</a>
+                    {{end}}
+                    {{end}}
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="theme-toggle" class="px-3 py-2 text-sm font-medium rounded-md transition-colors bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" title="Przełącz tryb">
+                    <span class="light-mode-text">🌙</span>
+                    <span class="dark-mode-text" style="display:none;">☀️</span>
+                </button>
+                {{if .IsAuthenticated}}
+                <form action="/logout" method="POST" class="inline">
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">Wyloguj się</button>
+                </form>
+                {{else}}
+                <a href="/login" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Zaloguj się</a>
+                <a href="/signup" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">Rejestracja</a>
+                {{end}}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var html = document.documentElement;
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+
+    function applyTheme(theme) {
+        if (theme === 'dark') {
+            html.classList.add('dark');
+            html.classList.remove('light');
+            btn.querySelector('.light-mode-text').style.display = 'none';
+            btn.querySelector('.dark-mode-text').style.display = 'inline';
+        } else {
+            html.classList.add('light');
+            html.classList.remove('dark');
+            btn.querySelector('.light-mode-text').style.display = 'inline';
+            btn.querySelector('.dark-mode-text').style.display = 'none';
+        }
+    }
+
+    applyTheme(html.classList.contains('dark') ? 'dark' : 'light');
+
+    btn.addEventListener('click', function() {
+        var next = html.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(next);
+        localStorage.setItem('theme', next);
+    });
+});
+</script>
+{{end}}

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pl">
+    {{template "print_head" .}}
+
+    <body class="font-sans">
+        <div class="no-print print-toolbar">
+            <a href="/print-quote-alt?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="Przełącz na szablon nowoczesny">
+                Szablon nowoczesny &rarr;
+            </a>
+            <label class="date-picker-label">
+                <strong>Data wydruku:</strong>
+                <input type="date" id="print-date-input" />
+            </label>
+            <label class="date-picker-label">
+                <strong>Ważna do:</strong>
+                <input type="date" id="valid-until-input"
+                    {{if .ValidUntil}}data-default="{{.ValidUntil.Format "2006-01-02"}}"{{end}} />
+            </label>
+            <button class="print-button" onclick="window.print()">
+                Drukuj ofertę
+            </button>
+        </div>
+
+        <div class="header">
+            <div class="company-info">
+                <h1>
+                    {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
+                </h1>
+                <p>
+                    {{default "Twój Adres" .Settings.your_company_address}}
+                </p>
+                <p>
+                    {{default "twoj.email@example.com" .Settings.your_company_email}}
+                </p>
+                {{if .Settings.your_company_phone}}
+                <p>
+                    Tel: {{.Settings.your_company_phone}}
+                </p>
+                {{end}}
+                {{if .Settings.your_company_vat_id}}
+                <p>
+                    NIP: {{.Settings.your_company_vat_id}}
+                </p>
+                {{end}}
+            </div>
+
+            <div class="quote-info">
+                <h2>OFERTA</h2>
+                <p>
+                    <strong>Numer:</strong>
+                    {{.Quote.QuoteNumber}}{{if gt .Quote.Version 1}} (v{{.Quote.Version}}){{end}}
+                </p>
+                <p>
+                    <strong>Data:</strong>
+                    <span id="print-date"></span>
+                </p>
+                <p>
+                    <strong>Ważna do:</strong>
+                    <span id="valid-until-date"></span>
+                </p>
+            </div>
+        </div>
+
+        <div class="bill-to">
+            <h3>Wystawiono dla:</h3>
+            <p>
+                <strong>
+                    {{default "Nazwa Firmy Klienta" .Quote.ClientCompanyName}}
+                </strong>
+            </p>
+        </div>
+
+        {{if .Error}}
+        <div class="error-message">
+            <strong>Błąd:</strong>
+            {{.Error}}
+        </div>
+        {{end}} {{if .Items}}
+        {{template "print_items_section" .}}
+
+        <div class="footer">
+            <p>{{nl2br .Settings.quote_footer}}</p>
+            {{if .Settings.quote_payment_details}}
+            <p>
+                <strong>Dane do płatności:</strong>
+                {{nl2br .Settings.quote_payment_details}}
+            </p>
+            {{end}}
+        </div>
+
+        {{else}}
+        <div class="no-records-message">
+            <h3>Brak pozycji w tej ofercie.</h3>
+        </div>
+        {{end}}
+
+        {{template "print_date_scripts" .}}
+        {{template "print_scripts" .}}
+    </body>
+</html>

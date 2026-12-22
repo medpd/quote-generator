@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+{{template "head" "Zarządzanie rekordami - Generator Ofert"}}
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+    <div class="container mx-auto px-6 py-8">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">Aktualny projekt oferty</h1>
+
+        {{if .Error}}
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
+                {{.Error}}
+            </div>
+        {{end}}
+        {{if .Message}}
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+                {{.Message}}
+            </div>
+        {{end}}
+
+        {{$activeVAT := formatPercent .VATRatePercent}}
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-3.5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 mr-1">Stawka VAT dla tej oferty:</span>
+                <form method="POST" action="/draft-vat" class="inline">
+                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                    <input type="hidden" name="vat_rate" value="23">
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "23"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">23%</button>
+                </form>
+                <form method="POST" action="/draft-vat" class="inline">
+                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                    <input type="hidden" name="vat_rate" value="8">
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "8"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">8%</button>
+                </form>
+                <form method="POST" action="/draft-vat" class="inline">
+                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                    <input type="hidden" name="vat_rate" value="5">
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "5"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">5%</button>
+                </form>
+                <form method="POST" action="/draft-vat" class="inline">
+                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                    <input type="hidden" name="vat_rate" value="0">
+                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $activeVAT "0"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">0%</button>
+                </form>
+            </div>
+            <form method="POST" action="/draft-vat" class="flex items-center gap-2">
+                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                <label for="draft-vat-rate" class="text-xs text-gray-500 dark:text-gray-400">Własna (%):</label>
+                <input type="number" id="draft-vat-rate" name="vat_rate" step="0.01" min="0" max="100" value="{{$activeVAT}}" required
+                       class="w-24 px-2.5 py-1 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                <button type="submit" class="px-3 py-1 text-xs font-medium bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors">Zastosuj</button>
+            </form>
+        </div>
+
+        {{if not .EditRecord}}
+        <div id="excel-import-section" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 mb-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-gray-800 dark:text-gray-200">Importuj pozycje z Excela (.xlsx / .xlsm)</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Obsługuje arkusze z kalkulatora ofertowego (np. zakładka „Kalkulator”) oraz standardowe tabele z cenami.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="file" id="excel-import-file" accept=".xlsx,.xlsm" class="hidden">
+                    <label for="excel-import-file" id="excel-import-trigger"
+                           class="cursor-pointer px-4 py-2 text-sm font-medium bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
+                        Wybierz plik Excel
+                    </label>
+                    <a href="/import/template.xlsx"
+                       class="px-3 py-2 text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                        Pobierz szablon .xlsx
+                    </a>
+                </div>
+            </div>
+
+            <div id="excel-import-error" class="hidden mt-3 bg-red-100 border border-red-400 text-red-700 px-4 py-2.5 rounded text-sm dark:bg-red-900/20 dark:border-red-700 dark:text-red-300" role="alert"></div>
+
+            <div id="excel-import-preview" class="hidden mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span id="excel-import-filename" class="text-sm font-semibold text-gray-800 dark:text-gray-200"></span>
+                        <label for="excel-import-sheet" class="text-xs text-gray-500 dark:text-gray-400">Arkusz:</label>
+                        <select id="excel-import-sheet"
+                                class="px-2.5 py-1 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary"></select>
+                        <span id="excel-import-layout" class="text-xs text-gray-500 dark:text-gray-400"></span>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                        <input type="checkbox" id="excel-import-replace" class="rounded border-gray-300 dark:border-gray-600">
+                        <span>Zastąp obecne pozycje w projekcie</span>
+                    </label>
+                </div>
+
+                <div id="excel-import-empty" class="hidden text-sm text-gray-600 dark:text-gray-400 py-3">
+                    W wybranym arkuszu nie znaleziono pozycji z nazwą i dodatnią ceną. Spróbuj wybrać inny arkusz powyżej.
+                </div>
+
+                <div id="excel-import-table-wrap" class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-md">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <thead class="bg-gray-50 dark:bg-gray-700/50">
+                            <tr>
+                                <th class="px-3 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+                                    <input type="checkbox" id="excel-select-all" checked aria-label="Zaznacz wszystkie pozycje">
+                                </th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Wiersz</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Nazwa</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Cena jdn. netto</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Marża %</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Ilość</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Gwarancja</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Komentarz</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Netto + marża</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Brutto (VAT {{$activeVAT}}%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="excel-import-tbody" class="divide-y divide-gray-200 dark:divide-gray-700 text-sm"></tbody>
+                    </table>
+                </div>
+
+                <div id="excel-import-skipped" class="hidden text-xs bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-200 rounded px-3 py-2"></div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="button" id="excel-import-confirm"
+                            class="px-4 py-2 text-sm font-medium bg-success text-white rounded-md hover:opacity-90 transition-opacity">
+                        Importuj zaznaczone
+                    </button>
+                    <button type="button" id="excel-import-cancel"
+                            class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                        Anuluj
+                    </button>
+                </div>
+            </div>
+        </div>
+        {{end}}
+
+        {{if .EditRecord}}
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Edytuj rekord</h3>
+                <form method="POST" action="/update" class="space-y-4">
+                    <input type="hidden" name="id" value="{{.EditRecord.ID}}">
+                    <input type="hidden" name="value_source" value="">
+
+                    <div>
+                        <label for="name-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Nazwa:</label>
+                        <input type="text" id="name-edit" name="name" value="{{.EditRecord.Name}}" required
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="value-net-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Netto):</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-net-edit" name="value_net" value="{{printf "%.2f" .EditRecord.Value}}"
+                                   placeholder="np. 1 250,00"
+                                   class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div>
+                            <label for="value-gross-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Brutto - z VAT {{$activeVAT}}%):</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-edit" name="value_gross" value="{{printf "%.2f" .EditRecord.UnitBaseValueWithVAT}}"
+                                   placeholder="np. 1 537,50"
+                                   class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="quantity-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Ilość:</label>
+                        <input type="number" id="quantity-edit" name="quantity" value="{{.EditRecord.Quantity}}" required
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <div>
+                        <label for="markup-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Marża (%):</label>
+                        <input type="number" step="0.01" id="markup-edit" name="markup" value="{{printf "%.2f" .EditRecord.Markup}}"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <div>
+                        <label for="gwarancja-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Gwarancja:</label>
+                        <input type="text" id="gwarancja-edit" name="gwarancja" list="gwarancja-options" value="{{.EditRecord.Gwarancja}}"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
+                               placeholder="Wybierz lub wpisz np. 36 mies">
+                    </div>
+                    <div>
+                        <label for="comments-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Komentarz:</label>
+                        <textarea id="comments-edit" name="comments" rows="2"
+                                  class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="submit"
+                                class="px-4 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity">
+                            Zaktualizuj rekord
+                        </button>
+                        <a href="/new"
+                           class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                            Anuluj
+                        </a>
+                    </div>
+                </form>
+            </div>
+        {{else}}
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Dodaj nowy rekord</h3>
+                <form method="POST" action="/add" class="space-y-4">
+                    <input type="hidden" name="value_source" value="">
+                    <div>
+                        <label for="name-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Nazwa:</label>
+                        <input type="text" id="name-add" name="name" required
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="value-net-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Netto):</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-net-add" name="value_net"
+                                   placeholder="np. 1 250,00"
+                                   class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Wprowadź wartość netto *lub* brutto (akceptowane spacje, przecinki i „zł”).</p>
+                        </div>
+                        <div>
+                            <label for="value-gross-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Wartość (Brutto - z VAT {{$activeVAT}}%):</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-add" name="value_gross"
+                                   placeholder="np. 1 537,50"
+                                   class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Druga wartość zostanie obliczona.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="quantity-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Ilość:</label>
+                        <input type="number" id="quantity-add" name="quantity" value="1" required
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <div>
+                        <label for="markup-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Marża (%):</label>
+                        <input type="number" step="0.01" id="markup-add" name="markup" value="0.00"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <div>
+                        <label for="gwarancja-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Gwarancja:</label>
+                        <input type="text" id="gwarancja-add" name="gwarancja" list="gwarancja-options"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
+                               placeholder="Wybierz lub wpisz np. 36 mies">
+                    </div>
+                    <div>
+                        <label for="comments-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Komentarz:</label>
+                        <textarea id="comments-add" name="comments" rows="2"
+                                  class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
+                    </div>
+                    <button type="submit"
+                            class="px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
+                        Dodaj rekord
+                    </button>
+                </form>
+            </div>
+        {{end}}
+
+        <datalist id="gwarancja-options">
+            <option value="6 mies">
+            <option value="12 mies">
+            <option value="24 mies">
+            <option value="36 mies">
+        </datalist>
+
+        {{if .Records}}
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden mb-8">
+                <div class="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">Przeciągnij wiersze myszką, aby zmienić kolejność pozycji</span>
+                    <span id="reorder-status" class="text-xs font-medium" aria-live="polite"></span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <thead class="bg-gray-50 dark:bg-gray-700/50">
+                            <tr>
+                                <th class="px-3 py-3 w-10 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider" aria-label="Kolejność"></th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Lp.</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Nazwa</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Komentarz</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Wartość jednostkowa (Netto)</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Wartość jednostkowa (Brutto z VAT)</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Marża %</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Ilość</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Gwarancja</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita wartość (Netto)</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita + Marża</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Całkowita + Marża + VAT</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody id="records-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            {{range $index, $rec := .Records}}
+                            <tr draggable="true" data-record-id="{{$rec.ID}}" class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                <td class="px-3 py-4 text-center text-gray-400 dark:text-gray-500 drag-handle" title="Przeciągnij, aby zmienić kolejność">
+                                    <svg class="inline-block w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                        <circle cx="5.5" cy="3.5" r="1.25"/>
+                                        <circle cx="10.5" cy="3.5" r="1.25"/>
+                                        <circle cx="5.5" cy="8" r="1.25"/>
+                                        <circle cx="10.5" cy="8" r="1.25"/>
+                                        <circle cx="5.5" cy="12.5" r="1.25"/>
+                                        <circle cx="10.5" cy="12.5" r="1.25"/>
+                                    </svg>
+                                </td>
+                                <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400 row-position">{{add $index 1}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$rec.Name}}</td>
+                                <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 comment-cell cursor-pointer" title="Kliknij, aby rozwinąć lub zwinąć komentarz">{{$rec.Comments}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.Value}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.UnitBaseValueWithVAT}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{printf "%.2f" $rec.Markup}}%</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$rec.Quantity}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$rec.Gwarancja}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValue}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValueWithMarkup}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-gray-100">{{printf "%.2f" $rec.LineTotalValueWithVAT}}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm space-x-4">
+                                    <a href="/edit?id={{$rec.ID}}"
+                                       class="text-primary hover:opacity-80 font-medium">Edytuj</a>
+                                    <form method="POST" action="/delete" class="inline">
+                                        <input type="hidden" name="id" value="{{$rec.ID}}">
+                                        <button type="submit"
+                                                onclick="return confirm('Czy na pewno?')"
+                                                class="text-danger hover:opacity-80 font-medium">
+                                            Usuń
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                        <tfoot class="bg-gray-100 dark:bg-gray-800/80 font-bold text-gray-800 dark:text-gray-200">
+                            <tr>
+                                <td colspan="9" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Całkowita wartość netto:</td>
+                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValue}}</td>
+                                <td colspan="3"></td>
+                            </tr>
+                            <tr>
+                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Marża:</td>
+                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalMarkup}}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                            <tr>
+                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Wartość netto + marża:</td>
+                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValueWithMarkup}}</td>
+                                <td colspan="2"></td>
+                            </tr>
+                            <tr class="text-base">
+                                <td colspan="11" class="px-6 py-3 text-right text-sm uppercase tracking-wider">Całkowita wartość brutto (z marżą i VAT {{$activeVAT}}%):</td>
+                                <td class="px-6 py-3 text-sm">{{printf "%.2f" .SumTotalValueWithVAT}}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Zapisz bieżący projekt</h3>
+                {{if .EditingQuoteID}}
+                <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 px-4 py-3 rounded mb-4 text-sm">
+                    Edytujesz ofertę <strong>#{{.EditingQuoteID}}</strong> (v{{.EditingQuoteVersion}}) — zapisanie bez zmiany nazwy utworzy nową wersję <strong>v{{add .EditingQuoteVersion 1}}</strong> o tym samym ID. Zmiana nazwy utworzy zupełnie nową ofertę.
+                </div>
+                {{end}}
+                <form action="/save-quote" method="post" class="flex flex-col md:flex-row md:items-end gap-3">
+                    <input type="hidden" name="vat_rate" value="{{$activeVAT}}">
+                    <div class="flex-grow w-full">
+                        <label for="client_company_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Nazwa firmy klienta:</label>
+                        <input type="text" id="client_company_name" name="client_company_name" value="{{.ClientCompanyName}}"
+                               placeholder="Nazwa firmy klienta"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <div class="flex-grow w-full">
+                        <label for="quote_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Nazwa / Referencja oferty:</label>
+                        <input type="text" id="quote_name" name="quote_name" value="{{.QuoteName}}" placeholder="Opcjonalnie (np. Oferta #123, Projekt Alpha)"
+                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    </div>
+                    <button type="submit"
+                            class="px-6 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap w-full md:w-auto">
+                        💾 Zapisz jako ofertę
+                    </button>
+                </form>
+                <form action="/clear-draft" method="post" class="mt-3" onsubmit="return confirm('Wyczyścić cały bieżący projekt? Tej operacji nie można cofnąć.')">
+                    <button type="submit"
+                            class="px-4 py-2 bg-danger text-white rounded-md hover:opacity-90 transition-opacity text-sm">
+                        🗑️ Wyczyść projekt
+                    </button>
+                </form>
+            </div>
+
+        {{else}}
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-8 text-center shadow-sm">
+                <p class="text-lg text-gray-700 dark:text-gray-300">Brak rekordów w bieżącym projekcie.</p>
+                <p class="mt-4 text-gray-600 dark:text-gray-400">Dodaj rekordy powyżej lub <a href="/quotes" class="text-primary hover:underline">załaduj zapisaną ofertę</a>.</p>
+            </div>
+        {{end}}
+
+        {{if .Activity}}
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
+                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">Ostatnia aktywność</h3>
+                <ul class="space-y-2">
+                    {{range .Activity}}
+                    <li class="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
+                        <span class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{formatTime .CreatedAt}}</span>
+                        <span class="font-medium">{{activityLabel .Action}}</span>
+                        <span class="text-gray-600 dark:text-gray-400">{{.Detail}}</span>
+                    </li>
+                    {{end}}
+                </ul>
+            </div>
+        {{end}}
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const vatBps = Math.round({{ .VATRatePercent }} * 100);
+
+            // --- Calculation Logic ---
+            function setupCalculation(form) {
+                const netInput = form.querySelector('.value-net');
+                const grossInput = form.querySelector('.value-gross');
+                const sourceInput = form.querySelector('input[name="value_source"]');
+                if (!netInput || !grossInput) return;
+
+                let isSyncing = false;
+                let lastEdited = null;
+
+                const isValidGroupedInteger = (str, sep) => {
+                    const parts = str.split(sep);
+                    if (parts.length < 2) return false;
+                    if (!/^\d{1,3}$/.test(parts[0])) return false;
+                    for (let i = 1; i < parts.length; i++) {
+                        if (!/^\d{3}$/.test(parts[i])) return false;
+                    }
+                    return true;
+                };
+
+                const parseAmount = (raw) => {
+                    let s = String(raw || '').trim();
+                    if (s === '') return NaN;
+
+                    const currencyTokens = ['zł.', 'zł', 'zl.', 'zl', 'pln.', 'pln'];
+                    let stripped = s.toLowerCase();
+                    let matchedSuffix = false;
+                    for (const tok of currencyTokens) {
+                        if (stripped.endsWith(tok)) {
+                            stripped = stripped.slice(0, stripped.length - tok.length).trim();
+                            matchedSuffix = true;
+                            break;
+                        }
+                    }
+                    if (!matchedSuffix) {
+                        for (const tok of currencyTokens) {
+                            if (stripped.startsWith(tok)) {
+                                stripped = stripped.slice(tok.length).trim();
+                                break;
+                            }
+                        }
+                    }
+                    if (stripped === '') return NaN;
+
+                    s = stripped.replace(/\s+/g, '');
+
+                    if (/^\S*\d[,.]-$/.test(s)) {
+                        s = s.slice(0, -2);
+                    }
+
+                    let sign = '';
+                    if (s.startsWith('-') || s.startsWith('+')) {
+                        sign = s[0];
+                        s = s.slice(1);
+                    }
+                    if (s === '') return NaN;
+
+                    const hasDot = s.includes('.');
+                    const hasComma = s.includes(',');
+                    let normalized;
+
+                    if (hasDot && hasComma) {
+                        const lastDot = s.lastIndexOf('.');
+                        const lastComma = s.lastIndexOf(',');
+                        const decSep = lastComma > lastDot ? ',' : '.';
+                        const thouSep = decSep === ',' ? '.' : ',';
+                        const decIdx = Math.max(lastDot, lastComma);
+                        const intPart = s.slice(0, decIdx);
+                        const fracPart = s.slice(decIdx + 1);
+                        if (intPart.includes(decSep) || fracPart.includes(thouSep) || fracPart.includes(decSep)) {
+                            return NaN;
+                        }
+                        if (!isValidGroupedInteger(intPart, thouSep)) return NaN;
+                        if (fracPart !== '' && !/^\d+$/.test(fracPart)) return NaN;
+                        normalized = intPart.split(thouSep).join('') + '.' + fracPart;
+                    } else if (hasComma) {
+                        if (s.indexOf(',') === s.lastIndexOf(',')) {
+                            normalized = s.replace(',', '.');
+                        } else if (isValidGroupedInteger(s, ',')) {
+                            normalized = s.split(',').join('');
+                        } else {
+                            return NaN;
+                        }
+                    } else if (hasDot) {
+                        if (s.indexOf('.') === s.lastIndexOf('.')) {
+                            normalized = s;
+                        } else if (isValidGroupedInteger(s, '.')) {
+                            normalized = s.split('.').join('');
+                        } else {
+                            return NaN;
+                        }
+                    } else {
+                        normalized = s;
+                    }
+
+                    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(normalized)) {
+                        return NaN;
+                    }
+
+                    const num = Number(sign + normalized);
+                    return Number.isFinite(num) ? num : NaN;
+                };
+
+                const clearValidity = () => {
+                    netInput.setCustomValidity('');
+                    grossInput.setCustomValidity('');
+                };
+
+                const calculateGross = () => {
+                    const netValue = parseAmount(netInput.value);
+                    grossInput.classList.remove('js-calculating');
+                    isSyncing = true;
+                    try {
+                        if (Number.isFinite(netValue) && netValue >= 0) {
+                            const netGrosze = Math.round(netValue * 100);
+                            const grossGrosze = Math.floor((netGrosze * (10000 + vatBps) + 5000) / 10000);
+                            grossInput.value = (grossGrosze / 100).toFixed(2);
+                            grossInput.classList.add('js-calculating');
+                            if (sourceInput) sourceInput.value = 'net';
+                        } else {
+                            grossInput.value = '';
+                            if (sourceInput) sourceInput.value = netInput.value.trim() !== '' ? 'net' : '';
+                        }
+                    } finally {
+                        isSyncing = false;
+                    }
+                };
+
+                const calculateNet = () => {
+                    const grossValue = parseAmount(grossInput.value);
+                    netInput.classList.remove('js-calculating');
+                    isSyncing = true;
+                    try {
+                        if (Number.isFinite(grossValue) && grossValue >= 0) {
+                            const grossGrosze = Math.round(grossValue * 100);
+                            const den = 10000 + vatBps;
+                            const netGrosze = Math.floor((grossGrosze * 10000 + Math.floor(den / 2)) / den);
+                            netInput.value = (netGrosze / 100).toFixed(2);
+                            netInput.classList.add('js-calculating');
+                            if (sourceInput) sourceInput.value = 'gross';
+                        } else {
+                            netInput.value = '';
+                            if (sourceInput) sourceInput.value = grossInput.value.trim() !== '' ? 'gross' : '';
+                        }
+                    } finally {
+                        isSyncing = false;
+                    }
+                };
+
+                const handleNetChange = () => {
+                    if (isSyncing) return;
+                    clearValidity();
+                    lastEdited = 'net';
+                    calculateGross();
+                };
+
+                const handleGrossChange = () => {
+                    if (isSyncing) return;
+                    clearValidity();
+                    lastEdited = 'gross';
+                    calculateNet();
+                };
+
+                netInput.addEventListener('input', handleNetChange);
+                netInput.addEventListener('change', handleNetChange);
+                grossInput.addEventListener('input', handleGrossChange);
+                grossInput.addEventListener('change', handleGrossChange);
+
+                netInput.addEventListener('focus', () => grossInput.classList.remove('js-calculating'));
+                grossInput.addEventListener('focus', () => netInput.classList.remove('js-calculating'));
+
+                const isValidGrossPrice = (grossVal) => {
+                    if (!Number.isFinite(grossVal) || grossVal <= 0) return false;
+                    const grossGrosze = Math.round(grossVal * 100);
+                    const den = 10000 + vatBps;
+                    const netGrosze = Math.floor((grossGrosze * 10000 + Math.floor(den / 2)) / den);
+                    return netGrosze >= 1;
+                };
+
+                const isValidNetPrice = (netVal) => {
+                    return Number.isFinite(netVal) && netVal > 0 && Math.round(netVal * 100) >= 1;
+                };
+
+                form.addEventListener('submit', (e) => {
+                    clearValidity();
+                    const netRaw = netInput.value.trim();
+                    const grossRaw = grossInput.value.trim();
+
+                    if (lastEdited === 'gross' && grossRaw !== '') {
+                        if (!isValidGrossPrice(parseAmount(grossRaw))) {
+                            grossInput.setCustomValidity('Wprowadź poprawną cenę brutto (np. 120,50 lub 1 200,00 zł).');
+                            grossInput.reportValidity();
+                            e.preventDefault();
+                            return;
+                        }
+                        calculateNet();
+                    } else if (lastEdited === 'net' && netRaw !== '') {
+                        if (!isValidNetPrice(parseAmount(netRaw))) {
+                            netInput.setCustomValidity('Wprowadź poprawną cenę netto (np. 120,50 lub 1 200,00 zł).');
+                            netInput.reportValidity();
+                            e.preventDefault();
+                            return;
+                        }
+                        calculateGross();
+                    } else if (netRaw !== '') {
+                        if (!isValidNetPrice(parseAmount(netRaw))) {
+                            netInput.setCustomValidity('Wprowadź poprawną cenę netto (np. 120,50 lub 1 200,00 zł).');
+                            netInput.reportValidity();
+                            e.preventDefault();
+                            return;
+                        }
+                    } else if (grossRaw !== '') {
+                        if (!isValidGrossPrice(parseAmount(grossRaw))) {
+                            grossInput.setCustomValidity('Wprowadź poprawną cenę brutto (np. 120,50 lub 1 200,00 zł).');
+                            grossInput.reportValidity();
+                            e.preventDefault();
+                            return;
+                        }
+                    } else {
+                        netInput.setCustomValidity('Wprowadź wartość netto lub brutto.');
+                        netInput.reportValidity();
+                        e.preventDefault();
+                    }
+                });
+            }
+
+            document.querySelectorAll('form').forEach(setupCalculation);
+
+            // --- Comment Truncation Logic ---
+            document.querySelectorAll('.comment-cell').forEach(cell => {
+                const fullText = cell.textContent.trim();
+                const maxLength = 30; // Truncate after 30 characters
+                if (fullText.length > maxLength) {
+                    const shortText = fullText.substring(0, maxLength) + '...';
+                    cell.textContent = shortText;
+                    cell.dataset.fullText = fullText;
+                    cell.dataset.shortText = shortText;
+                    cell.classList.add('truncated');
+
+                    cell.addEventListener('click', () => {
+                        if (cell.classList.contains('truncated')) {
+                            cell.textContent = cell.dataset.fullText;
+                            cell.classList.remove('truncated');
+                        } else {
+                            cell.textContent = cell.dataset.shortText;
+                            cell.classList.add('truncated');
+                        }
+                    });
+                }
+            });
+
+            // --- Drag-and-Drop Row Reordering ---
+            const tbody = document.getElementById('records-tbody');
+            const statusEl = document.getElementById('reorder-status');
+            if (tbody) {
+                let draggedRow = null;
+                let previousOrder = null;
+                let pointerTarget = null;
+                let statusTimer = null;
+
+                const showStatus = (text, isError) => {
+                    if (!statusEl) return;
+                    clearTimeout(statusTimer);
+                    statusEl.textContent = text;
+                    statusEl.className = 'text-xs font-medium ' + (isError
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-green-600 dark:text-green-400');
+                    if (!isError) {
+                        statusTimer = setTimeout(() => {
+                            statusEl.textContent = '';
+                        }, 2000);
+                    }
+                };
+
+                const clearDropIndicators = () => {
+                    tbody.querySelectorAll('tr').forEach(r => {
+                        r.classList.remove('drop-above', 'drop-below');
+                    });
+                };
+
+                const updateRowNumbers = () => {
+                    tbody.querySelectorAll('tr').forEach((row, idx) => {
+                        const posCell = row.querySelector('.row-position');
+                        if (posCell) posCell.textContent = String(idx + 1);
+                    });
+                };
+
+                tbody.addEventListener('mousedown', (e) => {
+                    pointerTarget = e.target;
+                });
+
+                tbody.addEventListener('dragstart', (e) => {
+                    const row = e.target.closest('tr[data-record-id]');
+                    if (!row) return;
+                    if (pointerTarget && pointerTarget.closest('a, button, input, textarea, select')) {
+                        e.preventDefault();
+                        return;
+                    }
+                    draggedRow = row;
+                    previousOrder = Array.from(tbody.querySelectorAll('tr[data-record-id]'));
+                    row.classList.add('dragging-row');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', row.dataset.recordId);
+                });
+
+                tbody.addEventListener('dragover', (e) => {
+                    if (!draggedRow) return;
+                    const targetRow = e.target.closest('tr[data-record-id]');
+                    if (!targetRow || targetRow === draggedRow) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    clearDropIndicators();
+                    const rect = targetRow.getBoundingClientRect();
+                    const insertAbove = e.clientY < rect.top + rect.height / 2;
+                    targetRow.classList.add(insertAbove ? 'drop-above' : 'drop-below');
+                });
+
+                tbody.addEventListener('dragleave', (e) => {
+                    if (!tbody.contains(e.relatedTarget)) {
+                        clearDropIndicators();
+                    }
+                });
+
+                tbody.addEventListener('drop', async (e) => {
+                    if (!draggedRow) return;
+                    const targetRow = e.target.closest('tr[data-record-id]');
+                    e.preventDefault();
+                    if (!targetRow || targetRow === draggedRow) {
+                        clearDropIndicators();
+                        return;
+                    }
+
+                    const insertAbove = targetRow.classList.contains('drop-above');
+                    clearDropIndicators();
+
+                    if (insertAbove) {
+                        tbody.insertBefore(draggedRow, targetRow);
+                    } else {
+                        tbody.insertBefore(draggedRow, targetRow.nextSibling);
+                    }
+
+                    const newRows = Array.from(tbody.querySelectorAll('tr[data-record-id]'));
+                    const changed = !previousOrder || newRows.some((r, idx) => r !== previousOrder[idx]);
+                    if (!changed) return;
+
+                    updateRowNumbers();
+
+                    const ids = newRows.map(r => parseInt(r.dataset.recordId, 10));
+                    try {
+                        const resp = await fetch('/reorder', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ ids }),
+                        });
+                        if (!resp.ok) {
+                            throw new Error('HTTP ' + resp.status);
+                        }
+                        showStatus('Zapisano kolejność', false);
+                    } catch (err) {
+                        if (previousOrder) {
+                            previousOrder.forEach(r => tbody.appendChild(r));
+                            updateRowNumbers();
+                        }
+                        showStatus('Nie udało się zapisać kolejności', true);
+                    }
+                });
+
+                tbody.addEventListener('dragend', () => {
+                    if (draggedRow) {
+                        draggedRow.classList.remove('dragging-row');
+                    }
+                    clearDropIndicators();
+                    draggedRow = null;
+                    previousOrder = null;
+                    pointerTarget = null;
+                });
+            }
+
+            // --- Excel Import Logic ---
+            const fileInput = document.getElementById('excel-import-file');
+            const triggerLabel = document.getElementById('excel-import-trigger');
+            const errorBox = document.getElementById('excel-import-error');
+            const previewBox = document.getElementById('excel-import-preview');
+            const filenameEl = document.getElementById('excel-import-filename');
+            const sheetSelect = document.getElementById('excel-import-sheet');
+            const layoutEl = document.getElementById('excel-import-layout');
+            const replaceCheckbox = document.getElementById('excel-import-replace');
+            const emptyBox = document.getElementById('excel-import-empty');
+            const tableWrap = document.getElementById('excel-import-table-wrap');
+            const previewTbody = document.getElementById('excel-import-tbody');
+            const selectAllBox = document.getElementById('excel-select-all');
+            const skippedBox = document.getElementById('excel-import-skipped');
+            const confirmBtn = document.getElementById('excel-import-confirm');
+            const cancelBtn = document.getElementById('excel-import-cancel');
+
+            if (fileInput && previewBox) {
+                let currentPreview = null;
+
+                const showImportError = (msg) => {
+                    if (!msg) {
+                        errorBox.textContent = '';
+                        errorBox.classList.add('hidden');
+                        return;
+                    }
+                    errorBox.textContent = msg;
+                    errorBox.classList.remove('hidden');
+                };
+
+                const resetImportUI = () => {
+                    currentPreview = null;
+                    fileInput.value = '';
+                    previewBox.classList.add('hidden');
+                    showImportError('');
+                    if (replaceCheckbox) replaceCheckbox.checked = false;
+                };
+
+                const getActiveSheet = () => {
+                    if (!currentPreview || !Array.isArray(currentPreview.sheets)) return null;
+                    return currentPreview.sheets.find(s => s.name === sheetSelect.value) || currentPreview.sheets[0] || null;
+                };
+
+                const updateConfirmLabel = () => {
+                    const checked = previewTbody.querySelectorAll('input.excel-row-check:checked').length;
+                    confirmBtn.textContent = checked > 0
+                        ? 'Importuj zaznaczone (' + checked + ')'
+                        : 'Importuj zaznaczone';
+                    confirmBtn.disabled = checked === 0;
+                    confirmBtn.classList.toggle('opacity-50', checked === 0);
+                };
+
+                const renderSheetPreview = () => {
+                    const sheet = getActiveSheet();
+                    previewTbody.innerHTML = '';
+                    skippedBox.innerHTML = '';
+                    skippedBox.classList.add('hidden');
+
+                    if (!sheet) {
+                        emptyBox.classList.remove('hidden');
+                        tableWrap.classList.add('hidden');
+                        updateConfirmLabel();
+                        return;
+                    }
+
+                    const layoutLabels = {
+                        kalkulator: 'Format: Kalkulator ofertowy',
+                        table: 'Format: Tabela ofertowa',
+                        none: 'Nie rozpoznano tabeli cen',
+                    };
+                    layoutEl.textContent = layoutLabels[sheet.layout] || '';
+
+                    const items = Array.isArray(sheet.items) ? sheet.items : [];
+                    if (items.length === 0) {
+                        emptyBox.classList.remove('hidden');
+                        tableWrap.classList.add('hidden');
+                    } else {
+                        emptyBox.classList.add('hidden');
+                        tableWrap.classList.remove('hidden');
+                        items.forEach((item, idx) => {
+                            const tr = document.createElement('tr');
+                            tr.className = 'hover:bg-gray-50 dark:hover:bg-gray-700';
+
+                            const tdCheck = document.createElement('td');
+                            tdCheck.className = 'px-3 py-2 text-center';
+                            const cb = document.createElement('input');
+                            cb.type = 'checkbox';
+                            cb.checked = true;
+                            cb.dataset.itemIndex = String(idx);
+                            cb.className = 'excel-row-check';
+                            cb.addEventListener('change', () => {
+                                const all = previewTbody.querySelectorAll('input.excel-row-check');
+                                const checked = previewTbody.querySelectorAll('input.excel-row-check:checked');
+                                selectAllBox.checked = all.length > 0 && all.length === checked.length;
+                                updateConfirmLabel();
+                            });
+                            tdCheck.appendChild(cb);
+                            tr.appendChild(tdCheck);
+
+                            const addCell = (text, cls) => {
+                                const td = document.createElement('td');
+                                td.className = cls || 'px-4 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300';
+                                td.textContent = text;
+                                tr.appendChild(td);
+                            };
+
+                            addCell(String(item.row_number), 'px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400');
+                            addCell(item.name, 'px-4 py-2 font-medium text-gray-900 dark:text-gray-100');
+                            addCell(Number(item.value_net).toFixed(2));
+                            addCell(Number(item.markup).toFixed(2) + '%', 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
+                            addCell(String(item.quantity), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
+                            addCell(item.gwarancja || '—', 'px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400');
+                            addCell(item.comments || '—', 'px-4 py-2 text-gray-600 dark:text-gray-400');
+                            addCell(Number(item.line_total_net).toFixed(2), 'px-4 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100');
+                            addCell(Number(item.line_total_gross).toFixed(2), 'px-4 py-2 whitespace-nowrap font-bold text-gray-900 dark:text-gray-100');
+
+                            previewTbody.appendChild(tr);
+                        });
+                        selectAllBox.checked = true;
+                    }
+
+                    const skipped = Array.isArray(sheet.skipped) ? sheet.skipped : [];
+                    if (skipped.length > 0) {
+                        const title = document.createElement('div');
+                        title.className = 'font-semibold mb-1';
+                        title.textContent = 'Pominięte wiersze (' + skipped.length + '):';
+                        skippedBox.appendChild(title);
+
+                        const list = document.createElement('ul');
+                        list.className = 'space-y-1';
+                        skipped.slice(0, 10).forEach(sk => {
+                            const li = document.createElement('li');
+                            li.textContent = 'Wiersz ' + sk.row_number + (sk.name ? ' (' + sk.name + ')' : '') + ': ' + sk.reason;
+                            list.appendChild(li);
+                        });
+                        if (skipped.length > 10) {
+                            const li = document.createElement('li');
+                            li.textContent = '... oraz ' + (skipped.length - 10) + ' więcej.';
+                            list.appendChild(li);
+                        }
+                        skippedBox.appendChild(list);
+                        skippedBox.classList.remove('hidden');
+                    }
+
+                    updateConfirmLabel();
+                };
+
+                fileInput.addEventListener('change', async () => {
+                    const file = fileInput.files && fileInput.files[0];
+                    if (!file) return;
+
+                    showImportError('');
+                    const originalText = triggerLabel.textContent;
+                    triggerLabel.textContent = 'Wczytywanie...';
+
+                    try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const resp = await fetch('/import/preview', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            body: fd,
+                        });
+                        const data = await resp.json().catch(() => ({}));
+                        if (!resp.ok) {
+                            throw new Error(data.error || ('Błąd odczytu pliku (HTTP ' + resp.status + ')'));
+                        }
+
+                        currentPreview = data;
+                        filenameEl.textContent = data.filename || file.name;
+                        sheetSelect.innerHTML = '';
+                        (data.sheets || []).forEach(s => {
+                            const opt = document.createElement('option');
+                            opt.value = s.name;
+                            opt.textContent = s.name + ' (' + s.item_count + ' poz.)';
+                            sheetSelect.appendChild(opt);
+                        });
+                        if (data.default_sheet) {
+                            sheetSelect.value = data.default_sheet;
+                        }
+                        previewBox.classList.remove('hidden');
+                        renderSheetPreview();
+                    } catch (err) {
+                        previewBox.classList.add('hidden');
+                        showImportError(err.message || 'Nie udało się odczytać pliku Excel.');
+                    } finally {
+                        triggerLabel.textContent = originalText;
+                        fileInput.value = '';
+                    }
+                });
+
+                sheetSelect.addEventListener('change', renderSheetPreview);
+
+                selectAllBox.addEventListener('change', () => {
+                    previewTbody.querySelectorAll('input.excel-row-check').forEach(cb => {
+                        cb.checked = selectAllBox.checked;
+                    });
+                    updateConfirmLabel();
+                });
+
+                cancelBtn.addEventListener('click', resetImportUI);
+
+                confirmBtn.addEventListener('click', async () => {
+                    const sheet = getActiveSheet();
+                    if (!sheet || !Array.isArray(sheet.items)) return;
+
+                    const selectedItems = [];
+                    previewTbody.querySelectorAll('input.excel-row-check:checked').forEach(cb => {
+                        const idx = parseInt(cb.dataset.itemIndex, 10);
+                        if (!Number.isNaN(idx) && sheet.items[idx]) {
+                            const it = sheet.items[idx];
+                            selectedItems.push({
+                                name: it.name,
+                                value_net: it.value_net,
+                                quantity: it.quantity,
+                                markup: it.markup,
+                                gwarancja: it.gwarancja || '',
+                                comments: it.comments || '',
+                            });
+                        }
+                    });
+                    if (selectedItems.length === 0) return;
+
+                    showImportError('');
+                    confirmBtn.disabled = true;
+                    confirmBtn.textContent = 'Importowanie...';
+
+                    try {
+                        const resp = await fetch('/import/excel', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                filename: currentPreview.filename || '',
+                                sheet: sheet.name,
+                                replace_draft: Boolean(replaceCheckbox && replaceCheckbox.checked),
+                                items: selectedItems,
+                            }),
+                        });
+                        const data = await resp.json().catch(() => ({}));
+                        if (!resp.ok) {
+                            throw new Error(data.error || ('Nie udało się zapisać importu (HTTP ' + resp.status + ')'));
+                        }
+                        const count = data.imported || selectedItems.length;
+                        const msg = 'Zaimportowano ' + count + ' poz. z pliku ' + (currentPreview.filename || 'Excel');
+                        window.location.href = '/new?message=' + encodeURIComponent(msg);
+                    } catch (err) {
+                        showImportError(err.message || 'Nie udało się zaimportować pozycji.');
+                        updateConfirmLabel();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

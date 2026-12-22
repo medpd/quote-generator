@@ -1,0 +1,16 @@
+.git
+.github
+*.tar
+*.db
+*.db-shm
+*.db-wal
+*.out
+quote-generator
+app
+examplex_xls
+*.xlsm
+.env
+.env.*
+opencode.json
+.idea
+.vscode

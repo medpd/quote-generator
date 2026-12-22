@@ -1,0 +1,820 @@
+{{define "print_theme_init"}}
+        <script>
+            !(function () {
+                var t = "light";
+                try {
+                    t =
+                        localStorage.getItem("theme") ||
+                        (window.matchMedia("(prefers-color-scheme: dark)")
+                            .matches
+                            ? "dark"
+                            : "light");
+                } catch (e) {}
+                document.documentElement.classList.add(t);
+            })();
+        </script>
+{{end}}
+
+{{define "print_head"}}
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="dark light" />
+        <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+        <title>Oferta #{{.Quote.ID}} - {{.Quote.Name}}</title>
+
+        {{template "print_theme_init" .}}
+
+        <style>
+            html {
+                background-color: #ffffff;
+            }
+
+            html.dark {
+                background-color: #1a1a1a;
+            }
+        </style>
+
+        <style>
+            :root {
+                --bg-color-body: #ffffff;
+                --text-color-primary: #333;
+                --text-color-secondary: #666;
+                --border-color-light: #ddd;
+                --border-color-dark: #333;
+                --header-bg-color: #f8f9fa;
+                --header-text-color: #2c3e50;
+                --quote-title-color: #e74c3c;
+                --table-header-bg: #34495e;
+                --table-header-text: white;
+                --table-row-even-bg: #f8f9fa;
+                --table-row-hover-bg: #e8f4f8;
+                --table-footer-bg: #2c3e50;
+                --grand-total-bg: #27ae60;
+                --grand-total-text: white;
+                --button-bg: #3498db;
+                --button-hover-bg: #2980b9;
+
+                /* Bottom margin reserved when the print JS enables the @page
+                   margin-box footer; also used to size the fit check. */
+                --print-bottom-margin: 45mm;
+            }
+
+            .dark {
+                --bg-color-body: #1a1a1a;
+                --text-color-primary: #e0e0e0;
+                --text-color-secondary: #b0b0b0;
+                --border-color-light: #444;
+                --border-color-dark: #eee;
+                --header-bg-color: #2a2a2a;
+                --header-text-color: #e0e0e0;
+                --quote-title-color: #ff705a;
+                --table-header-bg: #3a3a3a;
+                --table-header-text: #f0f0f0;
+                --table-row-even-bg: #2a2a2a;
+                --table-row-hover-bg: #3a3a3a;
+                --table-footer-bg: #3a3a3a;
+                --grand-total-bg: #2ecc71;
+                --grand-total-text: #ffffff;
+                --button-bg: #5a9bdc;
+                --button-hover-bg: #4a8bc9;
+            }
+
+            body {
+                font-family: Arial, sans-serif;
+                margin: 20px;
+                line-height: 1.4;
+                background-color: var(--bg-color-body);
+                color: var(--text-color-primary);
+            }
+
+            .header {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 30px;
+                border-bottom: 2px solid var(--border-color-dark);
+                padding-bottom: 20px;
+            }
+
+            .company-info h1 {
+                margin: 0 0 10px 0;
+                font-size: 24px;
+                color: var(--header-text-color);
+            }
+
+            .company-info p {
+                margin: 2px 0;
+                font-size: 14px;
+                color: var(--text-color-secondary);
+            }
+
+            .quote-info {
+                text-align: right;
+            }
+
+            .quote-info h2 {
+                margin: 0 0 10px 0;
+                font-size: 28px;
+                color: var(--quote-title-color);
+            }
+
+            .quote-info p {
+                margin: 2px 0;
+                font-size: 14px;
+            }
+
+            .bill-to {
+                margin-bottom: 30px;
+                padding: 15px;
+                background-color: var(--header-bg-color);
+                border-left: 4px solid var(--button-bg);
+            }
+
+            .bill-to h3 {
+                margin: 0 0 10px 0;
+                color: var(--header-text-color);
+            }
+
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 30px;
+                font-size: 14px;
+            }
+
+            th,
+            td {
+                padding: 12px 8px;
+                text-align: left;
+                border-bottom: 1px solid var(--border-color-light);
+                color: var(--text-color-primary);
+            }
+
+            th {
+                background-color: var(--table-header-bg);
+                color: var(--table-header-text);
+                font-weight: bold;
+                text-transform: uppercase;
+                font-size: 12px;
+                letter-spacing: 0.5px;
+            }
+
+            tbody tr:nth-child(even) {
+                background-color: var(--table-row-even-bg);
+            }
+
+            tbody tr:hover {
+                background-color: var(--table-row-hover-bg);
+            }
+
+            .text-right {
+                text-align: right;
+            }
+
+            .text-center {
+                text-align: center;
+            }
+
+            .totals {
+                float: right;
+                width: 350px;
+                margin-top: 20px;
+            }
+
+            .totals table {
+                margin-bottom: 0;
+                font-size: 14px;
+            }
+
+            .totals th {
+                background-color: var(--table-footer-bg);
+                color: var(--table-header-text);
+                text-transform: none;
+                letter-spacing: normal;
+            }
+
+            .totals .grand-total {
+                background-color: var(--grand-total-bg);
+                color: var(--grand-total-text);
+                font-weight: bold;
+                font-size: 16px;
+            }
+
+            .footer {
+                clear: both;
+                margin-top: 50px;
+                padding-top: 20px;
+                border-top: 1px solid var(--border-color-light);
+                font-size: 12px;
+                color: var(--text-color-secondary);
+                text-align: center;
+            }
+
+            .print-toolbar {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                z-index: 1000;
+            }
+
+            .date-picker-label {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px;
+                color: var(--text-color-primary);
+            }
+
+            .date-picker-label input[type="date"] {
+                padding: 6px 8px;
+                border: 1px solid var(--border-color-light);
+                border-radius: 4px;
+                font-size: 13px;
+                background: var(--bg-color-body);
+                color: var(--text-color-primary);
+            }
+
+            .print-button {
+                padding: 10px 20px;
+                background-color: var(--button-bg);
+                color: white;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 14px;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            }
+
+            .print-button:hover {
+                background-color: var(--button-hover-bg);
+            }
+
+            .template-switch {
+                padding: 8px 14px;
+                border: 1px solid var(--border-color-light);
+                border-radius: 5px;
+                background: var(--bg-color-body);
+                color: var(--text-color-primary);
+                text-decoration: none;
+                font-size: 13px;
+                font-weight: 500;
+            }
+
+            .template-switch:hover {
+                background: var(--header-bg-color);
+            }
+
+            .currency {
+                font-family: monospace;
+            }
+
+            .error-message {
+                color: red;
+                background-color: #ffebee;
+                padding: 10px;
+                margin-bottom: 20px;
+                border-radius: 4px;
+            }
+
+            .dark .error-message {
+                color: #ff9999;
+                background-color: #4d0000;
+            }
+
+            .no-records-message {
+                text-align: center;
+                padding: 40px;
+                color: var(--text-color-secondary);
+            }
+
+            .hide-col {
+                display: none;
+            }
+
+            @media print {
+                @page {
+                    size: A4;
+                    margin: 12mm 12mm 30mm 12mm;
+                }
+
+                html,
+                body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    color: #000000 !important;
+                    font-size: 11px;
+                    line-height: 1.35;
+                }
+
+                * {
+                    box-shadow: none !important;
+                    text-shadow: none !important;
+                    print-color-adjust: exact;
+                    -webkit-print-color-adjust: exact;
+                }
+
+                .no-print,
+                .print-toolbar,
+                .print-button,
+                .column-controls {
+                    display: none !important;
+                }
+
+                :root,
+                html.dark,
+                .dark {
+                    --bg-color-body: #ffffff !important;
+                    --text-color-primary: #000000 !important;
+                    --text-color-secondary: #333333 !important;
+                    --border-color-light: #d6d6d6 !important;
+                    --border-color-dark: #333333 !important;
+                    --header-bg-color: #f5f6f7 !important;
+                    --header-text-color: #102a43 !important;
+                    --quote-title-color: #e74c3c !important;
+                    --table-header-bg: #34495e !important;
+                    --table-header-text: #ffffff !important;
+                    --table-row-even-bg: #f4f6f8 !important;
+                    --table-row-hover-bg: #f4f6f8 !important;
+                    --table-footer-bg: #2c3e50 !important;
+                    --grand-total-bg: #2ecc71 !important;
+                    --grand-total-text: #000000 !important;
+                }
+
+                .header {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    margin-bottom: 22px;
+                    padding-bottom: 14px;
+                    border-bottom: 2px solid #333333 !important;
+                    break-inside: avoid;
+                }
+
+                .company-info h1 {
+                    font-size: 18px;
+                    margin-bottom: 8px;
+                    color: #102a43 !important;
+                }
+
+                .company-info p,
+                .quote-info p {
+                    font-size: 11px;
+                    margin: 2px 0;
+                    color: #000000 !important;
+                }
+
+                .quote-info h2 {
+                    font-size: 22px;
+                    margin-bottom: 10px;
+                    color: #e74c3c !important;
+                }
+
+                .bill-to {
+                    margin-bottom: 22px;
+                    padding: 12px 14px;
+                    background: #f5f6f7 !important;
+                    border-left: 4px solid #3498db !important;
+                    break-inside: avoid;
+                }
+
+                .bill-to h3 {
+                    margin-bottom: 8px;
+                    font-size: 13px;
+                    color: #102a43 !important;
+                }
+
+                .bill-to p {
+                    margin: 0;
+                    color: #000000 !important;
+                }
+
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    margin-bottom: 22px;
+                    font-size: 10.5px;
+                    page-break-inside: auto;
+                }
+
+                thead {
+                    display: table-header-group;
+                }
+
+                tr {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+
+                th,
+                td {
+                    padding: 8px 7px;
+                    border-bottom: 1px solid #d6d6d6 !important;
+                    color: #000000 !important;
+                }
+
+                th {
+                    background: #34495e !important;
+                    color: #ffffff !important;
+                    font-size: 9.5px;
+                    font-weight: bold;
+                    text-transform: uppercase;
+                }
+
+                tbody tr:nth-child(even) {
+                    background: #f4f6f8 !important;
+                }
+
+                tbody tr:hover {
+                    background: inherit !important;
+                }
+
+                .currency {
+                    font-family: "Courier New", monospace;
+                    white-space: nowrap;
+                }
+
+                .totals {
+                    float: right !important;
+                    clear: both;
+                    width: 330px;
+                    margin-top: 0;
+                    margin-bottom: 28px;
+                    break-inside: avoid;
+                }
+
+                .totals table {
+                    width: 100%;
+                    margin: 0;
+                    font-size: 10.5px;
+                }
+
+                .totals th {
+                    width: 58%;
+                    background: #2c3e50 !important;
+                    color: #ffffff !important;
+                    text-align: left;
+                    text-transform: none;
+                    letter-spacing: normal;
+                }
+
+                .totals td {
+                    width: 42%;
+                    background: #ffffff !important;
+                    color: #000000 !important;
+                    font-weight: normal;
+                }
+
+                .totals .grand-total th,
+                .totals .grand-total td {
+                    background: #2ecc71 !important;
+                    color: #000000 !important;
+                    font-weight: bold;
+                    font-size: 11.5px;
+                }
+
+                /* Repeats on every page; hidden by JS when a margin box is used. */
+                .footer {
+                    position: fixed;
+                    left: 12mm;
+                    right: 12mm;
+                    bottom: 8mm;
+
+                    clear: none;
+                    margin: 0 !important;
+                    padding-top: 10px;
+                    border-top: 1px solid #d6d6d6 !important;
+                    font-size: 10px;
+                    color: #000000 !important;
+                    text-align: center;
+                    background: #ffffff !important;
+                    break-inside: avoid;
+                }
+
+                .footer p {
+                    margin: 4px 0;
+                    color: #000000 !important;
+                }
+
+                .footer p:last-child {
+                    margin-top: 6px !important;
+                    font-size: 9px !important;
+                    color: #333333 !important;
+                }
+
+                /* Enabled by JavaScript only when margin boxes are recognized. */
+                html.print-margin-footer .footer {
+                    display: none !important;
+                }
+
+                .error-message,
+                .no-records-message {
+                    color: #000000 !important;
+                    background: #ffffff !important;
+                }
+            }
+        </style>
+    </head>
+{{end}}
+
+{{define "print_items_section"}}
+        <div class="no-print column-controls">
+            <label>
+                <input
+                    type="checkbox"
+                    id="hide-unit-price"
+                    onchange="toggleColumn('col-unit-price', this.checked)"
+                />
+                Ukryj Cenę jdn. netto
+            </label>
+
+            <label style="margin-left: 15px">
+                <input
+                    type="checkbox"
+                    id="hide-unit-gross"
+                    onchange="toggleColumn('col-unit-gross', this.checked)"
+                />
+                Ukryj Cenę jdn. brutto
+            </label>
+
+            <label style="margin-left: 15px">
+                <input
+                    type="checkbox"
+                    id="hide-line-total"
+                    onchange="toggleColumn('col-line-total', this.checked)"
+                />
+                Ukryj Wartość netto
+            </label>
+
+            <label style="margin-left: 15px">
+                <input
+                    type="checkbox"
+                    id="hide-line-gross"
+                    onchange="toggleColumn('col-line-gross', this.checked)"
+                />
+                Ukryj Wartość brutto
+            </label>
+
+            <label style="margin-left: 15px">
+                <input
+                    type="checkbox"
+                    id="hide-gwarancja"
+                    onchange="toggleColumn('col-gwarancja', this.checked)"
+                />
+                Ukryj Gwarancję
+            </label>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th class="text-center" style="width: 36px">#</th>
+                    <th>Nazwa</th>
+                    <th class="text-center col-gwarancja" style="width: 78px">
+                        Gwarancja
+                    </th>
+                    <th class="text-center" style="width: 50px">Ilość</th>
+                    <th class="text-right col-unit-price" style="width: 88px">
+                        Cena jdn. Netto
+                    </th>
+                    <th class="text-right col-unit-gross" style="width: 88px">
+                        Cena jdn. Brutto
+                    </th>
+                    <th class="text-right col-line-total" style="width: 92px">
+                        Wartość Netto
+                    </th>
+                    <th class="text-right col-line-gross" style="width: 92px">
+                        Wartość Brutto
+                    </th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {{range $index, $item := .Items}}
+                <tr>
+                    <td class="text-center">{{add $index 1}}</td>
+                    <td>{{$item.Name}}</td>
+                    <td class="text-center col-gwarancja">
+                        {{$item.Gwarancja}}
+                    </td>
+                    <td class="text-center">{{$item.Quantity}}</td>
+                    <td class="text-right currency col-unit-price">
+                        {{printf "%.2f" $item.UnitValueWithMarkup}} PLN
+                    </td>
+                    <td class="text-right currency col-unit-gross">
+                        {{printf "%.2f" $item.UnitValueWithVAT}} PLN
+                    </td>
+                    <td class="text-right currency col-line-total">
+                        {{printf "%.2f" $item.LineTotalValueWithMarkup}} PLN
+                    </td>
+                    <td class="text-right currency col-line-gross">
+                        {{printf "%.2f" $item.LineTotalValueWithVAT}} PLN
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+
+        <div class="totals">
+            <table>
+                <tr>
+                    <th style="width: 200px">Suma netto:</th>
+                    <td class="text-right currency">
+                        {{printf "%.2f" .SumTotalValueWithMarkup}} PLN
+                    </td>
+                </tr>
+                <tr>
+                    <th>VAT ({{formatPercent (mul .VatRate 100)}}%):</th>
+                    <td class="text-right currency">
+                        {{printf "%.2f" .SumVAT}} PLN
+                    </td>
+                </tr>
+                <tr class="grand-total">
+                    <th>Całkowita kwota:</th>
+                    <td class="text-right currency">
+                        {{printf "%.2f" .SumTotalValueWithVAT}} PLN
+                    </td>
+                </tr>
+            </table>
+        </div>
+{{end}}
+
+{{define "print_date_scripts"}}
+        <script>
+            (function () {
+                var input = document.getElementById("print-date-input");
+                var display = document.getElementById("print-date");
+                var validInput = document.getElementById("valid-until-input");
+                var validDisplay = document.getElementById("valid-until-date");
+                if (!input || !display) return;
+
+                function formatDate(dateStr) {
+                    if (!dateStr) return "";
+                    var parts = dateStr.split("-");
+                    return parts[2] + "." + parts[1] + "." + parts[0];
+                }
+
+                function updatePrintDate() {
+                    display.textContent = formatDate(input.value);
+                }
+
+                function updateValidUntil() {
+                    if (validInput && validDisplay) {
+                        validDisplay.textContent = formatDate(validInput.value);
+                    }
+                }
+
+                var today = new Date();
+                var yyyy = today.getFullYear();
+                var mm = String(today.getMonth() + 1).padStart(2, "0");
+                var dd = String(today.getDate()).padStart(2, "0");
+                input.value = yyyy + "-" + mm + "-" + dd;
+
+                if (validInput) {
+                    var defaultValid = validInput.getAttribute("data-default");
+                    if (defaultValid) {
+                        validInput.value = defaultValid;
+                    } else {
+                        var v = new Date(today);
+                        v.setDate(v.getDate() + 30);
+                        var vy = v.getFullYear();
+                        var vm = String(v.getMonth() + 1).padStart(2, "0");
+                        var vd = String(v.getDate()).padStart(2, "0");
+                        validInput.value = vy + "-" + vm + "-" + vd;
+                    }
+                    validInput.addEventListener("change", updateValidUntil);
+                }
+
+                updatePrintDate();
+                updateValidUntil();
+                input.addEventListener("change", updatePrintDate);
+            })();
+        </script>
+{{end}}
+
+{{define "print_scripts"}}
+        <script>
+            function toggleColumn(className, hide) {
+                var els = document.querySelectorAll("." + className);
+                for (var i = 0; i < els.length; i++) {
+                    if (hide) {
+                        els[i].classList.add("hide-col");
+                    } else {
+                        els[i].classList.remove("hide-col");
+                    }
+                }
+            }
+
+            (function () {
+                const footer = document.querySelector(".footer");
+                if (!footer) return;
+
+                const style = document.createElement("style");
+                style.media = "print";
+                document.head.appendChild(style);
+
+                function cssString(value) {
+                    const escaped = value.replace(
+                        /[\u0000-\u001f\u007f"\\]/g,
+                        (character) => {
+                            return "\\" + character.codePointAt(0).toString(16) + " ";
+                        },
+                    );
+                    return '"' + escaped + '"';
+                }
+
+                function getFooterText() {
+                    return Array.from(footer.querySelectorAll("p"))
+                        .map((paragraph) => {
+                            const copy = paragraph.cloneNode(true);
+                            copy.querySelectorAll("br").forEach((br) => {
+                                br.replaceWith(document.createTextNode("\n"));
+                            });
+                            return copy.textContent
+                                .replace(/\r\n?/g, "\n")
+                                .split("\n")
+                                .map((line) => line.replace(/[ \t]+/g, " ").trim())
+                                .filter(Boolean)
+                                .join("\n");
+                        })
+                        .filter(Boolean)
+                        .join("\n");
+                }
+
+                function getBottomMarginMm() {
+                    return parseInt(
+                        getComputedStyle(document.documentElement).getPropertyValue(
+                            "--print-bottom-margin",
+                        ),
+                        10,
+                    );
+                }
+
+                function footerFits(text, marginMm) {
+                    const probe = document.createElement("div");
+                    probe.style.cssText =
+                        "position:absolute;left:-9999px;top:0;max-width:703px;" +
+                        "font-family:Arial,sans-serif;font-size:9px;line-height:1.35;" +
+                        "white-space:pre-wrap;overflow-wrap:anywhere;" +
+                        "margin:0;padding:0;border:0;";
+                    probe.textContent = (text ? text + "\n\n" : "") + "Strona 999 z 999";
+                    document.body.appendChild(probe);
+                    const demand = probe.offsetHeight;
+                    probe.remove();
+
+                    if (!Number.isFinite(marginMm)) return false;
+                    const capacityPx = ((marginMm - 10) * 96) / 25.4 - 1;
+                    return demand <= capacityPx;
+                }
+
+                function updatePrintFooter() {
+                    document.documentElement.classList.remove("print-margin-footer");
+
+                    const text = getFooterText();
+                    const content = cssString(text ? text + "\n\n" : "");
+                    const marginMm = getBottomMarginMm();
+
+                    style.textContent = `
+                        @page {
+                            margin-bottom: ${marginMm}mm;
+                            @bottom-center {
+                                content: ${content}
+                                    "Strona " counter(page) " z " counter(pages);
+                                width: 100%;
+                                margin-top: 3mm;
+                                margin-bottom: 5mm;
+                                padding-top: 2mm;
+                                border-top: 1px solid #d6d6d6;
+                                vertical-align: top;
+                                text-align: center;
+                                white-space: pre-wrap;
+                                overflow-wrap: anywhere;
+                                font-family: Arial, sans-serif;
+                                font-size: 9px;
+                                font-weight: normal;
+                                line-height: 1.35;
+                                color: #333333;
+                            }
+                        }
+                    `;
+
+                    const pageRule = style.sheet?.cssRules[0];
+                    const supportsMarginBoxes = Array.from(
+                        pageRule?.cssRules || [],
+                    ).some((rule) => rule.name === "bottom-center");
+
+                    if (supportsMarginBoxes && footerFits(text, marginMm)) {
+                        document.documentElement.classList.add("print-margin-footer");
+                    } else {
+                        style.textContent = "";
+                    }
+                }
+
+                updatePrintFooter();
+                window.addEventListener("beforeprint", updatePrintFooter);
+            })();
+        </script>
+{{end}}

@@ -1,0 +1,36 @@
+# Binaries
+quote-generator
+app
+
+# Docker exported images
+*.tar
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+
+# Local sample workbooks
+examplex_xls/
+*.xlsm
+
+# Local editor / AI tool configs
+.idea/
+.vscode/
+opencode.json
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Coverage and test artifacts
+cover.out
+*.out
+
+# Environment files
+.env
+.env.*
+!.env.example

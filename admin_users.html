@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+{{template "head" "Zarządzanie użytkownikami - Generator Ofert"}}
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-200">Zarządzanie użytkownikami</h2>
+            <a href="/admin/users/create" class="px-4 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity">
+                Utwórz nowego użytkownika
+            </a>
+        </div>
+
+        {{if .Error}}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
+            {{.Error}}
+        </div>
+        {{end}}
+        {{if .Message}}
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+            {{.Message}}
+        </div>
+        {{end}}
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 shadow-sm mb-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200">Rejestracja nowych użytkowników</h3>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {{if .RegistrationOpen}}
+                        Każdy może utworzyć nowe konto przez stronę rejestracji.
+                        {{else}}
+                        Rejestracja jest wyłączona. Tylko administratorzy mogą tworzyć użytkowników.
+                        {{end}}
+                    </p>
+                </div>
+                <form action="/admin/users/toggle-registration" method="POST">
+                    <input type="hidden" name="registration_open" value="{{if .RegistrationOpen}}off{{else}}on{{end}}">
+                    <button type="submit" class="px-4 py-2 text-sm font-medium rounded-md transition-colors {{if .RegistrationOpen}}bg-danger text-white hover:opacity-90{{else}}bg-success text-white hover:opacity-90{{end}}">
+                        {{if .RegistrationOpen}}Wyłącz rejestrację{{else}}Włącz rejestrację{{end}}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-700/50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ID</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">E-mail</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Admin</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {{range .Users}}
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">{{.ID}}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{.Email}}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                {{if .IsAdmin}}
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">Tak</span>
+                                {{else}}
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">Nie</span>
+                                {{end}}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm space-y-2">
+                                <form action="/admin/users/reset-password" method="POST" class="flex items-center gap-2">
+                                    <input type="hidden" name="user_id" value="{{.ID}}">
+                                    <input type="password" name="new_password" minlength="8" maxlength="72" class="px-2 py-1 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100" placeholder="Nowe hasło" required>
+                                    <button type="submit" class="px-3 py-1 text-sm bg-warning text-gray-900 rounded-md hover:opacity-90 transition-opacity">Resetuj hasło</button>
+                                </form>
+                                <div class="flex items-center gap-2">
+                                    <form action="/admin/users/toggle-admin" method="POST" class="inline">
+                                        <input type="hidden" name="user_id" value="{{.ID}}">
+                                        <button type="submit" class="px-3 py-1 text-sm rounded-md {{if .IsAdmin}}bg-gray-500 text-white hover:bg-gray-600{{else}}bg-primary text-white hover:opacity-90{{end}} transition-colors">
+                                            {{if .IsAdmin}}Odbierz uprawnienia admina{{else}}Nadaj uprawnienia admina{{end}}
+                                        </button>
+                                    </form>
+                                    <form action="/admin/users/delete" method="POST" class="inline" onsubmit="return confirm('Czy na pewno chcesz usunąć tego użytkownika?');">
+                                        <input type="hidden" name="user_id" value="{{.ID}}">
+                                        <button type="submit" class="px-3 py-1 text-sm bg-danger text-white rounded-md hover:opacity-90 transition-opacity">Usuń</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+</body>
+</html>

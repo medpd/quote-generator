@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="pl">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="dark light" />
+        <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+        <title>Oferta #{{.Quote.ID}} - {{.Quote.Name}}</title>
+
+        {{template "print_theme_init" .}}
+
+        <style>
+            :root {
+                --canvas-bg: #eef2f6;
+                --sheet-bg: #ffffff;
+                --sheet-shadow: 0 12px 32px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+                --ink-primary: #0f172a;
+                --ink-secondary: #475569;
+                --ink-muted: #64748b;
+                --accent: #1e3a5f;
+                --accent-soft: #f1f5f9;
+                --accent-border: #cbd5e1;
+                --line-subtle: #e2e8f0;
+                --line-strong: #0f172a;
+                --row-alt: #f8fafc;
+                --toolbar-bg: rgba(255, 255, 255, 0.94);
+                --toolbar-border: #dbe3ec;
+                --btn-bg: #1e3a5f;
+                --btn-hover: #152b47;
+                --btn-text: #ffffff;
+                --grand-bg: #0f172a;
+                --grand-text: #ffffff;
+                --print-bottom-margin: 38mm;
+            }
+
+            .dark {
+                --canvas-bg: #0b1120;
+                --sheet-bg: #111827;
+                --sheet-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+                --ink-primary: #f1f5f9;
+                --ink-secondary: #cbd5e1;
+                --ink-muted: #94a3b8;
+                --accent: #60a5fa;
+                --accent-soft: #1e293b;
+                --accent-border: #334155;
+                --line-subtle: #1f2937;
+                --line-strong: #e2e8f0;
+                --row-alt: #162033;
+                --toolbar-bg: rgba(17, 24, 39, 0.94);
+                --toolbar-border: #1f2937;
+                --btn-bg: #2563eb;
+                --btn-hover: #1d4ed8;
+                --btn-text: #ffffff;
+                --grand-bg: #1e3a5f;
+                --grand-text: #ffffff;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            html {
+                background-color: var(--canvas-bg);
+            }
+
+            body {
+                margin: 0;
+                padding: 0 16px 48px;
+                font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                background-color: var(--canvas-bg);
+                color: var(--ink-primary);
+                line-height: 1.5;
+                -webkit-font-smoothing: antialiased;
+            }
+
+            /* Sticky screen-only toolbar */
+            .print-toolbar {
+                position: sticky;
+                top: 0;
+                z-index: 100;
+                margin: 0 -16px 28px;
+                padding: 12px 24px;
+                background: var(--toolbar-bg);
+                backdrop-filter: blur(8px);
+                border-bottom: 1px solid var(--toolbar-border);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+            }
+
+            .toolbar-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 12px;
+            }
+
+            .template-switch {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 7px 12px;
+                border: 1px solid var(--accent-border);
+                border-radius: 6px;
+                background: var(--sheet-bg);
+                color: var(--ink-primary);
+                text-decoration: none;
+                font-size: 13px;
+                font-weight: 500;
+            }
+
+            .template-switch:hover {
+                background: var(--accent-soft);
+            }
+
+            .date-picker-label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px;
+                color: var(--ink-secondary);
+            }
+
+            .date-picker-label input[type="date"] {
+                padding: 6px 8px;
+                border: 1px solid var(--accent-border);
+                border-radius: 6px;
+                font-size: 13px;
+                font-family: inherit;
+                background: var(--sheet-bg);
+                color: var(--ink-primary);
+            }
+
+            .print-button {
+                padding: 8px 18px;
+                background-color: var(--btn-bg);
+                color: var(--btn-text);
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: 0.01em;
+            }
+
+            .print-button:hover {
+                background-color: var(--btn-hover);
+            }
+
+            /* A4 Sheet container */
+            .sheet {
+                max-width: 210mm;
+                margin: 0 auto;
+                background: var(--sheet-bg);
+                box-shadow: var(--sheet-shadow);
+                border-top: 4px solid var(--accent);
+                border-radius: 4px;
+                padding: 16mm 15mm 18mm;
+            }
+
+            .column-controls {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 16px;
+                margin-bottom: 14px;
+                padding: 8px 12px;
+                background: var(--accent-soft);
+                border-radius: 6px;
+                font-size: 12.5px;
+                color: var(--ink-secondary);
+            }
+
+            .column-controls label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+            }
+
+            /* Header */
+            .doc-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 24px;
+                padding-bottom: 20px;
+                border-bottom: 1px solid var(--line-subtle);
+                margin-bottom: 22px;
+            }
+
+            .seller-block {
+                flex: 1 1 55%;
+            }
+
+            .seller-name {
+                margin: 0 0 8px;
+                font-size: 21px;
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                color: var(--ink-primary);
+            }
+
+            .seller-meta {
+                margin: 2px 0;
+                font-size: 12.5px;
+                color: var(--ink-secondary);
+            }
+
+            .doc-meta-block {
+                flex: 0 0 auto;
+                min-width: 210px;
+                text-align: right;
+            }
+
+            .doc-kicker {
+                font-size: 10.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.14em;
+                color: var(--accent);
+                margin: 0 0 4px;
+            }
+
+            .doc-number {
+                margin: 0 0 12px;
+                font-size: 18px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                color: var(--ink-primary);
+            }
+
+            .meta-grid {
+                display: inline-grid;
+                grid-template-columns: auto auto;
+                gap: 3px 14px;
+                font-size: 12.5px;
+                text-align: right;
+            }
+
+            .meta-label {
+                color: var(--ink-muted);
+            }
+
+            .meta-value {
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+                color: var(--ink-primary);
+            }
+
+            /* Client + Executive Summary Band */
+            .summary-band {
+                display: grid;
+                grid-template-columns: 1.4fr 1fr;
+                gap: 16px;
+                margin-bottom: 26px;
+            }
+
+            .client-card,
+            .kpi-card {
+                padding: 14px 16px;
+                border-radius: 6px;
+                border: 1px solid var(--line-subtle);
+            }
+
+            .client-card {
+                background: var(--sheet-bg);
+            }
+
+            .kpi-card {
+                background: var(--accent-soft);
+                border-color: var(--accent-border);
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                text-align: right;
+            }
+
+            .card-eyebrow {
+                margin: 0 0 6px;
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.1em;
+                color: var(--ink-muted);
+            }
+
+            .client-name {
+                margin: 0 0 4px;
+                font-size: 15px;
+                font-weight: 700;
+                color: var(--ink-primary);
+            }
+
+            .quote-subject {
+                margin: 0;
+                font-size: 12.5px;
+                color: var(--ink-secondary);
+            }
+
+            .kpi-amount {
+                margin: 0;
+                font-size: 22px;
+                font-weight: 700;
+                letter-spacing: -0.02em;
+                font-variant-numeric: tabular-nums;
+                color: var(--ink-primary);
+            }
+
+            .kpi-sub {
+                margin: 3px 0 0;
+                font-size: 11.5px;
+                font-variant-numeric: tabular-nums;
+                color: var(--ink-muted);
+            }
+
+            /* Swiss-grid Items Table */
+            .items-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 24px;
+                font-size: 13px;
+            }
+
+            .items-table thead th {
+                padding: 9px 8px;
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                color: var(--ink-muted);
+                border-bottom: 2px solid var(--line-strong);
+                text-align: left;
+                background: transparent;
+            }
+
+            .items-table tbody td {
+                padding: 10px 8px;
+                border-bottom: 1px solid var(--line-subtle);
+                color: var(--ink-primary);
+                vertical-align: top;
+            }
+
+            .items-table tbody tr:nth-child(even) {
+                background-color: var(--row-alt);
+            }
+
+            .text-right {
+                text-align: right !important;
+            }
+
+            .text-center {
+                text-align: center !important;
+            }
+
+            .num {
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .item-name {
+                font-weight: 500;
+            }
+
+            /* Lower two-column section: notes/payment + totals */
+            .bottom-grid {
+                display: grid;
+                grid-template-columns: 1.15fr 0.85fr;
+                gap: 24px;
+                align-items: start;
+                margin-top: 8px;
+            }
+
+            .terms-box {
+                font-size: 12px;
+                color: var(--ink-secondary);
+            }
+
+            .terms-section {
+                margin-bottom: 14px;
+            }
+
+            .terms-section:last-child {
+                margin-bottom: 0;
+            }
+
+            .terms-section h4 {
+                margin: 0 0 4px;
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.09em;
+                color: var(--ink-muted);
+            }
+
+            .terms-section p {
+                margin: 0;
+                line-height: 1.5;
+            }
+
+            .totals-box {
+                border: 1px solid var(--line-subtle);
+                border-radius: 6px;
+                overflow: hidden;
+            }
+
+            .totals-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                padding: 9px 14px;
+                font-size: 13px;
+                border-bottom: 1px solid var(--line-subtle);
+            }
+
+            .totals-row span:first-child {
+                color: var(--ink-secondary);
+            }
+
+            .totals-row span:last-child {
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+                color: var(--ink-primary);
+            }
+
+            .totals-row.grand {
+                background: var(--grand-bg);
+                border-bottom: none;
+                padding: 12px 14px;
+                font-size: 14.5px;
+            }
+
+            .totals-row.grand span:first-child,
+            .totals-row.grand span:last-child {
+                color: var(--grand-text);
+                font-weight: 700;
+            }
+
+            /* Page footer (used on screen and as source for @page margin-box) */
+            .footer {
+                margin-top: 32px;
+                padding-top: 12px;
+                border-top: 1px solid var(--line-subtle);
+                font-size: 11px;
+                color: var(--ink-muted);
+                text-align: center;
+            }
+
+            .footer p {
+                margin: 2px 0;
+            }
+
+            .error-message {
+                color: #b91c1c;
+                background-color: #fef2f2;
+                border: 1px solid #fecaca;
+                padding: 10px 14px;
+                margin-bottom: 20px;
+                border-radius: 6px;
+                font-size: 13px;
+            }
+
+            .no-records-message {
+                text-align: center;
+                padding: 40px 20px;
+                color: var(--ink-muted);
+            }
+
+            .hide-col {
+                display: none;
+            }
+
+            @media print {
+                @page {
+                    size: A4;
+                    margin: 12mm 12mm 26mm 12mm;
+                }
+
+                :root,
+                html.dark,
+                .dark {
+                    --canvas-bg: #ffffff !important;
+                    --sheet-bg: #ffffff !important;
+                    --ink-primary: #0f172a !important;
+                    --ink-secondary: #334155 !important;
+                    --ink-muted: #475569 !important;
+                    --accent: #1e3a5f !important;
+                    --accent-soft: #f1f5f9 !important;
+                    --accent-border: #cbd5e1 !important;
+                    --line-subtle: #e2e8f0 !important;
+                    --line-strong: #0f172a !important;
+                    --row-alt: #f8fafc !important;
+                    --grand-bg: #0f172a !important;
+                    --grand-text: #ffffff !important;
+                }
+
+                html,
+                body {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    color: #0f172a !important;
+                    font-size: 10.5px;
+                    line-height: 1.4;
+                }
+
+                * {
+                    box-shadow: none !important;
+                    text-shadow: none !important;
+                    print-color-adjust: exact;
+                    -webkit-print-color-adjust: exact;
+                }
+
+                .no-print,
+                .print-toolbar,
+                .column-controls {
+                    display: none !important;
+                }
+
+                .sheet {
+                    max-width: none;
+                    margin: 0;
+                    padding: 4mm 0 0;
+                    border-radius: 0;
+                    border-top: 3px solid #1e3a5f !important;
+                    background: #ffffff !important;
+                }
+
+                .doc-header {
+                    margin-bottom: 16px;
+                    padding-bottom: 14px;
+                    break-inside: avoid;
+                }
+
+                .seller-name {
+                    font-size: 17px;
+                }
+
+                .seller-meta,
+                .meta-grid {
+                    font-size: 10.5px;
+                }
+
+                .doc-number {
+                    font-size: 15px;
+                    margin-bottom: 8px;
+                }
+
+                .summary-band {
+                    margin-bottom: 18px;
+                    gap: 12px;
+                    break-inside: avoid;
+                }
+
+                .client-card,
+                .kpi-card {
+                    padding: 10px 12px;
+                }
+
+                .kpi-amount {
+                    font-size: 18px;
+                }
+
+                .items-table {
+                    font-size: 10.5px;
+                    margin-bottom: 18px;
+                    page-break-inside: auto;
+                }
+
+                .items-table thead {
+                    display: table-header-group;
+                }
+
+                .items-table tr {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+
+                .items-table thead th {
+                    padding: 7px 6px;
+                    font-size: 9px;
+                }
+
+                .items-table tbody td {
+                    padding: 7px 6px;
+                }
+
+                .bottom-grid {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                    gap: 18px;
+                }
+
+                .terms-box {
+                    font-size: 10px;
+                }
+
+                .totals-row {
+                    padding: 7px 11px;
+                    font-size: 10.5px;
+                }
+
+                .totals-row.grand {
+                    padding: 9px 11px;
+                    font-size: 12px;
+                }
+
+                .footer {
+                    position: fixed;
+                    left: 12mm;
+                    right: 12mm;
+                    bottom: 8mm;
+                    margin: 0 !important;
+                    padding-top: 8px;
+                    font-size: 9px;
+                    background: #ffffff !important;
+                    break-inside: avoid;
+                }
+
+                html.print-margin-footer .footer {
+                    display: none !important;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="no-print print-toolbar">
+            <div class="toolbar-group">
+                <a href="/print-quote?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="Przełącz na szablon klasyczny">
+                    &larr; Szablon klasyczny
+                </a>
+                <label class="date-picker-label">
+                    <strong>Data wydruku:</strong>
+                    <input type="date" id="print-date-input" />
+                </label>
+                <label class="date-picker-label">
+                    <strong>Ważna do:</strong>
+                    <input type="date" id="valid-until-input"
+                        {{if .ValidUntil}}data-default="{{.ValidUntil.Format "2006-01-02"}}"{{end}} />
+                </label>
+            </div>
+            <div class="toolbar-group">
+                <button class="print-button" onclick="window.print()">
+                    Drukuj ofertę
+                </button>
+            </div>
+        </div>
+
+        <main class="sheet">
+            <header class="doc-header">
+                <div class="seller-block">
+                    <h1 class="seller-name">
+                        {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
+                    </h1>
+                    <p class="seller-meta">
+                        {{default "Twój Adres" .Settings.your_company_address}}
+                    </p>
+                    <p class="seller-meta">
+                        {{default "twoj.email@example.com" .Settings.your_company_email}}
+                        {{if .Settings.your_company_phone}} &middot; Tel: {{.Settings.your_company_phone}}{{end}}
+                    </p>
+                    {{if .Settings.your_company_vat_id}}
+                    <p class="seller-meta">NIP: {{.Settings.your_company_vat_id}}</p>
+                    {{end}}
+                </div>
+
+                <div class="doc-meta-block">
+                    <p class="doc-kicker">Oferta handlowa</p>
+                    <p class="doc-number">{{.Quote.QuoteNumber}}{{if gt .Quote.Version 1}} · v{{.Quote.Version}}{{end}}</p>
+                    <div class="meta-grid">
+                        <span class="meta-label">Data wystawienia:</span>
+                        <span class="meta-value" id="print-date"></span>
+                        <span class="meta-label">Ważna do:</span>
+                        <span class="meta-value" id="valid-until-date"></span>
+                    </div>
+                </div>
+            </header>
+
+            <section class="summary-band">
+                <div class="client-card">
+                    <p class="card-eyebrow">Wystawiono dla</p>
+                    <p class="client-name">
+                        {{default "Nazwa Firmy Klienta" .Quote.ClientCompanyName}}
+                    </p>
+                    {{if .Quote.Name}}
+                    <p class="quote-subject">Dotyczy: {{.Quote.Name}}</p>
+                    {{end}}
+                </div>
+                <div class="kpi-card">
+                    <p class="card-eyebrow">Wartość oferty brutto</p>
+                    <p class="kpi-amount">{{printf "%.2f" .SumTotalValueWithVAT}} PLN</p>
+                    <p class="kpi-sub">Netto: {{printf "%.2f" .SumTotalValueWithMarkup}} PLN + VAT {{formatPercent (mul .VatRate 100)}}%</p>
+                </div>
+            </section>
+
+            {{if .Error}}
+            <div class="error-message">
+                <strong>Błąd:</strong> {{.Error}}
+            </div>
+            {{end}}
+
+            {{if .Items}}
+            <div class="no-print column-controls">
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-unit-price"
+                        onchange="toggleColumn('col-unit-price', this.checked)"
+                    />
+                    Ukryj Cenę jdn. netto
+                </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-unit-gross"
+                        onchange="toggleColumn('col-unit-gross', this.checked)"
+                    />
+                    Ukryj Cenę jdn. brutto
+                </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-line-total"
+                        onchange="toggleColumn('col-line-total', this.checked)"
+                    />
+                    Ukryj Wartość netto
+                </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-line-gross"
+                        onchange="toggleColumn('col-line-gross', this.checked)"
+                    />
+                    Ukryj Wartość brutto
+                </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-gwarancja"
+                        onchange="toggleColumn('col-gwarancja', this.checked)"
+                    />
+                    Ukryj Gwarancję
+                </label>
+            </div>
+
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 34px">Lp.</th>
+                        <th>Pozycja</th>
+                        <th class="text-center col-gwarancja" style="width: 78px">Gwarancja</th>
+                        <th class="text-center" style="width: 48px">Ilość</th>
+                        <th class="text-right col-unit-price" style="width: 88px">Cena jdn. netto</th>
+                        <th class="text-right col-unit-gross" style="width: 88px">Cena jdn. brutto</th>
+                        <th class="text-right col-line-total" style="width: 92px">Wartość netto</th>
+                        <th class="text-right col-line-gross" style="width: 92px">Wartość brutto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range $index, $item := .Items}}
+                    <tr>
+                        <td class="text-center num">{{add $index 1}}</td>
+                        <td class="item-name">{{$item.Name}}</td>
+                        <td class="text-center col-gwarancja">{{$item.Gwarancja}}</td>
+                        <td class="text-center num">{{$item.Quantity}}</td>
+                        <td class="text-right num col-unit-price">{{printf "%.2f" $item.UnitValueWithMarkup}} PLN</td>
+                        <td class="text-right num col-unit-gross">{{printf "%.2f" $item.UnitValueWithVAT}} PLN</td>
+                        <td class="text-right num col-line-total">{{printf "%.2f" $item.LineTotalValueWithMarkup}} PLN</td>
+                        <td class="text-right num col-line-gross">{{printf "%.2f" $item.LineTotalValueWithVAT}} PLN</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+
+            <section class="bottom-grid">
+                <div class="terms-box">
+                    {{if .Settings.quote_payment_details}}
+                    <div class="terms-section">
+                        <h4>Warunki płatności</h4>
+                        <p>{{nl2br .Settings.quote_payment_details}}</p>
+                    </div>
+                    {{end}}
+                    {{if .Settings.quote_footer}}
+                    <div class="terms-section">
+                        <h4>Uwagi</h4>
+                        <p>{{nl2br .Settings.quote_footer}}</p>
+                    </div>
+                    {{end}}
+                </div>
+
+                <div class="totals-box">
+                    <div class="totals-row">
+                        <span>Suma netto</span>
+                        <span>{{printf "%.2f" .SumTotalValueWithMarkup}} PLN</span>
+                    </div>
+                    <div class="totals-row">
+                        <span>VAT ({{formatPercent (mul .VatRate 100)}}%)</span>
+                        <span>{{printf "%.2f" .SumVAT}} PLN</span>
+                    </div>
+                    <div class="totals-row grand">
+                        <span>Razem brutto</span>
+                        <span>{{printf "%.2f" .SumTotalValueWithVAT}} PLN</span>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="footer">
+                <p>
+                    {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
+                    {{if .Quote.QuoteNumber}} &middot; Oferta nr {{.Quote.QuoteNumber}}{{end}}
+                </p>
+            </footer>
+            {{else}}
+            <div class="no-records-message">
+                <h3>Brak pozycji w tej ofercie.</h3>
+            </div>
+            {{end}}
+        </main>
+
+        {{template "print_date_scripts" .}}
+        {{template "print_scripts" .}}
+    </body>
+</html>

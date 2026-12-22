@@ -1,0 +1,18 @@
+{{define "head"}}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <title>{{.}}</title>
+    <script>
+        !function(){
+            var t = 'light';
+            try {
+                t = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            } catch (e) {}
+            document.documentElement.classList.remove('light', 'dark');
+            document.documentElement.classList.add(t);
+        }();
+    </script>
+    <link rel="stylesheet" href="/static/app.css">
+{{end}}

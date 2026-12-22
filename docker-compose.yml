@@ -1,0 +1,29 @@
+services:
+  app:
+    # Build locally from this repository (or switch to the published image below):
+    build: .
+    # image: ghcr.io/medpd/quote-generator:latest
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - quote_data:/data
+    environment:
+      - SESSION_KEY=${SESSION_KEY:?Set SESSION_KEY in .env (e.g. openssl rand -hex 32)}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - TZ=${TZ:-Europe/Warsaw}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - DEFAULT_ADMIN_EMAIL=${DEFAULT_ADMIN_EMAIL:-admin@example.com}
+      - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:-}
+      - DEFAULT_COMPANY_NAME=${DEFAULT_COMPANY_NAME:-}
+      - DEFAULT_COMPANY_ADDRESS=${DEFAULT_COMPANY_ADDRESS:-}
+      - DEFAULT_COMPANY_EMAIL=${DEFAULT_COMPANY_EMAIL:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+volumes:
+  quote_data:

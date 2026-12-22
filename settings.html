@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+{{template "head" "Ustawienia Firmy - Generator Ofert"}}
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+    <div class="container mx-auto px-6 py-8 max-w-2xl">
+        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">Ustawienia Firmy</h1>
+        
+        {{if .Error}}
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
+                {{.Error}}
+            </div>
+        {{end}}
+        {{if .Message}}
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+                {{.Message}}
+            </div>
+        {{end}}
+        
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 shadow-sm">
+            <form method="POST" class="space-y-6">
+                <div>
+                    <label for="your_company_name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Nazwa Twojej Firmy:
+                    </label>
+                    <input type="text" 
+                           id="your_company_name" 
+                           name="your_company_name" 
+                           value="{{.YourCompanyName}}" 
+                           required
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                
+                <div>
+                    <label for="your_company_address" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Adres Twojej Firmy:
+                    </label>
+                    <input type="text" 
+                           id="your_company_address" 
+                           name="your_company_address" 
+                           value="{{.YourCompanyAddress}}"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                
+                <div>
+                    <label for="your_company_email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Adres E-mail Twojej Firmy:
+                    </label>
+                    <input type="email" 
+                           id="your_company_email" 
+                           name="your_company_email" 
+                           value="{{.YourCompanyEmail}}"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+
+                <div>
+                    <label for="your_company_phone" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Telefon:
+                    </label>
+                    <input type="tel" 
+                           id="your_company_phone" 
+                           name="your_company_phone" 
+                           value="{{.YourCompanyPhone}}"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+
+                <div>
+                    <label for="your_company_vat_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        NIP:
+                    </label>
+                    <input type="text" 
+                           id="your_company_vat_id" 
+                           name="your_company_vat_id" 
+                           value="{{.YourCompanyVatID}}"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                
+                <div>
+                    <label for="client_company_name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Domyślna nazwa firmy klienta:
+                    </label>
+                    <input type="text" 
+                           id="client_company_name" 
+                           name="client_company_name" 
+                           value="{{.ClientCompanyName}}" 
+                           required
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+
+                <div>
+                    <label for="default_vat_rate" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Domyślna stawka VAT (%):
+                    </label>
+                    <input type="number"
+                           step="0.01"
+                           min="0"
+                           max="100"
+                           id="default_vat_rate"
+                           name="default_vat_rate"
+                           list="vat-rate-presets"
+                           value="{{.DefaultVATRate}}"
+                           required
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    <datalist id="vat-rate-presets">
+                        <option value="23">
+                        <option value="8">
+                        <option value="5">
+                        <option value="0">
+                    </datalist>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Używana domyślnie w nowych projektach ofert (np. 23, 8, 5, 0). Zmiana nie wpływa na zapisane oferty.</p>
+                </div>
+
+                <div>
+                    <label for="quote_footer" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Stopka oferty (wiele linii dozwolonych):
+                    </label>
+                    <textarea id="quote_footer" 
+                              name="quote_footer" 
+                              rows="4"
+                              class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.QuoteFooter}}</textarea>
+                </div>
+
+                <div>
+                    <label for="quote_payment_details" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Dane do płatności:
+                    </label>
+                    <textarea id="quote_payment_details" 
+                              name="quote_payment_details" 
+                              rows="3"
+                              class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.QuotePaymentDetails}}</textarea>
+                </div>
+                
+                <div class="pt-4">
+                    <button type="submit" 
+                            class="w-full px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-colors font-medium">
+                        Zapisz ustawienia
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 shadow-sm mt-6">
+            <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">Zmień hasło</h2>
+            <form method="POST" action="/settings/change-password" class="space-y-4">
+                <div>
+                    <label for="current_password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Obecne hasło</label>
+                    <input type="password" id="current_password" name="current_password" required
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                <div>
+                    <label for="new_password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nowe hasło</label>
+                    <input type="password" id="new_password" name="new_password" required minlength="8" maxlength="72"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                <div>
+                    <label for="confirm_password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Potwierdź nowe hasło</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required minlength="8" maxlength="72"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                <div class="pt-2">
+                    <button type="submit"
+                            class="w-full px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors font-medium">
+                        Zmień hasło
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

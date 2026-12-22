@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #f9fafb;
+  }
+
+  html.dark {
+    background-color: #111827;
+  }
+}
+
+.js-calculating {
+  background-color: #f0f9ff;
+}
+
+.dark .js-calculating {
+  background-color: #0c2a4d;
+}
+
+.drag-handle {
+  cursor: grab;
+  user-select: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.dragging-row {
+  opacity: 0.45;
+  background-color: #eff6ff;
+}
+
+.dark .dragging-row {
+  background-color: rgba(30, 58, 138, 0.35);
+}
+
+tr.drop-above > td {
+  box-shadow: inset 0 2px 0 0 #007bff;
+}
+
+tr.drop-below > td {
+  box-shadow: inset 0 -2px 0 0 #007bff;
+}
