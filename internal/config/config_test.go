@@ -37,6 +37,7 @@ func TestLoad(t *testing.T) {
 	t.Setenv("DB_PATH", "")
 	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("TZ", "UTC")
+	t.Setenv("DEFAULT_LANGUAGE", "")
 
 	cfg := Load()
 	if cfg.Addr != DefaultAddr {
@@ -50,5 +51,18 @@ func TestLoad(t *testing.T) {
 	}
 	if cfg.Location.String() != "UTC" {
 		t.Errorf("Location = %q, want UTC", cfg.Location.String())
+	}
+	if cfg.DefaultLanguage != "pl" {
+		t.Errorf("DefaultLanguage = %q, want pl", cfg.DefaultLanguage)
+	}
+
+	t.Setenv("DEFAULT_LANGUAGE", "en-US")
+	if got := Load().DefaultLanguage; got != "en" {
+		t.Errorf("DefaultLanguage(en-US) = %q, want en", got)
+	}
+
+	t.Setenv("DEFAULT_LANGUAGE", "xx")
+	if got := Load().DefaultLanguage; got != "pl" {
+		t.Errorf("DefaultLanguage(xx) = %q, want pl", got)
 	}
 }

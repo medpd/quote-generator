@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="{{.Lang}}">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="color-scheme" content="dark light" />
         <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
-        <title>Oferta #{{.Quote.ID}} - {{.Quote.Name}}</title>
+        <title>{{.L.Tf "print.title" .Quote.ID .Quote.Name}}</title>
 
         {{template "print_theme_init" .}}
 
@@ -113,6 +113,18 @@
 
             .template-switch:hover {
                 background: var(--accent-soft);
+            }
+
+            .lang-select {
+                padding: 7px 10px;
+                border: 1px solid var(--accent-border);
+                border-radius: 6px;
+                background: var(--sheet-bg);
+                color: var(--ink-primary);
+                font-size: 13px;
+                font-weight: 500;
+                font-family: inherit;
+                cursor: pointer;
             }
 
             .date-picker-label {
@@ -626,24 +638,26 @@
     </head>
 
     <body>
+        {{$L := .L}}
         <div class="no-print print-toolbar">
             <div class="toolbar-group">
-                <a href="/print-quote?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="Przełącz na szablon klasyczny">
-                    &larr; Szablon klasyczny
+                <a href="/print-quote?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&version={{.Quote.Version}}{{end}}" class="template-switch" title="{{$L.T "print.switch_to_classic_tooltip"}}">
+                    {{$L.T "print.switch_to_classic"}}
                 </a>
                 <label class="date-picker-label">
-                    <strong>Data wydruku:</strong>
+                    <strong>{{$L.T "print.print_date_label"}}</strong>
                     <input type="date" id="print-date-input" />
                 </label>
                 <label class="date-picker-label">
-                    <strong>Ważna do:</strong>
+                    <strong>{{$L.T "print.valid_until_label"}}</strong>
                     <input type="date" id="valid-until-input"
                         {{if .ValidUntil}}data-default="{{.ValidUntil.Format "2006-01-02"}}"{{end}} />
                 </label>
             </div>
             <div class="toolbar-group">
+                {{template "print_lang_switcher" .}}
                 <button class="print-button" onclick="window.print()">
-                    Drukuj ofertę
+                    {{$L.T "print.print_button"}}
                 </button>
             </div>
         </div>
@@ -652,27 +666,27 @@
             <header class="doc-header">
                 <div class="seller-block">
                     <h1 class="seller-name">
-                        {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
+                        {{default ($L.T "print.default_company_name") .Settings.your_company_name}}
                     </h1>
                     <p class="seller-meta">
-                        {{default "Twój Adres" .Settings.your_company_address}}
+                        {{default ($L.T "print.default_company_address") .Settings.your_company_address}}
                     </p>
                     <p class="seller-meta">
-                        {{default "twoj.email@example.com" .Settings.your_company_email}}
-                        {{if .Settings.your_company_phone}} &middot; Tel: {{.Settings.your_company_phone}}{{end}}
+                        {{default ($L.T "print.default_company_email") .Settings.your_company_email}}
+                        {{if .Settings.your_company_phone}} &middot; {{$L.T "print.phone_prefix"}} {{.Settings.your_company_phone}}{{end}}
                     </p>
                     {{if .Settings.your_company_vat_id}}
-                    <p class="seller-meta">NIP: {{.Settings.your_company_vat_id}}</p>
+                    <p class="seller-meta">{{$L.T "print.vat_id_prefix"}} {{.Settings.your_company_vat_id}}</p>
                     {{end}}
                 </div>
 
                 <div class="doc-meta-block">
-                    <p class="doc-kicker">Oferta handlowa</p>
+                    <p class="doc-kicker">{{$L.T "print.heading_modern"}}</p>
                     <p class="doc-number">{{.Quote.QuoteNumber}}{{if gt .Quote.Version 1}} · v{{.Quote.Version}}{{end}}</p>
                     <div class="meta-grid">
-                        <span class="meta-label">Data wystawienia:</span>
+                        <span class="meta-label">{{$L.T "print.issue_date_label"}}</span>
                         <span class="meta-value" id="print-date"></span>
-                        <span class="meta-label">Ważna do:</span>
+                        <span class="meta-label">{{$L.T "print.valid_until_label"}}</span>
                         <span class="meta-value" id="valid-until-date"></span>
                     </div>
                 </div>
@@ -680,24 +694,24 @@
 
             <section class="summary-band">
                 <div class="client-card">
-                    <p class="card-eyebrow">Wystawiono dla</p>
+                    <p class="card-eyebrow">{{$L.T "print.bill_to_modern"}}</p>
                     <p class="client-name">
-                        {{default "Nazwa Firmy Klienta" .Quote.ClientCompanyName}}
+                        {{default ($L.T "print.default_client_name") .Quote.ClientCompanyName}}
                     </p>
                     {{if .Quote.Name}}
-                    <p class="quote-subject">Dotyczy: {{.Quote.Name}}</p>
+                    <p class="quote-subject">{{$L.T "print.subject_prefix"}} {{.Quote.Name}}</p>
                     {{end}}
                 </div>
                 <div class="kpi-card">
-                    <p class="card-eyebrow">Wartość oferty brutto</p>
-                    <p class="kpi-amount">{{printf "%.2f" .SumTotalValueWithVAT}} PLN</p>
-                    <p class="kpi-sub">Netto: {{printf "%.2f" .SumTotalValueWithMarkup}} PLN + VAT {{formatPercent (mul .VatRate 100)}}%</p>
+                    <p class="card-eyebrow">{{$L.T "print.kpi_gross_label"}}</p>
+                    <p class="kpi-amount">{{$L.Money .SumTotalValueWithVAT}}</p>
+                    <p class="kpi-sub">{{$L.Tf "print.kpi_sub" ($L.Money .SumTotalValueWithMarkup) ($L.Percent (mul .VatRate 100))}}</p>
                 </div>
             </section>
 
             {{if .Error}}
             <div class="error-message">
-                <strong>Błąd:</strong> {{.Error}}
+                <strong>{{$L.T "common.error_prefix"}}</strong> {{.Error}}
             </div>
             {{end}}
 
@@ -709,7 +723,7 @@
                         id="hide-unit-price"
                         onchange="toggleColumn('col-unit-price', this.checked)"
                     />
-                    Ukryj Cenę jdn. netto
+                    {{$L.T "print.hide_unit_net"}}
                 </label>
                 <label>
                     <input
@@ -717,7 +731,7 @@
                         id="hide-unit-gross"
                         onchange="toggleColumn('col-unit-gross', this.checked)"
                     />
-                    Ukryj Cenę jdn. brutto
+                    {{$L.T "print.hide_unit_gross"}}
                 </label>
                 <label>
                     <input
@@ -725,7 +739,7 @@
                         id="hide-line-total"
                         onchange="toggleColumn('col-line-total', this.checked)"
                     />
-                    Ukryj Wartość netto
+                    {{$L.T "print.hide_line_net"}}
                 </label>
                 <label>
                     <input
@@ -733,7 +747,7 @@
                         id="hide-line-gross"
                         onchange="toggleColumn('col-line-gross', this.checked)"
                     />
-                    Ukryj Wartość brutto
+                    {{$L.T "print.hide_line_gross"}}
                 </label>
                 <label>
                     <input
@@ -741,21 +755,21 @@
                         id="hide-gwarancja"
                         onchange="toggleColumn('col-gwarancja', this.checked)"
                     />
-                    Ukryj Gwarancję
+                    {{$L.T "print.hide_warranty"}}
                 </label>
             </div>
 
             <table class="items-table">
                 <thead>
                     <tr>
-                        <th class="text-center" style="width: 34px">Lp.</th>
-                        <th>Pozycja</th>
-                        <th class="text-center col-gwarancja" style="width: 78px">Gwarancja</th>
-                        <th class="text-center" style="width: 48px">Ilość</th>
-                        <th class="text-right col-unit-price" style="width: 88px">Cena jdn. netto</th>
-                        <th class="text-right col-unit-gross" style="width: 88px">Cena jdn. brutto</th>
-                        <th class="text-right col-line-total" style="width: 92px">Wartość netto</th>
-                        <th class="text-right col-line-gross" style="width: 92px">Wartość brutto</th>
+                        <th class="text-center" style="width: 34px">{{$L.T "print.col_pos_modern"}}</th>
+                        <th>{{$L.T "print.col_name_modern"}}</th>
+                        <th class="text-center col-gwarancja" style="width: 78px">{{$L.T "print.col_warranty"}}</th>
+                        <th class="text-center" style="width: 48px">{{$L.T "print.col_qty"}}</th>
+                        <th class="text-right col-unit-price" style="width: 88px">{{$L.T "print.col_unit_net"}}</th>
+                        <th class="text-right col-unit-gross" style="width: 88px">{{$L.T "print.col_unit_gross"}}</th>
+                        <th class="text-right col-line-total" style="width: 92px">{{$L.T "print.col_line_net"}}</th>
+                        <th class="text-right col-line-gross" style="width: 92px">{{$L.T "print.col_line_gross"}}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -764,11 +778,11 @@
                         <td class="text-center num">{{add $index 1}}</td>
                         <td class="item-name">{{$item.Name}}</td>
                         <td class="text-center col-gwarancja">{{$item.Gwarancja}}</td>
-                        <td class="text-center num">{{$item.Quantity}}</td>
-                        <td class="text-right num col-unit-price">{{printf "%.2f" $item.UnitValueWithMarkup}} PLN</td>
-                        <td class="text-right num col-unit-gross">{{printf "%.2f" $item.UnitValueWithVAT}} PLN</td>
-                        <td class="text-right num col-line-total">{{printf "%.2f" $item.LineTotalValueWithMarkup}} PLN</td>
-                        <td class="text-right num col-line-gross">{{printf "%.2f" $item.LineTotalValueWithVAT}} PLN</td>
+                        <td class="text-center num">{{$L.Int $item.Quantity}}</td>
+                        <td class="text-right num col-unit-price">{{$L.Money $item.UnitValueWithMarkup}}</td>
+                        <td class="text-right num col-unit-gross">{{$L.Money $item.UnitValueWithVAT}}</td>
+                        <td class="text-right num col-line-total">{{$L.Money $item.LineTotalValueWithMarkup}}</td>
+                        <td class="text-right num col-line-gross">{{$L.Money $item.LineTotalValueWithVAT}}</td>
                     </tr>
                     {{end}}
                 </tbody>
@@ -778,13 +792,13 @@
                 <div class="terms-box">
                     {{if .Settings.quote_payment_details}}
                     <div class="terms-section">
-                        <h4>Warunki płatności</h4>
+                        <h4>{{$L.T "print.payment_terms_modern"}}</h4>
                         <p>{{nl2br .Settings.quote_payment_details}}</p>
                     </div>
                     {{end}}
                     {{if .Settings.quote_footer}}
                     <div class="terms-section">
-                        <h4>Uwagi</h4>
+                        <h4>{{$L.T "print.notes_modern"}}</h4>
                         <p>{{nl2br .Settings.quote_footer}}</p>
                     </div>
                     {{end}}
@@ -792,29 +806,29 @@
 
                 <div class="totals-box">
                     <div class="totals-row">
-                        <span>Suma netto</span>
-                        <span>{{printf "%.2f" .SumTotalValueWithMarkup}} PLN</span>
+                        <span>{{$L.T "print.total_net_modern"}}</span>
+                        <span>{{$L.Money .SumTotalValueWithMarkup}}</span>
                     </div>
                     <div class="totals-row">
-                        <span>VAT ({{formatPercent (mul .VatRate 100)}}%)</span>
-                        <span>{{printf "%.2f" .SumVAT}} PLN</span>
+                        <span>{{$L.Tf "print.total_vat_modern" ($L.Percent (mul .VatRate 100))}}</span>
+                        <span>{{$L.Money .SumVAT}}</span>
                     </div>
                     <div class="totals-row grand">
-                        <span>Razem brutto</span>
-                        <span>{{printf "%.2f" .SumTotalValueWithVAT}} PLN</span>
+                        <span>{{$L.T "print.total_gross_modern"}}</span>
+                        <span>{{$L.Money .SumTotalValueWithVAT}}</span>
                     </div>
                 </div>
             </section>
 
             <footer class="footer">
                 <p>
-                    {{default "Nazwa Twojej Firmy" .Settings.your_company_name}}
-                    {{if .Quote.QuoteNumber}} &middot; Oferta nr {{.Quote.QuoteNumber}}{{end}}
+                    {{default ($L.T "print.default_company_name") .Settings.your_company_name}}
+                    {{if .Quote.QuoteNumber}} &middot; {{$L.Tf "print.footer_quote_number" .Quote.QuoteNumber}}{{end}}
                 </p>
             </footer>
             {{else}}
             <div class="no-records-message">
-                <h3>Brak pozycji w tej ofercie.</h3>
+                <h3>{{$L.T "print.no_items"}}</h3>
             </div>
             {{end}}
         </main>

@@ -11,6 +11,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
+	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
 )
 
@@ -20,6 +21,13 @@ const (
 	maxExcelXMLBytes    = 16 << 20 // 16 MB XML limit
 	MaxImportRows       = 500
 )
+
+func resolveLocalizer(loc *i18n.Localizer) *i18n.Localizer {
+	if loc != nil {
+		return loc
+	}
+	return i18n.Default().Localizer(i18n.DefaultLang, nil)
+}
 
 type ImportedItem struct {
 	RowNumber         int     `json:"row_number"`
@@ -57,16 +65,21 @@ type WorkbookImportPreview struct {
 }
 
 func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookImportPreview, error) {
+	return ParseWorkbookForLocale(data, filename, vatRatePct, nil)
+}
+
+func ParseWorkbookForLocale(data []byte, filename string, vatRatePct float64, loc *i18n.Localizer) (*WorkbookImportPreview, error) {
+	loc = resolveLocalizer(loc)
 	if len(data) < 4 {
-		return nil, fmt.Errorf("plik jest pusty lub uszkodzony")
+		return nil, fmt.Errorf("%s", loc.T("import.file_empty_or_corrupt"))
 	}
 	// Detect legacy binary Excel (.xls) OLE2 signature
 	if data[0] == 0xD0 && data[1] == 0xCF && data[2] == 0x11 && data[3] == 0xE0 {
-		return nil, fmt.Errorf("stary format .xls nie jest obsługiwany — zapisz plik w Excelu jako .xlsx lub .xlsm")
+		return nil, fmt.Errorf("%s", loc.T("import.error_legacy_xls"))
 	}
 	// Validate OOXML ZIP signature (PK\x03\x04)
 	if data[0] != 'P' || data[1] != 'K' || data[2] != 0x03 || data[3] != 0x04 {
-		return nil, fmt.Errorf("nieprawidłowy plik Excela — wybierz plik .xlsx lub .xlsm")
+		return nil, fmt.Errorf("%s", loc.T("import.file_invalid_excel"))
 	}
 
 	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{
@@ -74,13 +87,13 @@ func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookI
 		UnzipXMLSizeLimit: maxExcelXMLBytes,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("nie udało się otworzyć pliku Excel: %w", err)
+		return nil, fmt.Errorf(loc.T("import.file_open_failed"), err)
 	}
 	defer func() { _ = f.Close() }()
 
 	sheetNames := f.GetSheetList()
 	if len(sheetNames) == 0 {
-		return nil, fmt.Errorf("plik Excel nie zawiera żadnych arkuszy")
+		return nil, fmt.Errorf("%s", loc.T("import.file_no_sheets"))
 	}
 
 	preview := &WorkbookImportPreview{
@@ -91,7 +104,7 @@ func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookI
 	}
 
 	for _, sheetName := range sheetNames {
-		sp, sheetErr := parseExcelSheet(f, sheetName, vatRatePct)
+		sp, sheetErr := parseExcelSheet(f, sheetName, vatRatePct, loc)
 		if sheetErr != nil {
 			continue
 		}
@@ -99,7 +112,7 @@ func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookI
 	}
 
 	if len(preview.Sheets) == 0 {
-		return nil, fmt.Errorf("nie udało się odczytać żadnego arkusza z pliku")
+		return nil, fmt.Errorf("%s", loc.T("import.file_no_readable_sheets"))
 	}
 
 	// Pick default sheet: prefer "Kalkulator" with items, else first sheet with items, else first sheet.
@@ -131,7 +144,7 @@ func suggestedQuoteNameFromFilename(filename string) string {
 	return name
 }
 
-func parseExcelSheet(f *excelize.File, sheetName string, vatRatePct float64) (SheetImportPreview, error) {
+func parseExcelSheet(f *excelize.File, sheetName string, vatRatePct float64, loc *i18n.Localizer) (SheetImportPreview, error) {
 	fmtRows, err := f.GetRows(sheetName)
 	if err != nil {
 		return SheetImportPreview{}, err
@@ -150,7 +163,7 @@ func parseExcelSheet(f *excelize.File, sheetName string, vatRatePct float64) (Sh
 
 	if cols, dataStart, ok := detectKalkulatorLayout(fmtRows); ok {
 		sp.Layout = "kalkulator"
-		items, skipped := extractKalkulatorItems(f, sheetName, fmtRows, rawRows, cols, dataStart, vatRatePct)
+		items, skipped := extractKalkulatorItems(f, sheetName, fmtRows, rawRows, cols, dataStart, vatRatePct, loc)
 		sp.Items = items
 		sp.Skipped = skipped
 		sp.ItemCount = len(items)
@@ -159,7 +172,7 @@ func parseExcelSheet(f *excelize.File, sheetName string, vatRatePct float64) (Sh
 
 	if cols, dataStart, ok := detectTableLayout(fmtRows); ok {
 		sp.Layout = "table"
-		items, skipped := extractTableItems(f, sheetName, fmtRows, rawRows, cols, dataStart, vatRatePct)
+		items, skipped := extractTableItems(f, sheetName, fmtRows, rawRows, cols, dataStart, vatRatePct, loc)
 		sp.Items = items
 		sp.Skipped = skipped
 		sp.ItemCount = len(items)
@@ -335,6 +348,17 @@ func detectKalkulatorLayout(rows [][]string) (kalkulatorCols, int, bool) {
 	return kalkulatorCols{}, 0, false
 }
 
+func hasWord(s, word string) bool {
+	for _, f := range strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if f == word {
+			return true
+		}
+	}
+	return false
+}
+
 func isSummaryOrFooterMarker(s string) bool {
 	h := normalizeHeader(s)
 	if h == "" {
@@ -347,6 +371,9 @@ func isSummaryOrFooterMarker(s string) bool {
 		"łącznie",
 		"lacznie",
 		"total",
+		"subtotal",
+		"grand total",
+		"summary",
 		"linki do ofert",
 		"nr. oferty",
 		"nr oferty",
@@ -485,16 +512,16 @@ func parseExcelQuantity(fmtRows, rawRows [][]string, r, c int) (int, bool, error
 	return 0, true, fmt.Errorf("nieprawidłowa ilość: %q", formatted)
 }
 
-func buildComments(category, condition, link, comment string) string {
+func buildComments(loc *i18n.Localizer, category, condition, link, comment string) string {
 	var parts []string
 	if category != "" {
-		parts = append(parts, "Rodzaj: "+category)
+		parts = append(parts, loc.T("import.comment_category")+category)
 	}
 	if condition != "" {
-		parts = append(parts, "Stan: "+condition)
+		parts = append(parts, loc.T("import.comment_condition")+condition)
 	}
 	if link != "" {
-		parts = append(parts, "Link: "+link)
+		parts = append(parts, loc.T("import.comment_link")+link)
 	}
 	if comment != "" {
 		parts = append(parts, comment)
@@ -539,6 +566,7 @@ func extractKalkulatorItems(
 	cols kalkulatorCols,
 	dataStart int,
 	vatRatePct float64,
+	loc *i18n.Localizer,
 ) ([]ImportedItem, []SkippedRow) {
 	vatFrac := vatRatePct / 100.0
 	items := []ImportedItem{}
@@ -548,7 +576,7 @@ func extractKalkulatorItems(
 		if len(items) >= MaxImportRows {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", MaxImportRows),
+				Reason:    loc.Tf("import.skip_limit", MaxImportRows),
 			})
 			break
 		}
@@ -606,7 +634,7 @@ func extractKalkulatorItems(
 		if name == "" {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    "brak nazwy pozycji",
+				Reason:    loc.T("import.skip_missing_name"),
 			})
 			continue
 		}
@@ -661,7 +689,7 @@ func extractKalkulatorItems(
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
 				Name:      name,
-				Reason:    "brak dodatniej ceny",
+				Reason:    loc.T("import.skip_no_positive_price"),
 			})
 			continue
 		}
@@ -671,7 +699,7 @@ func extractKalkulatorItems(
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
 				Name:      name,
-				Reason:    "nieprawidłowa ilość",
+				Reason:    loc.T("import.skip_invalid_qty"),
 			})
 			continue
 		}
@@ -679,7 +707,7 @@ func extractKalkulatorItems(
 		condition := cleanExcelText(rowCell(fmtRows, r, cols.condition))
 		warranty := cleanExcelText(rowCell(fmtRows, r, cols.warranty))
 		link := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
-		comments := buildComments(category, condition, link, "")
+		comments := buildComments(loc, category, condition, link, "")
 
 		item := ImportedItem{
 			RowNumber: r + 1,
@@ -738,23 +766,25 @@ func detectTableLayout(rows [][]string) (tableCols, int, bool) {
 			}
 
 			switch {
-			case h == "nazwa" || strings.HasPrefix(h, "nazwa ") || h == "produkt" || h == "towar" || h == "usługa" || h == "usluga" || h == "opis" || h == "name" || h == "item" || h == "description":
+			case h == "nazwa" || strings.HasPrefix(h, "nazwa ") || h == "produkt" || h == "towar" || h == "usługa" || h == "usluga" || h == "opis" || h == "name" || h == "item" || strings.HasPrefix(h, "item ") || h == "product" || h == "product name" || h == "service" || h == "description":
 				if cols.name == -1 {
 					cols.name = c
 				}
-			case strings.Contains(h, "netto") && (strings.Contains(h, "jdn") || strings.Contains(h, "jedn") || strings.Contains(h, "cena") || h == "netto" || h == "value_net"):
+			case (strings.Contains(h, "netto") && (strings.Contains(h, "jdn") || strings.Contains(h, "jedn") || strings.Contains(h, "cena") || h == "netto" || h == "value_net")) ||
+				h == "net price" || h == "unit net" || h == "unit net price" || h == "net" || (hasWord(h, "net") && (hasWord(h, "price") || hasWord(h, "unit") || hasWord(h, "cost"))):
 				if cols.netPrice == -1 {
 					cols.netPrice = c
 				}
-			case strings.Contains(h, "brutto") && (strings.Contains(h, "jdn") || strings.Contains(h, "jedn") || strings.Contains(h, "cena") || h == "brutto" || h == "value_gross"):
+			case (strings.Contains(h, "brutto") && (strings.Contains(h, "jdn") || strings.Contains(h, "jedn") || strings.Contains(h, "cena") || h == "brutto" || h == "value_gross")) ||
+				h == "gross price" || h == "unit gross" || h == "unit gross price" || h == "gross" || (hasWord(h, "gross") && (hasWord(h, "price") || hasWord(h, "unit"))):
 				if cols.grossPrice == -1 {
 					cols.grossPrice = c
 				}
-			case strings.Contains(h, "wartość") && strings.Contains(h, "netto"):
+			case (strings.Contains(h, "wartość") && strings.Contains(h, "netto")) || (hasWord(h, "total") && hasWord(h, "net")):
 				if totalNetCol == -1 {
 					totalNetCol = c
 				}
-			case strings.Contains(h, "wartość") && strings.Contains(h, "brutto"):
+			case (strings.Contains(h, "wartość") && strings.Contains(h, "brutto")) || (hasWord(h, "total") && hasWord(h, "gross")):
 				if totalGrossCol == -1 {
 					totalGrossCol = c
 				}
@@ -774,19 +804,19 @@ func detectTableLayout(rows [][]string) (tableCols, int, bool) {
 				if cols.discount == -1 {
 					cols.discount = c
 				}
-			case strings.Contains(h, "gwarancj") || h == "warranty":
+			case strings.Contains(h, "gwarancj") || strings.Contains(h, "warranty"):
 				if cols.warranty == -1 {
 					cols.warranty = c
 				}
-			case strings.Contains(h, "komentarz") || strings.Contains(h, "uwag") || h == "notatka" || h == "comments" || h == "notes":
+			case strings.Contains(h, "komentarz") || strings.Contains(h, "uwag") || h == "notatka" || h == "comment" || h == "note" || h == "comments" || h == "notes":
 				if cols.comments == -1 {
 					cols.comments = c
 				}
-			case strings.Contains(h, "rodzaj") || h == "kategoria":
+			case strings.Contains(h, "rodzaj") || h == "kategoria" || h == "category" || h == "type":
 				if cols.category == -1 {
 					cols.category = c
 				}
-			case h == "stan":
+			case h == "stan" || h == "condition":
 				if cols.condition == -1 {
 					cols.condition = c
 				}
@@ -824,6 +854,7 @@ func extractTableItems(
 	cols tableCols,
 	dataStart int,
 	vatRatePct float64,
+	loc *i18n.Localizer,
 ) ([]ImportedItem, []SkippedRow) {
 	vatFrac := vatRatePct / 100.0
 	items := []ImportedItem{}
@@ -833,7 +864,7 @@ func extractTableItems(
 		if len(items) >= MaxImportRows {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", MaxImportRows),
+				Reason:    loc.Tf("import.skip_limit", MaxImportRows),
 			})
 			break
 		}
@@ -868,7 +899,7 @@ func extractTableItems(
 		if name == "" {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    "brak nazwy pozycji",
+				Reason:    loc.T("import.skip_missing_name"),
 			})
 			continue
 		}
@@ -900,7 +931,7 @@ func extractTableItems(
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
 				Name:      name,
-				Reason:    "brak dodatniej ceny",
+				Reason:    loc.T("import.skip_no_positive_price"),
 			})
 			continue
 		}
@@ -910,7 +941,7 @@ func extractTableItems(
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
 				Name:      name,
-				Reason:    "nieprawidłowa ilość",
+				Reason:    loc.T("import.skip_invalid_qty"),
 			})
 			continue
 		}
@@ -919,7 +950,7 @@ func extractTableItems(
 		warranty := cleanExcelText(rowCell(fmtRows, r, cols.warranty))
 		link := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
 		commentText := cleanExcelText(rowCell(fmtRows, r, cols.comments))
-		comments := buildComments(category, condition, link, commentText)
+		comments := buildComments(loc, category, condition, link, commentText)
 
 		item := ImportedItem{
 			RowNumber: r + 1,
@@ -938,23 +969,28 @@ func extractTableItems(
 }
 
 func GenerateTemplate() ([]byte, error) {
+	return GenerateTemplateForLocale(nil)
+}
+
+func GenerateTemplateForLocale(loc *i18n.Localizer) ([]byte, error) {
+	loc = resolveLocalizer(loc)
 	f := excelize.NewFile()
 	defer func() { _ = f.Close() }()
 
-	const sheet = "Oferta"
+	sheet := loc.T("import.template_sheet")
 	defaultSheet := f.GetSheetName(0)
 	if err := f.SetSheetName(defaultSheet, sheet); err != nil {
 		return nil, err
 	}
 
 	headers := []string{
-		"Nazwa",
-		"Cena netto",
-		"Cena brutto",
-		"Ilość",
-		"Marża %",
-		"Gwarancja",
-		"Komentarz",
+		loc.T("import.template_col_name"),
+		loc.T("import.template_col_net"),
+		loc.T("import.template_col_gross"),
+		loc.T("import.template_col_qty"),
+		loc.T("import.template_col_markup"),
+		loc.T("import.template_col_warranty"),
+		loc.T("import.template_col_comments"),
 	}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
@@ -970,13 +1006,13 @@ func GenerateTemplate() ([]byte, error) {
 	}
 
 	// Example row
-	_ = f.SetCellValue(sheet, "A2", "Przykładowy serwer 2U")
+	_ = f.SetCellValue(sheet, "A2", loc.T("import.template_sample_name"))
 	_ = f.SetCellValue(sheet, "B2", 12500.00)
 	_ = f.SetCellValue(sheet, "C2", "")
 	_ = f.SetCellValue(sheet, "D2", 1)
 	_ = f.SetCellValue(sheet, "E2", 10.0)
-	_ = f.SetCellValue(sheet, "F2", "36 mies")
-	_ = f.SetCellValue(sheet, "G2", "Wpisz cenę netto lub brutto")
+	_ = f.SetCellValue(sheet, "F2", loc.T("import.template_sample_warranty"))
+	_ = f.SetCellValue(sheet, "G2", loc.T("import.template_sample_comments"))
 
 	widths := map[string]float64{
 		"A": 32, "B": 15, "C": 15, "D": 10, "E": 12, "F": 14, "G": 30,

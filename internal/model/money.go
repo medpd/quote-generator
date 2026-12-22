@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -93,17 +94,23 @@ func DBRecordsToDisplayRecords(
 	return records, totals
 }
 
+var (
+	ErrVATRateEmpty      = errors.New("stawka VAT nie może być pusta")
+	ErrVATRateInvalid    = errors.New("nieprawidłowa stawka VAT: wprowadź liczbę")
+	ErrVATRateOutOfRange = errors.New("stawka VAT musi mieścić się w przedziale od 0 do 100%")
+)
+
 func ParseVATRate(raw string) (float64, error) {
 	s := strings.TrimSpace(strings.ReplaceAll(raw, ",", "."))
 	if s == "" {
-		return 0, fmt.Errorf("stawka VAT nie może być pusta")
+		return 0, ErrVATRateEmpty
 	}
 	v, err := strconv.ParseFloat(s, 64)
 	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0, fmt.Errorf("nieprawidłowa stawka VAT: wprowadź liczbę")
+		return 0, ErrVATRateInvalid
 	}
 	if v < 0 || v > 100 {
-		return 0, fmt.Errorf("stawka VAT musi mieścić się w przedziale od 0 do 100%%")
+		return 0, ErrVATRateOutOfRange
 	}
 	return math.Round(v*100) / 100, nil
 }

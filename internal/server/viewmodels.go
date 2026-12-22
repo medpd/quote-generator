@@ -3,17 +3,32 @@ package server
 import (
 	"time"
 
+	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
 )
 
-type QuoteVersionsPageData struct {
-	Quote           *model.Quote
-	Versions        []model.QuoteVersion
+type BasePageData struct {
+	L               *i18n.Localizer
+	Lang            string
+	Languages       []i18n.LanguageOption
+	CurrentPath     string
 	IsAuthenticated bool
 	IsAdmin         bool
 }
 
+type AuthPageData struct {
+	BasePageData
+	Error string
+}
+
+type QuoteVersionsPageData struct {
+	BasePageData
+	Quote    *model.Quote
+	Versions []model.QuoteVersion
+}
+
 type PageData struct {
+	BasePageData
 	Records                 []model.DisplayRecord
 	Error                   string
 	Message                 string
@@ -25,16 +40,17 @@ type PageData struct {
 	SavedQuotes             []model.Quote
 	VatRate                 float64
 	VATRatePercent          float64
-	IsAuthenticated         bool
-	IsAdmin                 bool
 	Activity                []model.ActivityLogEntry
 	ClientCompanyName       string
 	QuoteName               string
 	EditingQuoteID          int
 	EditingQuoteVersion     int
+	JSConfig                map[string]any
 }
 
 type SettingsData struct {
+	BasePageData
+	Language            string
 	YourCompanyName     string
 	ClientCompanyName   string
 	YourCompanyAddress  string
@@ -46,24 +62,22 @@ type SettingsData struct {
 	QuotePaymentDetails string
 	Error               string
 	Message             string
-	IsAuthenticated     bool
-	IsAdmin             bool
 }
 
 type QuotesPageData struct {
-	Quotes          []model.Quote
-	StatusFilter    string
-	CountAll        int
-	CountActive     int
-	CountWon        int
-	CountArchived   int
-	Error           string
-	Message         string
-	IsAuthenticated bool
-	IsAdmin         bool
+	BasePageData
+	Quotes        []model.Quote
+	StatusFilter  string
+	CountAll      int
+	CountActive   int
+	CountWon      int
+	CountArchived int
+	Error         string
+	Message       string
 }
 
 type QuotePrintData struct {
+	BasePageData
 	Quote                   *model.Quote
 	Items                   []model.DisplayRecord
 	Settings                map[string]string
@@ -75,11 +89,11 @@ type QuotePrintData struct {
 	VatRate                 float64
 	ValidUntil              *time.Time
 	Error                   string
-	IsAuthenticated         bool
-	IsAdmin                 bool
+	JSConfig                map[string]any
 }
 
 type DashboardData struct {
+	BasePageData
 	Quotes              []model.Quote
 	TotalQuotes         int
 	ActiveQuotes        int
@@ -91,20 +105,16 @@ type DashboardData struct {
 	AverageQuoteValue   float64
 	DraftItemCount      int
 	DraftTotalValue     float64
-	IsAuthenticated     bool
-	IsAdmin             bool
 }
 
 type AdminPageData struct {
-	IsAuthenticated bool
-	IsAdmin         bool
-	Error           string
-	Message         string
+	BasePageData
+	Error   string
+	Message string
 }
 
 type AdminUsersData struct {
-	IsAuthenticated  bool
-	IsAdmin          bool
+	BasePageData
 	Users            []model.User
 	Error            string
 	Message          string
@@ -112,11 +122,10 @@ type AdminUsersData struct {
 }
 
 type AdminQuotesData struct {
-	IsAuthenticated bool
-	IsAdmin         bool
-	Quotes          []model.Quote
-	Error           string
-	Message         string
+	BasePageData
+	Quotes  []model.Quote
+	Error   string
+	Message string
 }
 
 type contextKey string

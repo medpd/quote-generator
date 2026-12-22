@@ -276,7 +276,7 @@ func TestPrintQuoteHandler_Success(t *testing.T) {
 	if !strings.Contains(body, "Ważna do:") || !strings.Contains(body, "Ukryj Gwarancję") || !strings.Contains(body, "Całkowita kwota:") {
 		t.Errorf("print response missing expected Polish labels")
 	}
-	if !strings.Contains(body, "Cena jdn. Brutto") || !strings.Contains(body, "Wartość Brutto") || !strings.Contains(body, "123.00 PLN") {
+	if !strings.Contains(body, "Cena jdn. brutto") || !strings.Contains(body, "Wartość brutto") || !strings.Contains(body, "123,00\u00a0PLN") {
 		t.Errorf("print response missing gross unit price and gross line value")
 	}
 	if !strings.Contains(body, "/print-quote-alt?id=") {
@@ -312,7 +312,7 @@ func TestPrintQuoteAltHandler_Success(t *testing.T) {
 		t.Errorf("alt print response missing expected editorial layout elements")
 	}
 	// Unit net with 10% markup = 110.00 -> unit gross = 135.30, line gross (qty 2) = 270.60
-	if !strings.Contains(body, "Cena jdn. brutto") || !strings.Contains(body, "Wartość brutto") || !strings.Contains(body, "135.30 PLN") || !strings.Contains(body, "270.60 PLN") {
+	if !strings.Contains(body, "Cena jdn. brutto") || !strings.Contains(body, "Wartość brutto") || !strings.Contains(body, "135,30\u00a0PLN") || !strings.Contains(body, "270,60\u00a0PLN") {
 		t.Errorf("alt print response missing gross unit price and gross line value")
 	}
 	if !strings.Contains(body, "/print-quote?id=") {
@@ -696,8 +696,8 @@ func TestConfigurableVAT_EndToEndSnapshotAndVersioning(t *testing.T) {
 			t.Fatalf("GET %s status = %d, want 200", path, pW.Code)
 		}
 		body := pW.Body.String()
-		if !strings.Contains(body, "VAT (8%)") || !strings.Contains(body, "108.00 PLN") {
-			t.Errorf("GET %s should render immutable 8%% VAT and 108.00 PLN", path)
+		if !strings.Contains(body, "VAT (8%)") || !strings.Contains(body, "108,00\u00a0PLN") {
+			t.Errorf("GET %s should render immutable 8%% VAT and 108,00 PLN", path)
 		}
 	}
 
@@ -736,20 +736,20 @@ func TestConfigurableVAT_EndToEndSnapshotAndVersioning(t *testing.T) {
 		t.Fatalf("v2 quote mismatch: ver=%d vat=%.2f gross=%.2f", qUpdated.Version, qUpdated.VATRate, qUpdated.TotalValueWithVAT)
 	}
 
-	// 7. Printing historical v1 shows 8% / 108.00, while v2 shows 0% / 100.00
+	// 7. Printing historical v1 shows 8% / 108,00, while v2 shows 0% / 100,00
 	pV1Req := httptest.NewRequest(http.MethodGet, "/print-quote?id="+strconv.Itoa(qid)+"&version=1", nil)
 	attachSession(pV1Req, app, u)
 	pV1W := httptest.NewRecorder()
 	handler.ServeHTTP(pV1W, pV1Req)
-	if !strings.Contains(pV1W.Body.String(), "VAT (8%)") || !strings.Contains(pV1W.Body.String(), "108.00 PLN") {
-		t.Error("printing historical v1 should show 8% VAT and 108.00 PLN")
+	if !strings.Contains(pV1W.Body.String(), "VAT (8%)") || !strings.Contains(pV1W.Body.String(), "108,00\u00a0PLN") {
+		t.Error("printing historical v1 should show 8% VAT and 108,00 PLN")
 	}
 
 	pV2Req := httptest.NewRequest(http.MethodGet, "/print-quote?id="+strconv.Itoa(qid)+"&version=2", nil)
 	attachSession(pV2Req, app, u)
 	pV2W := httptest.NewRecorder()
 	handler.ServeHTTP(pV2W, pV2Req)
-	if !strings.Contains(pV2W.Body.String(), "VAT (0%)") || !strings.Contains(pV2W.Body.String(), "100.00 PLN") {
-		t.Error("printing v2 should show 0% VAT and 100.00 PLN")
+	if !strings.Contains(pV2W.Body.String(), "VAT (0%)") || !strings.Contains(pV2W.Body.String(), "100,00\u00a0PLN") {
+		t.Error("printing v2 should show 0% VAT and 100,00 PLN")
 	}
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
 	"github.com/medpd/quote-generator/web"
 )
@@ -54,7 +56,24 @@ func (app *Application) activeDraftVATRate(ctx context.Context, userID int) floa
 	return app.userDefaultVATRate(ctx, userID)
 }
 
+func localizeVATError(loc *i18n.Localizer, err error) string {
+	switch {
+	case errors.Is(err, model.ErrVATRateEmpty):
+		return loc.T("error.vat_empty")
+	case errors.Is(err, model.ErrVATRateInvalid):
+		return loc.T("error.vat_invalid")
+	case errors.Is(err, model.ErrVATRateOutOfRange):
+		return loc.T("error.vat_range")
+	default:
+		return err.Error()
+	}
+}
+
 func parseAndCalculateNetValue(r *http.Request, vatRate float64) (float64, error) {
+	return parseAndCalculateNetValueForLocale(r, vatRate, i18n.Default().Localizer(i18n.DefaultLang, nil))
+}
+
+func parseAndCalculateNetValueForLocale(r *http.Request, vatRate float64, loc *i18n.Localizer) (float64, error) {
 	valueNetRaw := model.TrimPriceSpaces(r.FormValue("value_net"))
 	valueGrossRaw := model.TrimPriceSpaces(r.FormValue("value_gross"))
 	valueSource := strings.TrimSpace(r.FormValue("value_source"))
@@ -64,10 +83,10 @@ func parseAndCalculateNetValue(r *http.Request, vatRate float64) (float64, error
 	parseGross := func() (float64, error) {
 		valueGrossFloat, parseErr := model.ParsePrice(valueGrossRaw)
 		if parseErr != nil {
-			return 0, fmt.Errorf("nieprawidłowa wartość brutto: wprowadź liczbę")
+			return 0, fmt.Errorf("%s", loc.T("error.gross_invalid"))
 		}
 		if valueGrossFloat <= 0 {
-			return 0, fmt.Errorf("wartość brutto musi być liczbą dodatnią")
+			return 0, fmt.Errorf("%s", loc.T("error.gross_positive"))
 		}
 		return valueGrossFloat / (1 + vatRate), nil
 	}
@@ -80,7 +99,7 @@ func parseAndCalculateNetValue(r *http.Request, vatRate float64) (float64, error
 	} else if valueNetRaw != "" {
 		valueFloat, err = model.ParsePrice(valueNetRaw)
 		if err != nil {
-			return 0, fmt.Errorf("nieprawidłowa wartość netto: wprowadź liczbę")
+			return 0, fmt.Errorf("%s", loc.T("error.net_invalid"))
 		}
 	} else if valueGrossRaw != "" {
 		valueFloat, err = parseGross()
@@ -88,28 +107,33 @@ func parseAndCalculateNetValue(r *http.Request, vatRate float64) (float64, error
 			return 0, err
 		}
 	} else {
-		return 0, fmt.Errorf("wprowadź wartość netto lub brutto")
+		return 0, fmt.Errorf("%s", loc.T("error.value_required"))
 	}
 
 	if valueFloat <= 0 || math.Round(valueFloat*100) < 1 {
-		return 0, fmt.Errorf("wartość musi wynosić co najmniej 0.01")
+		return 0, fmt.Errorf("%s", loc.T("error.value_min"))
 	}
 
 	return valueFloat, nil
 }
 
 func parseMarkupValue(r *http.Request) (float64, error) {
-	markupStr := r.FormValue("markup")
+	return parseMarkupValueForLocale(r, i18n.Default().Localizer(i18n.DefaultLang, nil))
+}
+
+func parseMarkupValueForLocale(r *http.Request, loc *i18n.Localizer) (float64, error) {
+	markupStr := strings.TrimSpace(r.FormValue("markup"))
 	if markupStr == "" {
 		return 0.0, nil
 	}
+	markupStr = strings.ReplaceAll(markupStr, ",", ".")
 
 	markupFloat, err := strconv.ParseFloat(markupStr, 64)
-	if err != nil {
-		return 0, fmt.Errorf("nieprawidłowa wartość marży: wprowadź liczbę")
+	if err != nil || math.IsNaN(markupFloat) || math.IsInf(markupFloat, 0) {
+		return 0, fmt.Errorf("%s", loc.T("error.markup_invalid"))
 	}
 	if markupFloat < 0 {
-		return 0, fmt.Errorf("marża nie może być ujemna")
+		return 0, fmt.Errorf("%s", loc.T("error.markup_negative"))
 	}
 	return markupFloat, nil
 }
@@ -184,12 +208,12 @@ func sanitizeCSVCell(s string) string {
 	return s
 }
 
-func validatePassword(password string) string {
+func validatePasswordForLocale(password string, loc *i18n.Localizer) string {
 	if len(password) < 8 {
-		return "Hasło musi mieć co najmniej 8 znaków"
+		return loc.T("auth.error_password_too_short")
 	}
 	if len(password) > 72 {
-		return "Hasło może mieć maksymalnie 72 bajty"
+		return loc.T("auth.error_password_too_long")
 	}
 	return ""
 }

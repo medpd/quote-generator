@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/xuri/excelize/v2"
+
+	"github.com/medpd/quote-generator/internal/i18n"
 )
 
 func approxEqual(a, b float64) bool {
@@ -289,5 +291,61 @@ func TestParseExcelWorkbook_RejectsInvalidFiles(t *testing.T) {
 	// Plain text file
 	if _, err := ParseWorkbook([]byte("not an excel file"), "fake.xlsx", 23.0); err == nil {
 		t.Errorf("expected error for non-ZIP file")
+	}
+}
+
+func TestGenerateExcelTemplateForLocale_EnglishRoundTrip(t *testing.T) {
+	enLoc := i18n.Default().Localizer("en", nil)
+	data, err := GenerateTemplateForLocale(enLoc)
+	if err != nil {
+		t.Fatalf("GenerateTemplateForLocale(en): %v", err)
+	}
+
+	preview, err := ParseWorkbookForLocale(data, "quote-template.xlsx", 23.0, enLoc)
+	if err != nil {
+		t.Fatalf("ParseWorkbookForLocale(en) failed: %v", err)
+	}
+	if len(preview.Sheets) != 1 || preview.Sheets[0].Name != "Quote" || preview.Sheets[0].ItemCount != 1 {
+		t.Fatalf("unexpected English template preview: %+v", preview.Sheets)
+	}
+	it := preview.Sheets[0].Items[0]
+	if it.Name != "Sample 2U Server" || !approxEqual(it.ValueNet, 12500.00) || it.Gwarancja != "36 months" {
+		t.Errorf("unexpected English template item: %+v", it)
+	}
+
+	// Verify localized skipped reasons and that "Ethernet" does not falsely match "net".
+	f := excelize.NewFile()
+	defer func() { _ = f.Close() }()
+	sheet := f.GetSheetName(0)
+	_ = f.SetCellValue(sheet, "A1", "Product Name")
+	_ = f.SetCellValue(sheet, "B1", "Ethernet port")
+	_ = f.SetCellValue(sheet, "C1", "Unit net price")
+	_ = f.SetCellValue(sheet, "D1", "Category")
+	_ = f.SetCellValue(sheet, "A2", "Switch")
+	_ = f.SetCellValue(sheet, "B2", "10G")
+	_ = f.SetCellValue(sheet, "C2", 500)
+	_ = f.SetCellValue(sheet, "D2", "Networking")
+	_ = f.SetCellValue(sheet, "A3", "NoPriceItem")
+	_ = f.SetCellValue(sheet, "C3", 0)
+	_ = f.SetCellValue(sheet, "A4", "Subtotal")
+	_ = f.SetCellValue(sheet, "C4", 500)
+
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		t.Fatalf("WriteToBuffer: %v", err)
+	}
+	p2, err := ParseWorkbookForLocale(buf.Bytes(), "en-items.xlsx", 23.0, enLoc)
+	if err != nil {
+		t.Fatalf("ParseWorkbookForLocale(en-items): %v", err)
+	}
+	sp := p2.Sheets[0]
+	if sp.ItemCount != 1 || !approxEqual(sp.Items[0].ValueNet, 500) {
+		t.Fatalf("expected 1 item with net 500, got %+v", sp.Items)
+	}
+	if !strings.Contains(sp.Items[0].Comments, "Category: Networking") {
+		t.Errorf("expected English comment prefix, got %q", sp.Items[0].Comments)
+	}
+	if len(sp.Skipped) != 1 || sp.Skipped[0].Reason != "missing positive price" {
+		t.Errorf("expected English skipped reason, got %+v", sp.Skipped)
 	}
 }

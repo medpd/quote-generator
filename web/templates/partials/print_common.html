@@ -15,13 +15,25 @@
         </script>
 {{end}}
 
+{{define "print_lang_switcher"}}
+        <form method="POST" action="/language" class="no-print" style="display:inline">
+            <input type="hidden" name="redirect" value="{{.CurrentPath}}" />
+            <select name="lang" onchange="this.form.submit()" aria-label="{{.L.T "nav.language_label"}}" class="lang-select">
+                {{$cur := .Lang}}
+                {{range .Languages}}
+                <option value="{{.Code}}" {{if eq .Code $cur}}selected{{end}}>{{.NativeName}}</option>
+                {{end}}
+            </select>
+        </form>
+{{end}}
+
 {{define "print_head"}}
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="color-scheme" content="dark light" />
         <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
-        <title>Oferta #{{.Quote.ID}} - {{.Quote.Name}}</title>
+        <title>{{.L.Tf "print.title" .Quote.ID .Quote.Name}}</title>
 
         {{template "print_theme_init" .}}
 
@@ -265,6 +277,17 @@
 
             .template-switch:hover {
                 background: var(--header-bg-color);
+            }
+
+            .lang-select {
+                padding: 8px 10px;
+                border: 1px solid var(--border-color-light);
+                border-radius: 5px;
+                background: var(--bg-color-body);
+                color: var(--text-color-primary);
+                font-size: 13px;
+                font-weight: 500;
+                cursor: pointer;
             }
 
             .currency {
@@ -521,6 +544,7 @@
 {{end}}
 
 {{define "print_items_section"}}
+        {{$L := .L}}
         <div class="no-print column-controls">
             <label>
                 <input
@@ -528,7 +552,7 @@
                     id="hide-unit-price"
                     onchange="toggleColumn('col-unit-price', this.checked)"
                 />
-                Ukryj Cenę jdn. netto
+                {{$L.T "print.hide_unit_net"}}
             </label>
 
             <label style="margin-left: 15px">
@@ -537,7 +561,7 @@
                     id="hide-unit-gross"
                     onchange="toggleColumn('col-unit-gross', this.checked)"
                 />
-                Ukryj Cenę jdn. brutto
+                {{$L.T "print.hide_unit_gross"}}
             </label>
 
             <label style="margin-left: 15px">
@@ -546,7 +570,7 @@
                     id="hide-line-total"
                     onchange="toggleColumn('col-line-total', this.checked)"
                 />
-                Ukryj Wartość netto
+                {{$L.T "print.hide_line_net"}}
             </label>
 
             <label style="margin-left: 15px">
@@ -555,7 +579,7 @@
                     id="hide-line-gross"
                     onchange="toggleColumn('col-line-gross', this.checked)"
                 />
-                Ukryj Wartość brutto
+                {{$L.T "print.hide_line_gross"}}
             </label>
 
             <label style="margin-left: 15px">
@@ -564,30 +588,30 @@
                     id="hide-gwarancja"
                     onchange="toggleColumn('col-gwarancja', this.checked)"
                 />
-                Ukryj Gwarancję
+                {{$L.T "print.hide_warranty"}}
             </label>
         </div>
 
         <table>
             <thead>
                 <tr>
-                    <th class="text-center" style="width: 36px">#</th>
-                    <th>Nazwa</th>
+                    <th class="text-center" style="width: 36px">{{$L.T "print.col_pos_classic"}}</th>
+                    <th>{{$L.T "print.col_name_classic"}}</th>
                     <th class="text-center col-gwarancja" style="width: 78px">
-                        Gwarancja
+                        {{$L.T "print.col_warranty"}}
                     </th>
-                    <th class="text-center" style="width: 50px">Ilość</th>
+                    <th class="text-center" style="width: 50px">{{$L.T "print.col_qty"}}</th>
                     <th class="text-right col-unit-price" style="width: 88px">
-                        Cena jdn. Netto
+                        {{$L.T "print.col_unit_net"}}
                     </th>
                     <th class="text-right col-unit-gross" style="width: 88px">
-                        Cena jdn. Brutto
+                        {{$L.T "print.col_unit_gross"}}
                     </th>
                     <th class="text-right col-line-total" style="width: 92px">
-                        Wartość Netto
+                        {{$L.T "print.col_line_net"}}
                     </th>
                     <th class="text-right col-line-gross" style="width: 92px">
-                        Wartość Brutto
+                        {{$L.T "print.col_line_gross"}}
                     </th>
                 </tr>
             </thead>
@@ -600,18 +624,18 @@
                     <td class="text-center col-gwarancja">
                         {{$item.Gwarancja}}
                     </td>
-                    <td class="text-center">{{$item.Quantity}}</td>
+                    <td class="text-center">{{$L.Int $item.Quantity}}</td>
                     <td class="text-right currency col-unit-price">
-                        {{printf "%.2f" $item.UnitValueWithMarkup}} PLN
+                        {{$L.Money $item.UnitValueWithMarkup}}
                     </td>
                     <td class="text-right currency col-unit-gross">
-                        {{printf "%.2f" $item.UnitValueWithVAT}} PLN
+                        {{$L.Money $item.UnitValueWithVAT}}
                     </td>
                     <td class="text-right currency col-line-total">
-                        {{printf "%.2f" $item.LineTotalValueWithMarkup}} PLN
+                        {{$L.Money $item.LineTotalValueWithMarkup}}
                     </td>
                     <td class="text-right currency col-line-gross">
-                        {{printf "%.2f" $item.LineTotalValueWithVAT}} PLN
+                        {{$L.Money $item.LineTotalValueWithVAT}}
                     </td>
                 </tr>
                 {{end}}
@@ -621,21 +645,21 @@
         <div class="totals">
             <table>
                 <tr>
-                    <th style="width: 200px">Suma netto:</th>
+                    <th style="width: 200px">{{$L.T "print.total_net_classic"}}</th>
                     <td class="text-right currency">
-                        {{printf "%.2f" .SumTotalValueWithMarkup}} PLN
+                        {{$L.Money .SumTotalValueWithMarkup}}
                     </td>
                 </tr>
                 <tr>
-                    <th>VAT ({{formatPercent (mul .VatRate 100)}}%):</th>
+                    <th>{{$L.Tf "print.total_vat_classic" ($L.Percent (mul .VatRate 100))}}</th>
                     <td class="text-right currency">
-                        {{printf "%.2f" .SumVAT}} PLN
+                        {{$L.Money .SumVAT}}
                     </td>
                 </tr>
                 <tr class="grand-total">
-                    <th>Całkowita kwota:</th>
+                    <th>{{$L.T "print.total_gross_classic"}}</th>
                     <td class="text-right currency">
-                        {{printf "%.2f" .SumTotalValueWithVAT}} PLN
+                        {{$L.Money .SumTotalValueWithVAT}}
                     </td>
                 </tr>
             </table>
@@ -644,6 +668,7 @@
 
 {{define "print_date_scripts"}}
         <script>
+            const PRINT_I18N = {{.JSConfig}};
             (function () {
                 var input = document.getElementById("print-date-input");
                 var display = document.getElementById("print-date");
@@ -654,7 +679,10 @@
                 function formatDate(dateStr) {
                     if (!dateStr) return "";
                     var parts = dateStr.split("-");
-                    return parts[2] + "." + parts[1] + "." + parts[0];
+                    if (PRINT_I18N && PRINT_I18N.dateFormat === "DD.MM.YYYY") {
+                        return parts[2] + "." + parts[1] + "." + parts[0];
+                    }
+                    return parts[0] + "-" + parts[1] + "-" + parts[2];
                 }
 
                 function updatePrintDate() {
@@ -712,6 +740,11 @@
                 const footer = document.querySelector(".footer");
                 if (!footer) return;
 
+                const s = (typeof PRINT_I18N !== "undefined" && PRINT_I18N && PRINT_I18N.strings) || {};
+                const counterPrefix = s.pageCounterPrefix || "Strona ";
+                const counterOf = s.pageCounterOf || " z ";
+                const counterProbe = s.pageCounterProbe || "Strona 999 z 999";
+
                 const style = document.createElement("style");
                 style.media = "print";
                 document.head.appendChild(style);
@@ -760,7 +793,7 @@
                         "font-family:Arial,sans-serif;font-size:9px;line-height:1.35;" +
                         "white-space:pre-wrap;overflow-wrap:anywhere;" +
                         "margin:0;padding:0;border:0;";
-                    probe.textContent = (text ? text + "\n\n" : "") + "Strona 999 z 999";
+                    probe.textContent = (text ? text + "\n\n" : "") + counterProbe;
                     document.body.appendChild(probe);
                     const demand = probe.offsetHeight;
                     probe.remove();
@@ -782,7 +815,7 @@
                             margin-bottom: ${marginMm}mm;
                             @bottom-center {
                                 content: ${content}
-                                    "Strona " counter(page) " z " counter(pages);
+                                    ${cssString(counterPrefix)} counter(page) ${cssString(counterOf)} counter(pages);
                                 width: 100%;
                                 margin-top: 3mm;
                                 margin-bottom: 5mm;

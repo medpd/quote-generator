@@ -11,21 +11,30 @@ import (
 )
 
 func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	switch r.Method {
 	case http.MethodGet:
-		app.render(w, r, "login.html", nil)
+		app.render(w, r, "login.html", AuthPageData{
+			BasePageData: app.basePageData(r, loc, nil),
+		})
 	case http.MethodPost:
 		email := model.NormalizeEmail(r.FormValue("email"))
 		password := r.FormValue("password")
 
 		user, err := app.store.GetUserByEmail(r.Context(), email)
 		if err != nil {
-			app.render(w, r, "login.html", map[string]string{"Error": "Nieprawidłowy adres e-mail lub hasło"})
+			app.render(w, r, "login.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        loc.T("auth.error_invalid_credentials"),
+			})
 			return
 		}
 
 		if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
-			app.render(w, r, "login.html", map[string]string{"Error": "Nieprawidłowy adres e-mail lub hasło"})
+			app.render(w, r, "login.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        loc.T("auth.error_invalid_credentials"),
+			})
 			return
 		}
 
@@ -38,6 +47,10 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if savedLang, err := app.store.GetSetting(r.Context(), "language", user.ID); err == nil && app.bundle().IsSupported(savedLang) {
+			app.setLangCookie(w, savedLang)
+		}
+
 		http.Redirect(w, r, "/", http.StatusFound)
 	default:
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
@@ -45,20 +58,29 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
+	loc := app.localizer(r)
 	switch r.Method {
 	case http.MethodGet:
-		app.render(w, r, "signup.html", nil)
+		app.render(w, r, "signup.html", AuthPageData{
+			BasePageData: app.basePageData(r, loc, nil),
+		})
 	case http.MethodPost:
 		email := model.NormalizeEmail(r.FormValue("email"))
 		password := r.FormValue("password")
 
 		if email == "" || password == "" {
-			app.render(w, r, "signup.html", map[string]string{"Error": "Adres e-mail i hasło są wymagane"})
+			app.render(w, r, "signup.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        loc.T("auth.error_email_password_required"),
+			})
 			return
 		}
 
-		if msg := validatePassword(password); msg != "" {
-			app.render(w, r, "signup.html", map[string]string{"Error": msg})
+		if msg := validatePasswordForLocale(password, loc); msg != "" {
+			app.render(w, r, "signup.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        msg,
+			})
 			return
 		}
 
@@ -69,17 +91,26 @@ func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !regOpen {
-			app.render(w, r, "signup.html", map[string]string{"Error": "Rejestracja jest obecnie wyłączona przez administratora"})
+			app.render(w, r, "signup.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        loc.T("auth.error_registration_closed"),
+			})
 			return
 		}
 
 		if err := app.store.CreateUser(r.Context(), email, password); err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
-				app.render(w, r, "signup.html", map[string]string{"Error": "Konto o podanym adresie e-mail już istnieje"})
+				app.render(w, r, "signup.html", AuthPageData{
+					BasePageData: app.basePageData(r, loc, nil),
+					Error:        loc.T("auth.error_email_exists"),
+				})
 				return
 			}
 			app.logger.Error("Failed to create user during signup", slog.Any("error", err))
-			app.render(w, r, "signup.html", map[string]string{"Error": "Nie udało się utworzyć konta"})
+			app.render(w, r, "signup.html", AuthPageData{
+				BasePageData: app.basePageData(r, loc, nil),
+				Error:        loc.T("auth.error_create_failed"),
+			})
 			return
 		}
 
@@ -90,7 +121,7 @@ func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		app.store.SeedDefaultSettings(r.Context(), user.ID)
+		app.store.SeedSettings(r.Context(), user.ID, app.defaultSettingsOverrides(loc))
 
 		http.Redirect(w, r, "/login", http.StatusFound)
 	default:

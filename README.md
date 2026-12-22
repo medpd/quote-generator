@@ -2,10 +2,14 @@
 
 A lightweight, self-hosted web application for creating, versioning, managing, and printing B2B sales quotes. Built with Go, SQLite, and embedded Tailwind CSS as a single standalone binary or minimal Alpine Docker image.
 
-> **Language note:** The web interface, validation messages, print templates, and CSV headers are currently in **Polish** (`PLN` currency, `NIP` tax ID, default `23%` VAT). Multi-language (i18n) and configurable currency support are planned on the roadmap.
+> **Language note:** The application supports **Polish** (`pl`, default) and **English** (`en`) across the web interface, print templates, validation messages, CSV exports, and Excel import/templates, with locale-appropriate number, currency, percentage, and date formatting (Polish rules follow Alingua.pl: comma decimal separator, non-breaking space grouping for >4 integer digits, suffix `PLN` with NBSP). Adding a new language requires dropping a single JSON file under `internal/i18n/locales/`.
 
 ## Features
 
+- **Multi-Language (i18n) & Locale Formatting**
+  - Built-in **Polish (`pl`)** and **English (`en`)** switcher in the navbar, auth pages, print toolbars, and user settings (persisted per user in SQLite and via cookie, with `Accept-Language` auto-detection and `DEFAULT_LANGUAGE` fallback).
+  - Locale-accurate formatting for numbers, currency, percentages, plurals, and 24-hour dates across UI tables, live net/gross calculators, print views, and CSV exports.
+  - Extensible JSON locale registry (`internal/i18n/locales/*.json`) auto-discovered at build time.
 - **Quote Draft Editor**
   - Net and gross unit price entry with automatic conversion, Polish currency/number input tolerance (spaces, `zł`, `PLN`, comma/dot decimals), and exact integer *grosze* arithmetic (eliminating `0.01` rounding discrepancies).
   - Per-item quantity, percentage markup (`marża`), warranty (`gwarancja`), and notes.
@@ -110,12 +114,21 @@ make build
 | `ADDR` | `:8080` | HTTP listen address. |
 | `DB_PATH` | `/data/data.db` | Path to the SQLite database file (`make run` defaults to `./data.db`). |
 | `TZ` | `Europe/Warsaw` | Timezone used for quote numbers, timestamps, and CSV exports. |
+| `DEFAULT_LANGUAGE` | `pl` | Fallback UI language (`pl`, `en`, or any added locale) when no user setting, cookie, or `Accept-Language` matches. |
 | `LOG_LEVEL` | `info` | JSON log level: `debug`, `info`, `warn`, or `error`. |
 | `DEFAULT_ADMIN_EMAIL` | `admin@example.com` | Email for the initial admin user (seeded only when no admin exists). |
 | `DEFAULT_ADMIN_PASSWORD` | *(generated once)* | Password for the initial admin user. If unset, a random password is generated and logged once on first startup. |
 | `DEFAULT_COMPANY_NAME` | `""` | Optional default company name seeded for newly created users. |
 | `DEFAULT_COMPANY_ADDRESS` | `""` | Optional default company address seeded for newly created users. |
 | `DEFAULT_COMPANY_EMAIL` | `""` | Optional default company email seeded for newly created users. |
+
+## Adding a New Language
+
+Locales are auto-discovered from embedded JSON files under `internal/i18n/locales/`:
+
+1. Copy `internal/i18n/locales/en.json` to `internal/i18n/locales/<code>.json` (for example, `de.json`).
+2. Update metadata (`code`, `name`, `native_name`, `order`, `plural_rule`), `format` rules (`decimal_sep`, `thousands_sep`, `min_grouping_digits`, `currency_code`, `currency_position`, `currency_space`, `percent_space`, `date_layout`, `datetime_layout`, `js_date_format`), and translate all entries in `messages`.
+3. Rebuild or run `go test ./...` — `TestAllLocalesHaveCompleteKeys` automatically verifies key and format-placeholder parity, and the new language appears immediately in all language switchers and `Accept-Language` negotiation.
 
 ## Project Structure
 
@@ -125,6 +138,8 @@ make build
 │   └── quote-generator/    # Thin entrypoint (DB init, wiring, graceful shutdown)
 ├── internal/
 │   ├── config/             # Environment variable loading and defaults
+│   ├── i18n/               # Embedded JSON locale bundle, negotiation, and formatters
+│   │   └── locales/        # Language definitions (pl.json, en.json, …)
 │   ├── model/              # Domain structs, integer-grosze financial math, price/VAT parsing
 │   ├── store/              # SQLite schema, migrations, and transactional queries
 │   ├── importer/           # .xlsx/.xlsm workbook parser and Excel template generator
@@ -140,7 +155,6 @@ make build
 
 ## Roadmap
 
-- Internationalization (i18n) with English and Polish UI locales
 - Configurable currency symbol and formatting
 - Native server-side PDF export option
 - Client directory / saved customer profiles
