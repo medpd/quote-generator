@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
+
+	"github.com/medpd/quote-generator/web"
 )
 
 func init() {
@@ -79,7 +81,7 @@ func seedQuote(t *testing.T, store *SQLiteRecordStore, userID int, name string, 
 
 func loadTestTemplates(t *testing.T) *template.Template {
 	t.Helper()
-	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(templatesFS, "*.html")
+	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		t.Fatalf("parse templates: %v", err)
 	}

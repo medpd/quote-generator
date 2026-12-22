@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	_ "embed"
 	"encoding/binary"
 	"fmt"
 	"html/template"
@@ -18,19 +17,15 @@ import (
 	"unicode"
 
 	"github.com/gorilla/sessions"
+
+	"github.com/medpd/quote-generator/web"
 )
-
-//go:embed static/app.css
-var appCSS []byte
-
-//go:embed static/favicon.svg
-var appFaviconSVG []byte
 
 func appCSSHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(appCSS)
+	_, _ = w.Write(web.AppCSS)
 }
 
 func dbRecordsToDisplayRecords(
@@ -375,7 +370,7 @@ func faviconHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(appFaviconSVG)
+	_, _ = w.Write(web.FaviconSVG)
 }
 
 func (app *Application) healthHandler(w http.ResponseWriter, r *http.Request) {

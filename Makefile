@@ -8,7 +8,7 @@ DOCKER_BIN := docker
 all: lint test build
 
 css:
-	npx -y tailwindcss@3 -i static/input.css -o static/app.css --minify
+	npx -y tailwindcss@3 -i web/static/input.css -o web/static/app.css --minify
 
 build:
 	CGO_ENABLED=1 go build -o $(APP_NAME) -ldflags="-s -w" .

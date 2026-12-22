@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"embed"
 	"encoding/gob"
 	"errors"
 	"html/template"
@@ -17,10 +16,9 @@ import (
 
 	"github.com/gorilla/sessions"
 	_ "github.com/mattn/go-sqlite3"
-)
 
-//go:embed *.html
-var templatesFS embed.FS
+	"github.com/medpd/quote-generator/web"
+)
 
 var warsawLoc *time.Location
 
@@ -110,7 +108,7 @@ func main() {
 
 	gob.Register(&User{})
 
-	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(templatesFS, "*.html")
+	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		logger.Error("Could not parse templates", slog.Any("error", err))
 		os.Exit(1)
