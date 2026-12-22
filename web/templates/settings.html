@@ -127,6 +127,18 @@
                 </div>
 
                 <div>
+                    <label for="default_pdf_layout" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        {{$L.T "settings.default_pdf_layout"}}
+                    </label>
+                    <select id="default_pdf_layout" name="default_pdf_layout"
+                            class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        <option value="modern" {{if ne .DefaultPDFLayout "classic"}}selected{{end}}>{{$L.T "settings.pdf_layout_modern"}}</option>
+                        <option value="classic" {{if eq .DefaultPDFLayout "classic"}}selected{{end}}>{{$L.T "settings.pdf_layout_classic"}}</option>
+                    </select>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "settings.default_pdf_layout_help"}}</p>
+                </div>
+
+                <div>
                     <label for="quote_footer" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         {{$L.T "settings.quote_footer"}}
                     </label>

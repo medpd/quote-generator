@@ -18,6 +18,14 @@
                 <input type="date" id="valid-until-input"
                     {{if .ValidUntil}}data-default="{{.ValidUntil.Format "2006-01-02"}}"{{end}} />
             </label>
+            <a id="download-pdf-link" class="pdf-button"
+               href="/export-quote-pdf?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&amp;version={{.Quote.Version}}{{end}}&amp;layout=classic"
+               data-quote-id="{{.Quote.ID}}"
+               data-quote-version="{{.Quote.Version}}"
+               data-layout="classic"
+               title="{{$L.T "print.download_pdf_tooltip"}}">
+                {{$L.T "print.download_pdf"}}
+            </a>
             <button class="print-button" onclick="window.print()">
                 {{$L.T "print.print_button"}}
             </button>

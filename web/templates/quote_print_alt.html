@@ -161,6 +161,25 @@
                 background-color: var(--btn-hover);
             }
 
+            .pdf-button {
+                display: inline-flex;
+                align-items: center;
+                padding: 8px 16px;
+                background-color: #059669;
+                color: #ffffff;
+                border: none;
+                border-radius: 6px;
+                text-decoration: none;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: 0.01em;
+            }
+
+            .pdf-button:hover {
+                background-color: #047857;
+            }
+
             /* A4 Sheet container */
             .sheet {
                 max-width: 210mm;
@@ -656,6 +675,14 @@
             </div>
             <div class="toolbar-group">
                 {{template "print_lang_switcher" .}}
+                <a id="download-pdf-link" class="pdf-button"
+                   href="/export-quote-pdf?id={{.Quote.ID}}{{if gt .Quote.Version 0}}&amp;version={{.Quote.Version}}{{end}}&amp;layout=modern"
+                   data-quote-id="{{.Quote.ID}}"
+                   data-quote-version="{{.Quote.Version}}"
+                   data-layout="modern"
+                   title="{{$L.T "print.download_pdf_tooltip"}}">
+                    {{$L.T "print.download_pdf"}}
+                </a>
                 <button class="print-button" onclick="window.print()">
                     {{$L.T "print.print_button"}}
                 </button>

@@ -264,6 +264,24 @@
                 background-color: var(--button-hover-bg);
             }
 
+            .pdf-button {
+                display: inline-block;
+                padding: 10px 18px;
+                background-color: #059669;
+                color: #ffffff;
+                border: none;
+                border-radius: 5px;
+                text-decoration: none;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 500;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            }
+
+            .pdf-button:hover {
+                background-color: #047857;
+            }
+
             .template-switch {
                 padding: 8px 14px;
                 border: 1px solid var(--border-color-light);
@@ -719,12 +737,53 @@
                 updatePrintDate();
                 updateValidUntil();
                 input.addEventListener("change", updatePrintDate);
+                input.addEventListener("change", function () {
+                    if (typeof updatePDFDownloadLink === "function") updatePDFDownloadLink();
+                });
+                if (validInput) {
+                    validInput.addEventListener("change", function () {
+                        if (typeof updatePDFDownloadLink === "function") updatePDFDownloadLink();
+                    });
+                }
             })();
         </script>
 {{end}}
 
 {{define "print_scripts"}}
         <script>
+            function updatePDFDownloadLink() {
+                var link = document.getElementById("download-pdf-link");
+                if (!link) return;
+                var params = new URLSearchParams();
+                var id = link.getAttribute("data-quote-id");
+                var ver = link.getAttribute("data-quote-version");
+                var layout = link.getAttribute("data-layout");
+                if (id) params.set("id", id);
+                if (ver && parseInt(ver, 10) > 0) params.set("version", ver);
+                if (layout) params.set("layout", layout);
+
+                var issueInput = document.getElementById("print-date-input");
+                if (issueInput && issueInput.value) params.set("issue_date", issueInput.value);
+                var validInput = document.getElementById("valid-until-input");
+                if (validInput && validInput.value) params.set("valid_until", validInput.value);
+
+                var hideMap = [
+                    ["hide-unit-price", "unit_net"],
+                    ["hide-unit-gross", "unit_gross"],
+                    ["hide-line-total", "line_net"],
+                    ["hide-line-gross", "line_gross"],
+                    ["hide-gwarancja", "warranty"]
+                ];
+                var hidden = [];
+                for (var i = 0; i < hideMap.length; i++) {
+                    var cb = document.getElementById(hideMap[i][0]);
+                    if (cb && cb.checked) hidden.push(hideMap[i][1]);
+                }
+                if (hidden.length > 0) params.set("hide", hidden.join(","));
+
+                link.href = "/export-quote-pdf?" + params.toString();
+            }
+
             function toggleColumn(className, hide) {
                 var els = document.querySelectorAll("." + className);
                 for (var i = 0; i < els.length; i++) {
@@ -734,7 +793,10 @@
                         els[i].classList.remove("hide-col");
                     }
                 }
+                updatePDFDownloadLink();
             }
+
+            updatePDFDownloadLink();
 
             (function () {
                 const footer = document.querySelector(".footer");
