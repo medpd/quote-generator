@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"sync"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 // securityHeaders sets defensive HTTP response headers on every response.
@@ -145,7 +147,7 @@ func (app *Application) requireLogin(next http.Handler) http.Handler {
 		var userID int
 		if id, ok := session.Values["user_id"].(int); ok && id > 0 {
 			userID = id
-		} else if sessionUser, ok := session.Values["user"].(*User); ok && sessionUser != nil && sessionUser.ID > 0 {
+		} else if sessionUser, ok := session.Values["user"].(*model.User); ok && sessionUser != nil && sessionUser.ID > 0 {
 			// Backwards-compatible fallback for legacy session cookies.
 			userID = sessionUser.ID
 		} else {
@@ -166,7 +168,7 @@ func (app *Application) requireLogin(next http.Handler) http.Handler {
 
 func (app *Application) requireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := r.Context().Value(userContextKey).(*User)
+		user, ok := r.Context().Value(userContextKey).(*model.User)
 
 		if !ok || user == nil || !user.IsAdmin {
 			http.Error(w, "Forbidden", http.StatusForbidden)

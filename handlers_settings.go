@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -26,9 +28,9 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 
-		defaultVATValue := formatPercent(defaultVATRate)
+		defaultVATValue := formatPercent(model.DefaultVATRate)
 		if defaultVATRaw != "" {
-			parsedVAT, err := parseVATRate(defaultVATRaw)
+			parsedVAT, err := model.ParseVATRate(defaultVATRaw)
 			if err != nil {
 				redirectFlash(w, r, "error", "/settings", err.Error())
 				return
@@ -50,7 +52,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 
 		oldDefaultVAT, _ := app.store.GetSetting(ctx, "default_vat_rate", user.ID)
 		if oldDefaultVAT == "" {
-			oldDefaultVAT = formatPercent(defaultVATRate)
+			oldDefaultVAT = formatPercent(model.DefaultVATRate)
 		}
 
 		for key, value := range settings {
@@ -80,7 +82,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 
 	defaultVAT := settings["default_vat_rate"]
 	if defaultVAT == "" {
-		defaultVAT = formatPercent(defaultVATRate)
+		defaultVAT = formatPercent(model.DefaultVATRate)
 	}
 
 	data := SettingsData{

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +48,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	vatRatePct := app.activeDraftVATRate(ctx, user.ID)
 	if rawVAT := strings.TrimSpace(r.FormValue("vat_rate")); rawVAT != "" {
-		parsedVAT, parseErr := parseVATRate(rawVAT)
+		parsedVAT, parseErr := model.ParseVATRate(rawVAT)
 		if parseErr != nil {
 			redirectFlash(w, r, "error", "/new", parseErr.Error())
 			return
@@ -54,7 +56,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 		vatRatePct = parsedVAT
 	}
 
-	_, totals := dbRecordsToDisplayRecords(ctx, app.logger, dbRecords, vatRatePct)
+	_, totals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbRecords, vatRatePct)
 
 	// If saving without changing the name of the loaded quote (or matching an existing
 	// quote with the exact same name), save as a new version under the same quote ID.
@@ -82,7 +84,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 			totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords,
 		)
 		if err == nil {
-			if err := app.store.LogActivity(ctx, user.ID, ActionSaveVersion, fmt.Sprintf("%s (v%d)", quoteName, newVersion)); err != nil {
+			if err := app.store.LogActivity(ctx, user.ID, model.ActionSaveVersion, fmt.Sprintf("%s (v%d)", quoteName, newVersion)); err != nil {
 				app.logger.WarnContext(ctx, "activity log failed", "err", err)
 			}
 			app.logger.InfoContext(ctx, "Quote version saved successfully", slog.Int("quoteID", targetQuoteID), slog.Int("version", newVersion), slog.String("name", quoteName))
@@ -103,7 +105,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	var quoteID int64
 	for attempt := 0; attempt < maxQuoteNumberAttempts; attempt++ {
-		quoteNumber := generateQuoteNumber(user.ID)
+		quoteNumber := model.GenerateQuoteNumber(user.ID, warsawLoc)
 		quoteID, err = app.store.SaveQuoteFromDraftTx(ctx, user.ID, quoteName, clientName, quoteNumber, vatRatePct, totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords)
 		if err == nil {
 			break
@@ -118,7 +120,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionSaveQuote, quoteName); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionSaveQuote, quoteName); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -137,17 +139,17 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	statusFilter := r.URL.Query().Get("status")
-	if !IsValidQuoteStatus(statusFilter) {
+	if !model.IsValidQuoteStatus(statusFilter) {
 		statusFilter = ""
 	}
 
 	var countActive, countWon, countArchived int
-	filtered := make([]Quote, 0, len(allQuotes))
+	filtered := make([]model.Quote, 0, len(allQuotes))
 	for _, q := range allQuotes {
 		switch q.Status {
-		case QuoteStatusWon:
+		case model.QuoteStatusWon:
 			countWon++
-		case QuoteStatusArchived:
+		case model.QuoteStatusArchived:
 			countArchived++
 		default:
 			countActive++
@@ -183,7 +185,7 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	redirectPath := "/quotes"
 	if r.FormValue("redirect_to") == "dashboard" {
 		redirectPath = "/"
-	} else if filter := r.FormValue("redirect_status"); IsValidQuoteStatus(filter) {
+	} else if filter := r.FormValue("redirect_status"); model.IsValidQuoteStatus(filter) {
 		redirectPath = "/quotes?status=" + filter
 	}
 
@@ -194,7 +196,7 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	}
 
 	status := r.FormValue("status")
-	if !IsValidQuoteStatus(status) {
+	if !model.IsValidQuoteStatus(status) {
 		redirectFlash(w, r, "error", redirectPath, "Nieprawidłowy status oferty")
 		return
 	}
@@ -210,7 +212,7 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	}
 
 	label := quoteStatusLabel(status)
-	if err := app.store.LogActivity(ctx, user.ID, ActionQuoteStatus, fmt.Sprintf("ID %d → %s", quoteID, label)); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionQuoteStatus, fmt.Sprintf("ID %d → %s", quoteID, label)); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -251,7 +253,7 @@ func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionLoadQuote, quoteName); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionLoadQuote, quoteName); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -445,7 +447,7 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	var dbItems []DBRecord
+	var dbItems []model.DBRecord
 	if verStr := r.URL.Query().Get("version"); verStr != "" {
 		ver, verErr := strconv.Atoi(verStr)
 		if verErr != nil || ver <= 0 {
@@ -486,7 +488,7 @@ func (app *Application) renderPrintQuote(w http.ResponseWriter, r *http.Request,
 	}
 
 	activeVATRate := quote.VATRate
-	displayItems, totals := dbRecordsToDisplayRecords(ctx, app.logger, dbItems, activeVATRate)
+	displayItems, totals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbItems, activeVATRate)
 	validUntil := quote.CreatedAt.In(warsawLoc).AddDate(0, 0, 30)
 
 	data := QuotePrintData{

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestRequireLogin_Unauthenticated(t *testing.T) {
@@ -39,7 +41,7 @@ func TestRequireLogin_Authenticated(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	attachSession(req, app, u)
 
-	var gotUser *User
+	var gotUser *model.User
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotUser = currentUser(r)
 		w.WriteHeader(http.StatusOK)

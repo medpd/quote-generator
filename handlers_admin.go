@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) adminHandler(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +120,7 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 		}
 		app.render(w, r, "admin_create_user.html", data)
 	case http.MethodPost:
-		email := normalizeEmail(r.FormValue("email"))
+		email := model.NormalizeEmail(r.FormValue("email"))
 		password := r.FormValue("password")
 		isAdmin := r.FormValue("is_admin") == "on"
 

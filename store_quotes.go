@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/mattn/go-sqlite3"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 const maxQuoteNumberAttempts = 5
@@ -42,7 +44,7 @@ func (s *SQLiteRecordStore) CreateQuote(ctx context.Context, userID int, name, c
 	return res.LastInsertId()
 }
 
-func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64, items []DBRecord) (int64, error) {
+func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
@@ -86,7 +88,7 @@ func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID i
 	return quoteID, nil
 }
 
-func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64, version int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, createdAt *time.Time, items []DBRecord) error {
+func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64, version int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, createdAt *time.Time, items []model.DBRecord) error {
 	var res sql.Result
 	var err error
 	if createdAt != nil {
@@ -121,7 +123,7 @@ func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64
 	return nil
 }
 
-func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int, name, clientName, quoteNumber string, vatRate, total, totalVAT, totalMarkup float64, items []DBRecord) (int64, error) {
+func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int, name, clientName, quoteNumber string, vatRate, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
@@ -177,7 +179,7 @@ func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int
 	return quoteID, nil
 }
 
-func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID int, userID int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, items []DBRecord) (int, error) {
+func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID int, userID int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
@@ -198,7 +200,7 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		return 0, fmt.Errorf("error querying existing quote: %w", err)
 	}
 
-	if status == QuoteStatusArchived {
+	if status == model.QuoteStatusArchived {
 		return 0, fmt.Errorf("quote %d: %w", quoteID, ErrQuoteArchived)
 	}
 
@@ -213,9 +215,9 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		if err != nil {
 			return 0, fmt.Errorf("error querying original quote items: %w", err)
 		}
-		var origItems []DBRecord
+		var origItems []model.DBRecord
 		for origRows.Next() {
-			var rec DBRecord
+			var rec model.DBRecord
 			if err := origRows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 				_ = origRows.Close()
 				return 0, fmt.Errorf("error scanning original quote item: %w", err)
@@ -293,7 +295,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 		}
 		return "", fmt.Errorf("error querying quote: %w", err)
 	}
-	if status == QuoteStatusArchived {
+	if status == model.QuoteStatusArchived {
 		return "", fmt.Errorf("quote %d: %w", quoteID, ErrQuoteArchived)
 	}
 
@@ -304,9 +306,9 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	}
 	defer func() { _ = rows.Close() }()
 
-	var items []DBRecord
+	var items []model.DBRecord
 	for rows.Next() {
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			return "", fmt.Errorf("error scanning quote item: %w", err)
 		}
@@ -371,8 +373,8 @@ func (s *SQLiteRecordStore) ClearEmptyDraftVATRate(ctx context.Context, userID i
 	return nil
 }
 
-func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*DraftMeta, error) {
-	var dm DraftMeta
+func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*model.DraftMeta, error) {
+	var dm model.DraftMeta
 	var vatRate sql.NullFloat64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT dm.source_quote_id, COALESCE(q.version, 0), dm.quote_name, dm.client_company_name, dm.vat_rate
@@ -392,11 +394,11 @@ func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*Draf
 	return &dm, nil
 }
 
-func (s *SQLiteRecordStore) FindQuoteByName(ctx context.Context, userID int, name string) (*Quote, error) {
+func (s *SQLiteRecordStore) FindQuoteByName(ctx context.Context, userID int, name string) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
 		"SELECT id, user_id, name, COALESCE(client_company_name, ''), quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE user_id = ? AND name = ? ORDER BY id DESC LIMIT 1",
 		userID, name)
-	var q Quote
+	var q model.Quote
 	var qn sql.NullString
 	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup)
 	q.QuoteNumber = qn.String
@@ -409,7 +411,7 @@ func (s *SQLiteRecordStore) FindQuoteByName(ctx context.Context, userID int, nam
 	return &q, nil
 }
 
-func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, userID int) ([]QuoteVersion, error) {
+func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, userID int) ([]model.QuoteVersion, error) {
 	q, err := s.GetQuote(ctx, quoteID, userID)
 	if err != nil {
 		return nil, err
@@ -423,9 +425,9 @@ func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, u
 	}
 	defer func() { _ = rows.Close() }()
 
-	var versions []QuoteVersion
+	var versions []model.QuoteVersion
 	for rows.Next() {
-		var v QuoteVersion
+		var v model.QuoteVersion
 		if err := rows.Scan(&v.ID, &v.QuoteID, &v.Version, &v.Name, &v.ClientCompanyName, &v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt); err != nil {
 			return nil, fmt.Errorf("error scanning quote version: %w", err)
 		}
@@ -437,7 +439,7 @@ func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, u
 
 	// Fallback for legacy quotes created before quote_versions existed.
 	if len(versions) == 0 {
-		versions = append(versions, QuoteVersion{
+		versions = append(versions, model.QuoteVersion{
 			QuoteID:           q.ID,
 			Version:           q.Version,
 			Name:              q.Name,
@@ -452,13 +454,13 @@ func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, u
 	return versions, nil
 }
 
-func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID int, version int, userID int) (*QuoteVersion, []DBRecord, error) {
+func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID int, version int, userID int) (*model.QuoteVersion, []model.DBRecord, error) {
 	q, err := s.GetQuote(ctx, quoteID, userID)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	var v QuoteVersion
+	var v model.QuoteVersion
 	err = s.db.QueryRowContext(ctx,
 		"SELECT id, quote_id, version, name, COALESCE(client_company_name, ''), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at FROM quote_versions WHERE quote_id = ? AND version = ?",
 		quoteID, version).Scan(&v.ID, &v.QuoteID, &v.Version, &v.Name, &v.ClientCompanyName, &v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt)
@@ -470,7 +472,7 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 				if itemErr != nil {
 					return nil, nil, itemErr
 				}
-				return &QuoteVersion{
+				return &model.QuoteVersion{
 					QuoteID:           q.ID,
 					Version:           q.Version,
 					Name:              q.Name,
@@ -495,9 +497,9 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	}
 	defer func() { _ = rows.Close() }()
 
-	var items []DBRecord
+	var items []model.DBRecord
 	for rows.Next() {
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			return nil, nil, fmt.Errorf("error scanning quote version item: %w", err)
 		}
@@ -506,7 +508,7 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	return &v, items, rows.Err()
 }
 
-func (s *SQLiteRecordStore) SaveQuoteItem(ctx context.Context, quoteID int64, item DBRecord) error {
+func (s *SQLiteRecordStore) SaveQuoteItem(ctx context.Context, quoteID int64, item model.DBRecord) error {
 	stmt, err := s.db.PrepareContext(ctx,
 		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
 	if err != nil {
@@ -544,9 +546,9 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	}
 	defer func() { _ = rows.Close() }()
 
-	var items []DBRecord
+	var items []model.DBRecord
 	for rows.Next() {
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning quote item row", slog.Any("error", err))
 			continue
@@ -566,7 +568,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 
 	var res sql.Result
 	for attempt := 0; attempt < maxQuoteNumberAttempts; attempt++ {
-		quoteNumber := generateQuoteNumber(newUserID)
+		quoteNumber := model.GenerateQuoteNumber(newUserID, warsawLoc)
 		res, err = stmt.ExecContext(ctx, newUserID, name, clientName, quoteNumber, vatRate, total, totalVAT, totalMarkup)
 		if err == nil {
 			break
@@ -608,7 +610,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	return newQuoteID, nil
 }
 
-func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]Quote, error) {
+func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]model.Quote, error) {
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE user_id = ? ORDER BY created_at DESC", userID)
 	if err != nil {
@@ -616,9 +618,9 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]Quo
 	}
 	defer func() { _ = rows.Close() }()
 
-	var quotes []Quote
+	var quotes []model.Quote
 	for rows.Next() {
-		var q Quote
+		var q model.Quote
 		var qn sql.NullString
 		if err := rows.Scan(&q.ID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote row", slog.Any("error", err))
@@ -630,7 +632,7 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]Quo
 	return quotes, rows.Err()
 }
 
-func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, userID int) ([]DBRecord, error) {
+func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, userID int) ([]model.DBRecord, error) {
 	var dbUserID int
 	err := s.db.QueryRowContext(ctx, "SELECT user_id FROM quotes WHERE id = ?", quoteID).Scan(&dbUserID)
 	if err != nil || dbUserID != userID {
@@ -644,9 +646,9 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 	}
 	defer func() { _ = rows.Close() }()
 
-	var records []DBRecord
+	var records []model.DBRecord
 	for rows.Next() {
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote item row", slog.Any("error", err))
 			continue
@@ -656,7 +658,7 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 	return records, rows.Err()
 }
 
-func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID int) (map[int][]DBRecord, error) {
+func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID int) (map[int][]model.DBRecord, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT qi.quote_id, qi.id, qi.name, qi.value, qi.quantity, qi.markup, qi.comments, qi.gwarancja
 		FROM quote_items qi
@@ -668,10 +670,10 @@ func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID i
 	}
 	defer func() { _ = rows.Close() }()
 
-	itemsByQuote := make(map[int][]DBRecord)
+	itemsByQuote := make(map[int][]model.DBRecord)
 	for rows.Next() {
 		var quoteID int
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&quoteID, &rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote item row", slog.Any("error", err))
 			continue
@@ -691,7 +693,7 @@ func (s *SQLiteRecordStore) DeleteQuote(ctx context.Context, quoteID int, userID
 }
 
 func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, userID int, status string) error {
-	if !IsValidQuoteStatus(status) {
+	if !model.IsValidQuoteStatus(status) {
 		return fmt.Errorf("invalid quote status: %s", status)
 	}
 	res, err := s.db.ExecContext(ctx, "UPDATE quotes SET status = ? WHERE id = ? AND user_id = ?", status, quoteID, userID)
@@ -708,10 +710,10 @@ func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, 
 	return nil
 }
 
-func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID int) (*Quote, error) {
+func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID int) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
 		"SELECT id, user_id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ? AND user_id = ?", quoteID, userID)
-	var q Quote
+	var q model.Quote
 	var qn sql.NullString
 	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup)
 	q.QuoteNumber = qn.String
@@ -724,7 +726,7 @@ func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID in
 	return &q, nil
 }
 
-func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]Quote, error) {
+func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]model.Quote, error) {
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT id, user_id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes ORDER BY created_at DESC")
 	if err != nil {
@@ -732,9 +734,9 @@ func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]Quote, err
 	}
 	defer func() { _ = rows.Close() }()
 
-	var quotes []Quote
+	var quotes []model.Quote
 	for rows.Next() {
-		var q Quote
+		var q model.Quote
 		var qn sql.NullString
 		if err := rows.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning an admin quote row", slog.Any("error", err))

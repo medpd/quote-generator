@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/medpd/quote-generator/internal/importer"
+	"github.com/medpd/quote-generator/internal/model"
 	"io"
 	"log/slog"
 	"math"
@@ -23,7 +25,7 @@ func (app *Application) importTemplateHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	data, err := generateExcelTemplate()
+	data, err := importer.GenerateTemplate()
 	if err != nil {
 		app.logger.ErrorContext(r.Context(), "Failed to generate Excel template", slog.Any("error", err))
 		http.Error(w, "Nie udało się wygenerować szablonu Excel", http.StatusInternalServerError)
@@ -45,8 +47,8 @@ func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Requ
 	ctx := r.Context()
 	user := currentUser(r)
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxExcelUploadBytes)
-	if err := r.ParseMultipartForm(maxExcelUploadBytes); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, importer.MaxExcelUploadBytes)
+	if err := r.ParseMultipartForm(importer.MaxExcelUploadBytes); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Plik jest za duży (maks. 10 MB) lub uszkodzony"})
 		return
 	}
@@ -70,19 +72,19 @@ func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	data, err := io.ReadAll(io.LimitReader(file, maxExcelUploadBytes+1))
+	data, err := io.ReadAll(io.LimitReader(file, importer.MaxExcelUploadBytes+1))
 	if err != nil {
 		app.logger.WarnContext(ctx, "Failed reading uploaded Excel file", slog.Any("error", err))
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nie udało się odczytać przesłanego pliku"})
 		return
 	}
-	if int64(len(data)) > maxExcelUploadBytes {
+	if int64(len(data)) > importer.MaxExcelUploadBytes {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Plik jest za duży (maks. 10 MB)"})
 		return
 	}
 
 	vatRatePct := app.activeDraftVATRate(ctx, user.ID)
-	preview, err := parseExcelWorkbook(data, header.Filename, vatRatePct)
+	preview, err := importer.ParseWorkbook(data, header.Filename, vatRatePct)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -125,16 +127,16 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Wybierz co najmniej jedną pozycję do zaimportowania"})
 		return
 	}
-	if len(payload.Items) > maxImportRows {
+	if len(payload.Items) > importer.MaxImportRows {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": fmt.Sprintf("Można zaimportować maksymalnie %d pozycji naraz", maxImportRows),
+			"error": fmt.Sprintf("Można zaimportować maksymalnie %d pozycji naraz", importer.MaxImportRows),
 		})
 		return
 	}
 
 	batch := make([]BatchRecordInput, 0, len(payload.Items))
 	for i, it := range payload.Items {
-		name := sanitizeImportField(it.Name, 500)
+		name := importer.SanitizeField(it.Name, 500)
 		if name == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
 				"error": fmt.Sprintf("Pozycja #%d ma pustą nazwę", i+1),
@@ -167,8 +169,8 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 			Value:     fmt.Sprintf("%.2f", valueRounded),
 			Quantity:  it.Quantity,
 			Markup:    fmt.Sprintf("%.2f", markupRounded),
-			Gwarancja: sanitizeImportField(it.Gwarancja, 120),
-			Comments:  sanitizeImportField(it.Comments, 2000),
+			Gwarancja: importer.SanitizeField(it.Gwarancja, 120),
+			Comments:  importer.SanitizeField(it.Comments, 2000),
 		})
 	}
 
@@ -183,7 +185,7 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 		sourceLabel = "plik Excel"
 	}
 	detail := fmt.Sprintf("%s (%d poz.)", sourceLabel, len(batch))
-	if err := app.store.LogActivity(ctx, user.ID, ActionImport, detail); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionImport, detail); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 

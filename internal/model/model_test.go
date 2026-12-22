@@ -1,4 +1,4 @@
-package main
+package model
 
 import (
 	"math"
@@ -59,16 +59,16 @@ func TestLineMarkupAmount(t *testing.T) {
 }
 
 func TestUnitValueWithVAT(t *testing.T) {
-	dr := &DisplayRecord{Value: 100, Markup: 0, VATRate: defaultVATRate}
+	dr := &DisplayRecord{Value: 100, Markup: 0, VATRate: DefaultVATRate}
 	got := dr.UnitValueWithVAT()
-	want := 100.0 * (1 + defaultVATRate/100.0)
+	want := 100.0 * (1 + DefaultVATRate/100.0)
 	if !approxEqual(got, want) {
 		t.Errorf("UnitValueWithVAT() = %f, want %f", got, want)
 	}
 
-	dr2 := &DisplayRecord{Value: 100, Markup: 25, VATRate: defaultVATRate}
+	dr2 := &DisplayRecord{Value: 100, Markup: 25, VATRate: DefaultVATRate}
 	got2 := dr2.UnitValueWithVAT()
-	want2 := 125.0 * (1 + defaultVATRate/100.0)
+	want2 := 125.0 * (1 + DefaultVATRate/100.0)
 	if !approxEqual(got2, want2) {
 		t.Errorf("UnitValueWithVAT() with markup = %f, want %f", got2, want2)
 	}
@@ -105,9 +105,9 @@ func TestLineTotalValueWithMarkup(t *testing.T) {
 }
 
 func TestLineTotalValueWithVAT(t *testing.T) {
-	dr := &DisplayRecord{Value: 100, Markup: 20, Quantity: 3, VATRate: defaultVATRate}
+	dr := &DisplayRecord{Value: 100, Markup: 20, Quantity: 3, VATRate: DefaultVATRate}
 	got := dr.LineTotalValueWithVAT()
-	want := 120.0 * 3 * (1 + defaultVATRate/100.0)
+	want := 120.0 * 3 * (1 + DefaultVATRate/100.0)
 	if !approxEqual(got, want) {
 		t.Errorf("LineTotalValueWithVAT() = %f, want %f", got, want)
 	}

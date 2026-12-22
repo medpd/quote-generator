@@ -6,18 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
-func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]DBRecord, error) {
+func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]model.DBRecord, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja FROM records WHERE user_id = ? ORDER BY position ASC, id ASC", userID)
 	if err != nil {
 		return nil, fmt.Errorf("error querying records: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	var records []DBRecord
+	var records []model.DBRecord
 	for rows.Next() {
-		var rec DBRecord
+		var rec model.DBRecord
 		if err := rows.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a database row", slog.Any("error", err))
 			continue
@@ -32,9 +34,9 @@ func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]DBRecord,
 	return records, nil
 }
 
-func (s *SQLiteRecordStore) GetByID(ctx context.Context, id int, userID int) (*DBRecord, error) {
+func (s *SQLiteRecordStore) GetByID(ctx context.Context, id int, userID int) (*model.DBRecord, error) {
 	row := s.db.QueryRowContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja FROM records WHERE id = ? AND user_id = ?", id, userID)
-	var rec DBRecord
+	var rec model.DBRecord
 	if err := row.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("record with ID %d not found: %w", id, err)

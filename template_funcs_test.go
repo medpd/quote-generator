@@ -4,6 +4,8 @@ import (
 	"html/template"
 	"testing"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestTemplateFuncsAdd(t *testing.T) {
@@ -71,12 +73,12 @@ func TestTemplateFuncsActivityLabel(t *testing.T) {
 	activityLabel := funcs["activityLabel"].(func(string) string)
 
 	tests := []struct{ action, want string }{
-		{ActionAdd, "Dodano"},
-		{ActionEdit, "Zmieniono"},
-		{ActionDelete, "Usunięto"},
-		{ActionClear, "Wyczyszczono szkic"},
-		{ActionSaveQuote, "Zapisano ofertę"},
-		{ActionLoadQuote, "Wczytano ofertę"},
+		{model.ActionAdd, "Dodano"},
+		{model.ActionEdit, "Zmieniono"},
+		{model.ActionDelete, "Usunięto"},
+		{model.ActionClear, "Wyczyszczono szkic"},
+		{model.ActionSaveQuote, "Zapisano ofertę"},
+		{model.ActionLoadQuote, "Wczytano ofertę"},
 		{"unknown_action", "unknown_action"},
 		{"", ""},
 	}
@@ -142,9 +144,9 @@ func TestTemplateFuncsStatusLabel(t *testing.T) {
 	statusLabel := funcs["statusLabel"].(func(string) string)
 
 	tests := []struct{ in, want string }{
-		{QuoteStatusActive, "Aktywna"},
-		{QuoteStatusWon, "Wygrana"},
-		{QuoteStatusArchived, "Zarchiwizowana"},
+		{model.QuoteStatusActive, "Aktywna"},
+		{model.QuoteStatusWon, "Wygrana"},
+		{model.QuoteStatusArchived, "Zarchiwizowana"},
 		{"", "Aktywna"},
 		{"unknown", "Aktywna"},
 	}

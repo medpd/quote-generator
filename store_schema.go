@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (s *SQLiteRecordStore) Init(ctx context.Context) error {
@@ -219,7 +221,7 @@ func (s *SQLiteRecordStore) SeedDefaultAdmin(ctx context.Context) error {
 		return nil
 	}
 
-	adminEmail := normalizeEmail(os.Getenv("DEFAULT_ADMIN_EMAIL"))
+	adminEmail := model.NormalizeEmail(os.Getenv("DEFAULT_ADMIN_EMAIL"))
 	if adminEmail == "" {
 		adminEmail = "admin@example.com"
 	}

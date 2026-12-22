@@ -7,31 +7,33 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 var activityLabels = map[string]string{
-	ActionAdd:         "Dodano",
-	ActionEdit:        "Zmieniono",
-	ActionDelete:      "Usunięto",
-	ActionClear:       "Wyczyszczono szkic",
-	ActionImport:      "Zaimportowano z Excela",
-	ActionSaveQuote:   "Zapisano ofertę",
-	ActionSaveVersion: "Zapisano nową wersję oferty",
-	ActionLoadQuote:   "Wczytano ofertę",
-	ActionQuoteStatus: "Zmieniono status oferty",
+	model.ActionAdd:         "Dodano",
+	model.ActionEdit:        "Zmieniono",
+	model.ActionDelete:      "Usunięto",
+	model.ActionClear:       "Wyczyszczono szkic",
+	model.ActionImport:      "Zaimportowano z Excela",
+	model.ActionSaveQuote:   "Zapisano ofertę",
+	model.ActionSaveVersion: "Zapisano nową wersję oferty",
+	model.ActionLoadQuote:   "Wczytano ofertę",
+	model.ActionQuoteStatus: "Zmieniono status oferty",
 }
 
 var quoteStatusLabels = map[string]string{
-	QuoteStatusActive:   "Aktywna",
-	QuoteStatusWon:      "Wygrana",
-	QuoteStatusArchived: "Zarchiwizowana",
+	model.QuoteStatusActive:   "Aktywna",
+	model.QuoteStatusWon:      "Wygrana",
+	model.QuoteStatusArchived: "Zarchiwizowana",
 }
 
 func quoteStatusLabel(status string) string {
 	if label, ok := quoteStatusLabels[status]; ok {
 		return label
 	}
-	return quoteStatusLabels[QuoteStatusActive]
+	return quoteStatusLabels[model.QuoteStatusActive]
 }
 
 func formatPercent(v float64) string {

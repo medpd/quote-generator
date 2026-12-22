@@ -17,6 +17,7 @@ import (
 	"github.com/gorilla/sessions"
 	_ "github.com/mattn/go-sqlite3"
 
+	"github.com/medpd/quote-generator/internal/model"
 	"github.com/medpd/quote-generator/web"
 )
 
@@ -106,7 +107,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	gob.Register(&User{})
+	gob.Register(&model.User{})
 
 	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {

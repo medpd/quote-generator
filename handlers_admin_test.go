@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestAdminHandler_Authenticated(t *testing.T) {
@@ -247,7 +249,7 @@ func TestAdminImportQuoteHandler_Success(t *testing.T) {
 	other := seedUser(t, store, "other@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Imported", Value: "100", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "Imported", Value: "100", Quantity: 1, Markup: "0"}}
 	qid := seedQuote(t, store, other.ID, "Original Quote", items)
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/quotes/import", strings.NewReader("quote_id="+strconv.Itoa(int(qid))))

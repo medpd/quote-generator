@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (s *SQLiteRecordStore) LogActivity(ctx context.Context, userID int, action, detail string) error {
@@ -25,7 +27,7 @@ func (s *SQLiteRecordStore) LogActivity(ctx context.Context, userID int, action,
 	return nil
 }
 
-func (s *SQLiteRecordStore) GetRecentActivity(ctx context.Context, userID, limit int) ([]ActivityLogEntry, error) {
+func (s *SQLiteRecordStore) GetRecentActivity(ctx context.Context, userID, limit int) ([]model.ActivityLogEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, action, detail, created_at FROM activity_log
 		WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
@@ -35,9 +37,9 @@ func (s *SQLiteRecordStore) GetRecentActivity(ctx context.Context, userID, limit
 	}
 	defer func() { _ = rows.Close() }()
 
-	var entries []ActivityLogEntry
+	var entries []model.ActivityLogEntry
 	for rows.Next() {
-		var e ActivityLogEntry
+		var e model.ActivityLogEntry
 		var createdAt time.Time
 		if err := rows.Scan(&e.ID, &e.Action, &e.Detail, &createdAt); err != nil {
 			return nil, fmt.Errorf("scan activity log: %w", err)

@@ -6,6 +6,7 @@ import (
 	"encoding/gob"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,11 +14,16 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 
+	"github.com/medpd/quote-generator/internal/model"
 	"github.com/medpd/quote-generator/web"
 )
 
 func init() {
-	gob.Register(&User{})
+	gob.Register(&model.User{})
+}
+
+func approxEqual(a, b float64) bool {
+	return math.Abs(a-b) < 1e-9
 }
 
 func newTestDB(t *testing.T) *SQLiteRecordStore {
@@ -43,7 +49,7 @@ func newTestDB(t *testing.T) *SQLiteRecordStore {
 	return store
 }
 
-func seedUser(t *testing.T, store *SQLiteRecordStore, email, password string, admin bool) *User {
+func seedUser(t *testing.T, store *SQLiteRecordStore, email, password string, admin bool) *model.User {
 	t.Helper()
 	var err error
 	if admin {
@@ -70,9 +76,9 @@ func seedRecord(t *testing.T, store *SQLiteRecordStore, userID int, name, value 
 	return id
 }
 
-func seedQuote(t *testing.T, store *SQLiteRecordStore, userID int, name string, items []DBRecord) int64 {
+func seedQuote(t *testing.T, store *SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
 	t.Helper()
-	id, err := store.createQuoteWithItemsTx(context.Background(), userID, name, "TestClient", generateQuoteNumber(userID), 100.0, 123.0, 20.0, items)
+	id, err := store.createQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, warsawLoc), 100.0, 123.0, 20.0, items)
 	if err != nil {
 		t.Fatalf("seed quote: %v", err)
 	}
@@ -104,7 +110,7 @@ func newTestServer(t *testing.T) (*Application, *SQLiteRecordStore) {
 	return app, store
 }
 
-func attachSession(req *http.Request, app *Application, user *User) {
+func attachSession(req *http.Request, app *Application, user *model.User) {
 	session, err := app.sessions.Get(req, "session-name")
 	if err != nil {
 		panic(err)

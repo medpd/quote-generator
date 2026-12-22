@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestCreateQuote(t *testing.T) {
@@ -81,7 +83,7 @@ func TestGetQuoteItems(t *testing.T) {
 	ctx := context.Background()
 
 	u := seedUser(t, store, "qi@test.com", "pass", false)
-	items := []DBRecord{
+	items := []model.DBRecord{
 		{Name: "Item1", Value: "100", Quantity: 2, Markup: "10"},
 		{Name: "Item2", Value: "50", Quantity: 1, Markup: "0"},
 	}
@@ -106,7 +108,7 @@ func TestGetQuoteItems_AccessDenied(t *testing.T) {
 	u1 := seedUser(t, store, "qi1@test.com", "pass", false)
 	u2 := seedUser(t, store, "qi2@test.com", "pass", false)
 
-	items := []DBRecord{{Name: "X", Value: "10", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "X", Value: "10", Quantity: 1, Markup: "0"}}
 	qid := seedQuote(t, store, u1.ID, "Private Quote", items)
 
 	_, err := store.GetQuoteItems(ctx, int(qid), u2.ID)
@@ -137,7 +139,7 @@ func TestCopyQuote(t *testing.T) {
 	ctx := context.Background()
 
 	u := seedUser(t, store, "cp@test.com", "pass", false)
-	items := []DBRecord{
+	items := []model.DBRecord{
 		{Name: "CopiedItem", Value: "200", Quantity: 3, Markup: "15", Comments: "test", Gwarancja: "1 rok"},
 	}
 	qid := seedQuote(t, store, u.ID, "Original Quote", items)
@@ -175,7 +177,7 @@ func TestCreateQuoteWithItemsTx(t *testing.T) {
 	ctx := context.Background()
 
 	u := seedUser(t, store, "tx@test.com", "pass", false)
-	items := []DBRecord{
+	items := []model.DBRecord{
 		{Name: "A", Value: "10", Quantity: 1, Markup: "0"},
 		{Name: "B", Value: "20", Quantity: 2, Markup: "5"},
 	}
@@ -198,7 +200,7 @@ func TestSaveQuoteItem(t *testing.T) {
 	u := seedUser(t, store, "sqi@test.com", "pass", false)
 	qid, _ := store.CreateQuote(ctx, u.ID, "Solo Quote", "C", "", 0, 0, 0)
 
-	item := DBRecord{Name: "Solo", Value: "300", Quantity: 1, Markup: "0", Comments: "", Gwarancja: ""}
+	item := model.DBRecord{Name: "Solo", Value: "300", Quantity: 1, Markup: "0", Comments: "", Gwarancja: ""}
 	if err := store.SaveQuoteItem(ctx, qid, item); err != nil {
 		t.Fatalf("SaveQuoteItem: %v", err)
 	}
@@ -275,11 +277,11 @@ func TestUpdateQuoteStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetQuote: %v", err)
 	}
-	if q.Status != QuoteStatusActive {
-		t.Errorf("default status = %q, want %q", q.Status, QuoteStatusActive)
+	if q.Status != model.QuoteStatusActive {
+		t.Errorf("default status = %q, want %q", q.Status, model.QuoteStatusActive)
 	}
 
-	for _, next := range []string{QuoteStatusWon, QuoteStatusArchived, QuoteStatusActive} {
+	for _, next := range []string{model.QuoteStatusWon, model.QuoteStatusArchived, model.QuoteStatusActive} {
 		if err := store.UpdateQuoteStatus(ctx, qid, u1.ID, next); err != nil {
 			t.Fatalf("UpdateQuoteStatus(%q): %v", next, err)
 		}
@@ -296,7 +298,7 @@ func TestUpdateQuoteStatus(t *testing.T) {
 		t.Error("expected error for invalid status")
 	}
 
-	if err := store.UpdateQuoteStatus(ctx, qid, u2.ID, QuoteStatusWon); err == nil {
+	if err := store.UpdateQuoteStatus(ctx, qid, u2.ID, model.QuoteStatusWon); err == nil {
 		t.Error("expected error when another user attempts to change quote status")
 	}
 }
@@ -308,10 +310,10 @@ func TestLoadQuoteToDraftTx_BlockedWhenArchived(t *testing.T) {
 	u := seedUser(t, store, "arch_load@test.com", "pass", false)
 	seedRecord(t, store, u.ID, "Existing Draft", "50", 1, "0")
 
-	items := []DBRecord{{Name: "Archived Item", Value: "100", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "Archived Item", Value: "100", Quantity: 1, Markup: "0"}}
 	qid := int(seedQuote(t, store, u.ID, "Archived Quote", items))
 
-	if err := store.UpdateQuoteStatus(ctx, qid, u.ID, QuoteStatusArchived); err != nil {
+	if err := store.UpdateQuoteStatus(ctx, qid, u.ID, model.QuoteStatusArchived); err != nil {
 		t.Fatalf("UpdateQuoteStatus: %v", err)
 	}
 
@@ -334,16 +336,16 @@ func TestSaveNewQuoteVersionTx_PreservesIDAndHistory(t *testing.T) {
 	u := seedUser(t, store, "ver@test.com", "pass", false)
 
 	// Seed legacy v1 quote (without quote_versions row)
-	v1Items := []DBRecord{{Name: "Old Item", Value: "100.00", Quantity: 1, Markup: "0.00"}}
+	v1Items := []model.DBRecord{{Name: "Old Item", Value: "100.00", Quantity: 1, Markup: "0.00"}}
 	qid := int(seedQuote(t, store, u.ID, "Versioned Quote", v1Items))
 	origQuote, _ := store.GetQuote(ctx, qid, u.ID)
 
 	// Save v2 under the same ID
-	v2Items := []DBRecord{
+	v2Items := []model.DBRecord{
 		{Name: "New Item A", Value: "150.00", Quantity: 2, Markup: "10.00"},
 		{Name: "New Item B", Value: "50.00", Quantity: 1, Markup: "0.00"},
 	}
-	newVer, err := store.SaveNewQuoteVersionTx(ctx, qid, u.ID, "Versioned Quote", "Client V2", defaultVATRate, 380.0, 467.4, 30.0, v2Items)
+	newVer, err := store.SaveNewQuoteVersionTx(ctx, qid, u.ID, "Versioned Quote", "Client V2", model.DefaultVATRate, 380.0, 467.4, 30.0, v2Items)
 	if err != nil {
 		t.Fatalf("SaveNewQuoteVersionTx: %v", err)
 	}

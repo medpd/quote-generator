@@ -1,4 +1,4 @@
-package main
+package importer
 
 import (
 	"bytes"
@@ -10,13 +10,15 @@ import (
 	"unicode"
 
 	"github.com/xuri/excelize/v2"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 const (
-	maxExcelUploadBytes = 10 << 20 // 10 MB
+	MaxExcelUploadBytes = 10 << 20 // 10 MB
 	maxExcelUnzipBytes  = 32 << 20 // 32 MB unzip limit against ZIP bombs
 	maxExcelXMLBytes    = 16 << 20 // 16 MB XML limit
-	maxImportRows       = 500
+	MaxImportRows       = 500
 )
 
 type ImportedItem struct {
@@ -54,7 +56,7 @@ type WorkbookImportPreview struct {
 	Sheets        []SheetImportPreview `json:"sheets"`
 }
 
-func parseExcelWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookImportPreview, error) {
+func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookImportPreview, error) {
 	if len(data) < 4 {
 		return nil, fmt.Errorf("plik jest pusty lub uszkodzony")
 	}
@@ -199,7 +201,7 @@ func newKalkulatorCols() kalkulatorCols {
 }
 
 func normalizeHeader(s string) string {
-	s = strings.ToLower(trimPriceSpaces(s))
+	s = strings.ToLower(model.TrimPriceSpaces(s))
 	s = strings.Join(strings.Fields(s), " ")
 	return s
 }
@@ -208,7 +210,7 @@ func rowCell(rows [][]string, r, c int) string {
 	if r < 0 || r >= len(rows) || c < 0 || c >= len(rows[r]) {
 		return ""
 	}
-	return trimPriceSpaces(rows[r][c])
+	return model.TrimPriceSpaces(rows[r][c])
 }
 
 func detectKalkulatorLayout(rows [][]string) (kalkulatorCols, int, bool) {
@@ -359,7 +361,7 @@ func isSummaryOrFooterMarker(s string) bool {
 }
 
 func cleanExcelText(s string) string {
-	s = trimPriceSpaces(s)
+	s = model.TrimPriceSpaces(s)
 	// Excel formulas referencing blank cells evaluate to "0" (or "0.00")
 	if s == "0" {
 		return ""
@@ -381,12 +383,12 @@ func parseExcelAmount(fmtRows, rawRows [][]string, r, c int) (float64, bool) {
 		if v, err := strconv.ParseFloat(raw, 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) {
 			return v, true
 		}
-		if v, err := parsePrice(raw); err == nil {
+		if v, err := model.ParsePrice(raw); err == nil {
 			return v, true
 		}
 	}
 	if formatted != "" {
-		if v, err := parsePrice(formatted); err == nil {
+		if v, err := model.ParsePrice(formatted); err == nil {
 			return v, true
 		}
 	}
@@ -411,7 +413,7 @@ func parseExcelPercent(fmtRows, rawRows [][]string, r, c int) (float64, bool) {
 			}
 		}
 		stripped := strings.ReplaceAll(formatted, "%", "")
-		if v, err := parsePrice(stripped); err == nil {
+		if v, err := model.ParsePrice(stripped); err == nil {
 			return v, true
 		}
 	}
@@ -421,13 +423,13 @@ func parseExcelPercent(fmtRows, rawRows [][]string, r, c int) (float64, bool) {
 			return v, true
 		}
 		stripped := strings.ReplaceAll(raw, "%", "")
-		if v, err := parsePrice(stripped); err == nil {
+		if v, err := model.ParsePrice(stripped); err == nil {
 			return v, true
 		}
 	}
 
 	if formatted != "" {
-		if v, err := parsePrice(formatted); err == nil {
+		if v, err := model.ParsePrice(formatted); err == nil {
 			return v, true
 		}
 	}
@@ -446,10 +448,10 @@ func parseExcelQuantity(fmtRows, rawRows [][]string, r, c int) (int, bool, error
 	}
 
 	parseQtyStr := func(s string) (int, error) {
-		s = strings.ToLower(trimPriceSpaces(s))
+		s = strings.ToLower(model.TrimPriceSpaces(s))
 		for _, suffix := range []string{"szt.", "szt", "pcs.", "pcs", "kpl.", "kpl", "op.", "op"} {
 			if strings.HasSuffix(s, suffix) {
-				s = trimPriceSpaces(strings.TrimSuffix(s, suffix))
+				s = model.TrimPriceSpaces(strings.TrimSuffix(s, suffix))
 				break
 			}
 		}
@@ -459,7 +461,7 @@ func parseExcelQuantity(fmtRows, rawRows [][]string, r, c int) (int, bool, error
 		if iv, err := strconv.Atoi(s); err == nil {
 			return iv, nil
 		}
-		fv, err := parsePrice(s)
+		fv, err := model.ParsePrice(s)
 		if err != nil {
 			return 0, err
 		}
@@ -519,7 +521,7 @@ func cellHyperlinkOrText(f *excelize.File, sheetName string, fmtRows [][]string,
 func computePreviewTotals(item *ImportedItem, vatRatePct float64) {
 	item.ValueNet = math.Round(item.ValueNet*100) / 100
 	item.Markup = math.Round(item.Markup*100) / 100
-	dr := DisplayRecord{
+	dr := model.DisplayRecord{
 		Value:    item.ValueNet,
 		Quantity: item.Quantity,
 		Markup:   item.Markup,
@@ -543,10 +545,10 @@ func extractKalkulatorItems(
 	skipped := []SkippedRow{}
 
 	for r := dataStart; r < len(fmtRows); r++ {
-		if len(items) >= maxImportRows {
+		if len(items) >= MaxImportRows {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", maxImportRows),
+				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", MaxImportRows),
 			})
 			break
 		}
@@ -828,10 +830,10 @@ func extractTableItems(
 	skipped := []SkippedRow{}
 
 	for r := dataStart; r < len(fmtRows); r++ {
-		if len(items) >= maxImportRows {
+		if len(items) >= MaxImportRows {
 			skipped = append(skipped, SkippedRow{
 				RowNumber: r + 1,
-				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", maxImportRows),
+				Reason:    fmt.Sprintf("osiągnięto limit %d pozycji", MaxImportRows),
 			})
 			break
 		}
@@ -935,7 +937,7 @@ func extractTableItems(
 	return items, skipped
 }
 
-func generateExcelTemplate() ([]byte, error) {
+func GenerateTemplate() ([]byte, error) {
 	f := excelize.NewFile()
 	defer func() { _ = f.Close() }()
 
@@ -990,7 +992,7 @@ func generateExcelTemplate() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func sanitizeImportField(s string, maxRunes int) string {
+func SanitizeField(s string, maxRunes int) string {
 	s = strings.TrimFunc(s, func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.Is(unicode.Zs, r)
 	})

@@ -6,10 +6,12 @@ import (
 	"log/slog"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (s *SQLiteRecordStore) CreateUser(ctx context.Context, email, password string) error {
-	email = normalizeEmail(email)
+	email = model.NormalizeEmail(email)
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
@@ -39,9 +41,9 @@ func (s *SQLiteRecordStore) CreateUser(ctx context.Context, email, password stri
 	return tx.Commit()
 }
 
-func (s *SQLiteRecordStore) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	email = normalizeEmail(email)
-	u := &User{}
+func (s *SQLiteRecordStore) GetUserByEmail(ctx context.Context, email string) (*model.User, error) {
+	email = model.NormalizeEmail(email)
+	u := &model.User{}
 	err := s.db.QueryRowContext(ctx, "SELECT id, email, password_hash, is_admin FROM users WHERE email = ?", email).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin)
 	if err != nil {
 		return nil, err
@@ -49,8 +51,8 @@ func (s *SQLiteRecordStore) GetUserByEmail(ctx context.Context, email string) (*
 	return u, nil
 }
 
-func (s *SQLiteRecordStore) GetUserByID(ctx context.Context, id int) (*User, error) {
-	u := &User{}
+func (s *SQLiteRecordStore) GetUserByID(ctx context.Context, id int) (*model.User, error) {
+	u := &model.User{}
 	err := s.db.QueryRowContext(ctx, "SELECT id, email, password_hash, is_admin FROM users WHERE id = ?", id).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.IsAdmin)
 	if err != nil {
 		return nil, err
@@ -74,16 +76,16 @@ func (s *SQLiteRecordStore) ChangePassword(ctx context.Context, userID int, curr
 	return err
 }
 
-func (s *SQLiteRecordStore) GetAllUsers(ctx context.Context) ([]User, error) {
+func (s *SQLiteRecordStore) GetAllUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id, email, is_admin FROM users ORDER BY id ASC")
 	if err != nil {
 		return nil, fmt.Errorf("error querying users: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	var users []User
+	var users []model.User
 	for rows.Next() {
-		var u User
+		var u model.User
 		if err := rows.Scan(&u.ID, &u.Email, &u.IsAdmin); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a user row", slog.Any("error", err))
 			continue
@@ -112,7 +114,7 @@ func (s *SQLiteRecordStore) SetUserPassword(ctx context.Context, userID int, pas
 }
 
 func (s *SQLiteRecordStore) CreateUserAdmin(ctx context.Context, email, password string, isAdmin bool) error {
-	email = normalizeEmail(email)
+	email = model.NormalizeEmail(email)
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
@@ -125,7 +127,7 @@ func (s *SQLiteRecordStore) CreateUserAdmin(ctx context.Context, email, password
 	return err
 }
 
-func (s *SQLiteRecordStore) UpdateUserAdmin(ctx context.Context, user User) error {
+func (s *SQLiteRecordStore) UpdateUserAdmin(ctx context.Context, user model.User) error {
 	isAdminFlag := 0
 	if user.IsAdmin {
 		isAdminFlag = 1

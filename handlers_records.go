@@ -7,6 +7,8 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request) {
@@ -31,19 +33,19 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 	}
 	draftItemCount := len(dbRecords)
 	draftVATRate := app.activeDraftVATRate(ctx, user.ID)
-	_, draftTotals := dbRecordsToDisplayRecords(ctx, app.logger, dbRecords, draftVATRate)
+	_, draftTotals := model.DBRecordsToDisplayRecords(ctx, app.logger, dbRecords, draftVATRate)
 	draftTotal := draftTotals.SumTotalValueWithMarkup
 
 	var totalRevenueG, totalRevenueWithVATG, totalMarkupEarnedG int64
 	var activeQuotes, wonQuotes, archivedQuotes int
 	for _, q := range quotes {
-		totalRevenueG += toGrosze(q.TotalValue)
-		totalRevenueWithVATG += toGrosze(q.TotalValueWithVAT)
-		totalMarkupEarnedG += toGrosze(q.TotalMarkup)
+		totalRevenueG += model.ToGrosze(q.TotalValue)
+		totalRevenueWithVATG += model.ToGrosze(q.TotalValueWithVAT)
+		totalMarkupEarnedG += model.ToGrosze(q.TotalMarkup)
 		switch q.Status {
-		case QuoteStatusWon:
+		case model.QuoteStatusWon:
 			wonQuotes++
-		case QuoteStatusArchived:
+		case model.QuoteStatusArchived:
 			archivedQuotes++
 		default:
 			activeQuotes++
@@ -52,7 +54,7 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 
 	avgQuote := 0.0
 	if len(quotes) > 0 {
-		avgQuote = fromGrosze(roundDiv(totalRevenueG, int64(len(quotes))))
+		avgQuote = model.FromGrosze(model.RoundDiv(totalRevenueG, int64(len(quotes))))
 	}
 
 	quoteCount := 5
@@ -66,9 +68,9 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 		ActiveQuotes:        activeQuotes,
 		WonQuotes:           wonQuotes,
 		ArchivedQuotes:      archivedQuotes,
-		TotalRevenue:        fromGrosze(totalRevenueG),
-		TotalRevenueWithVAT: fromGrosze(totalRevenueWithVATG),
-		TotalMarkupEarned:   fromGrosze(totalMarkupEarnedG),
+		TotalRevenue:        model.FromGrosze(totalRevenueG),
+		TotalRevenueWithVAT: model.FromGrosze(totalRevenueWithVATG),
+		TotalMarkupEarned:   model.FromGrosze(totalMarkupEarnedG),
 		AverageQuoteValue:   avgQuote,
 		DraftItemCount:      draftItemCount,
 		DraftTotalValue:     draftTotal,
@@ -93,7 +95,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var editRecord *DisplayRecord
+	var editRecord *model.DisplayRecord
 	if editIDStr != "" {
 		editIDInt, convErr := strconv.Atoi(editIDStr)
 		if convErr != nil {
@@ -105,7 +107,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 			} else {
 				valueF, _ := strconv.ParseFloat(dbEditRec.Value, 64)
 				markupF, _ := strconv.ParseFloat(dbEditRec.Markup, 64)
-				editRecord = &DisplayRecord{
+				editRecord = &model.DisplayRecord{
 					ID:        dbEditRec.ID,
 					Name:      dbEditRec.Name,
 					Value:     valueF,
@@ -205,7 +207,7 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionAdd, name); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionAdd, name); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -295,7 +297,7 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionEdit, name); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionEdit, name); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -328,7 +330,7 @@ func (app *Application) deleteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionDelete, fmt.Sprintf("ID %d", id)); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionDelete, fmt.Sprintf("ID %d", id)); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -349,7 +351,7 @@ func (app *Application) clearDraftHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := app.store.LogActivity(ctx, user.ID, ActionClear, "szkic"); err != nil {
+	if err := app.store.LogActivity(ctx, user.ID, model.ActionClear, "szkic"); err != nil {
 		app.logger.WarnContext(ctx, "activity log failed", "err", err)
 	}
 
@@ -369,7 +371,7 @@ func (app *Application) draftVATHandler(w http.ResponseWriter, r *http.Request) 
 		redirectTo = fmt.Sprintf("/new?edit=%d", editID)
 	}
 
-	rate, err := parseVATRate(r.FormValue("vat_rate"))
+	rate, err := model.ParseVATRate(r.FormValue("vat_rate"))
 	if err != nil {
 		redirectFlash(w, r, "error", redirectTo, err.Error())
 		return

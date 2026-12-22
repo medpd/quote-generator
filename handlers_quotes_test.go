@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestSaveQuoteHandler_Success(t *testing.T) {
@@ -91,7 +93,7 @@ func TestDeleteQuoteHandler_Success(t *testing.T) {
 	u := seedUser(t, store, "dq@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "X", Value: "10", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "X", Value: "10", Quantity: 1, Markup: "0"}}
 	qid := seedQuote(t, store, u.ID, "Delete Me", items)
 
 	req := httptest.NewRequest(http.MethodPost, "/delete-quote", strings.NewReader("quote_id="+strconv.Itoa(int(qid))))
@@ -116,7 +118,7 @@ func TestDuplicateQuoteHandler_Success(t *testing.T) {
 	u := seedUser(t, store, "dup@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Copy", Value: "50", Quantity: 2, Markup: "5"}}
+	items := []model.DBRecord{{Name: "Copy", Value: "50", Quantity: 2, Markup: "5"}}
 	qid := seedQuote(t, store, u.ID, "Original", items)
 
 	req := httptest.NewRequest(http.MethodPost, "/duplicate-quote", strings.NewReader("quote_id="+strconv.Itoa(int(qid))))
@@ -141,7 +143,7 @@ func TestLoadQuoteHandler_Success(t *testing.T) {
 	u := seedUser(t, store, "lq@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Loaded", Value: "200", Quantity: 1, Markup: "15"}}
+	items := []model.DBRecord{{Name: "Loaded", Value: "200", Quantity: 1, Markup: "15"}}
 	qid := seedQuote(t, store, u.ID, "To Load", items)
 
 	req := httptest.NewRequest(http.MethodPost, "/load-quote", strings.NewReader("quote_id="+strconv.Itoa(int(qid))))
@@ -172,9 +174,9 @@ func TestLoadQuoteHandler_ArchivedBlocked(t *testing.T) {
 	u := seedUser(t, store, "lq_arch@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Locked Item", Value: "200", Quantity: 1, Markup: "15"}}
+	items := []model.DBRecord{{Name: "Locked Item", Value: "200", Quantity: 1, Markup: "15"}}
 	qid := int(seedQuote(t, store, u.ID, "Archived Quote", items))
-	if err := store.UpdateQuoteStatus(context.Background(), qid, u.ID, QuoteStatusArchived); err != nil {
+	if err := store.UpdateQuoteStatus(context.Background(), qid, u.ID, model.QuoteStatusArchived); err != nil {
 		t.Fatalf("UpdateQuoteStatus: %v", err)
 	}
 
@@ -212,7 +214,7 @@ func TestExportQuotesCSVHandler(t *testing.T) {
 	u := seedUser(t, store, "csv@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Export Item", Value: "75", Quantity: 3, Markup: "10", Comments: "note", Gwarancja: "1 rok"}}
+	items := []model.DBRecord{{Name: "Export Item", Value: "75", Quantity: 3, Markup: "10", Comments: "note", Gwarancja: "1 rok"}}
 	seedQuote(t, store, u.ID, "CSV Quote", items)
 
 	req := httptest.NewRequest(http.MethodGet, "/export-quotes-csv", nil)
@@ -252,7 +254,7 @@ func TestPrintQuoteHandler_Success(t *testing.T) {
 	u := seedUser(t, store, "pr@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Print Item", Value: "100", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "Print Item", Value: "100", Quantity: 1, Markup: "0"}}
 	qid := seedQuote(t, store, u.ID, "Print Quote", items)
 
 	req := httptest.NewRequest(http.MethodGet, "/print-quote?id="+strconv.Itoa(int(qid)), nil)
@@ -287,7 +289,7 @@ func TestPrintQuoteAltHandler_Success(t *testing.T) {
 	u := seedUser(t, store, "pralt@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "Alt Print Item", Value: "100", Quantity: 2, Markup: "10", Gwarancja: "24 mies"}}
+	items := []model.DBRecord{{Name: "Alt Print Item", Value: "100", Quantity: 2, Markup: "10", Gwarancja: "24 mies"}}
 	qid := seedQuote(t, store, u.ID, "Alt Print Quote", items)
 
 	req := httptest.NewRequest(http.MethodGet, "/print-quote-alt?id="+strconv.Itoa(int(qid)), nil)
@@ -392,7 +394,7 @@ func TestExportQuotesCSVHandler_FormulaSanitization(t *testing.T) {
 	u := seedUser(t, store, "csv_sec@test.com", "pass", false)
 	handler := app.routes()
 
-	items := []DBRecord{{Name: "=CMD|' /C calc'!A0", Value: "10", Quantity: 1, Markup: "0"}}
+	items := []model.DBRecord{{Name: "=CMD|' /C calc'!A0", Value: "10", Quantity: 1, Markup: "0"}}
 	seedQuote(t, store, u.ID, "+EvilQuote", items)
 
 	req := httptest.NewRequest(http.MethodGet, "/export-quotes-csv", nil)
@@ -441,8 +443,8 @@ func TestUpdateQuoteStatusHandler(t *testing.T) {
 			t.Errorf("Location = %q, want prefix /quotes?status=active&message=", loc)
 		}
 		q, _ := store.GetQuote(context.Background(), qid, u1.ID)
-		if q.Status != QuoteStatusWon {
-			t.Errorf("quote status = %q, want %q", q.Status, QuoteStatusWon)
+		if q.Status != model.QuoteStatusWon {
+			t.Errorf("quote status = %q, want %q", q.Status, model.QuoteStatusWon)
 		}
 	})
 
@@ -459,8 +461,8 @@ func TestUpdateQuoteStatusHandler(t *testing.T) {
 			t.Errorf("got status=%d loc=%q, want 303 to /", w.Code, w.Header().Get("Location"))
 		}
 		q, _ := store.GetQuote(context.Background(), qid, u1.ID)
-		if q.Status != QuoteStatusArchived {
-			t.Errorf("quote status = %q, want %q", q.Status, QuoteStatusArchived)
+		if q.Status != model.QuoteStatusArchived {
+			t.Errorf("quote status = %q, want %q", q.Status, model.QuoteStatusArchived)
 		}
 	})
 
@@ -488,7 +490,7 @@ func TestUpdateQuoteStatusHandler(t *testing.T) {
 		handler.ServeHTTP(w, req)
 
 		q, _ := store.GetQuote(context.Background(), qid, u1.ID)
-		if q.Status != QuoteStatusArchived {
+		if q.Status != model.QuoteStatusArchived {
 			t.Errorf("other user modified quote status to %q", q.Status)
 		}
 	})
@@ -503,8 +505,8 @@ func TestQuotesHandler_StatusFilter(t *testing.T) {
 	qWon := int(seedQuote(t, store, u.ID, "OfferWon", nil))
 	qArch := int(seedQuote(t, store, u.ID, "OfferArchived", nil))
 	_ = qActive
-	_ = store.UpdateQuoteStatus(context.Background(), qWon, u.ID, QuoteStatusWon)
-	_ = store.UpdateQuoteStatus(context.Background(), qArch, u.ID, QuoteStatusArchived)
+	_ = store.UpdateQuoteStatus(context.Background(), qWon, u.ID, model.QuoteStatusWon)
+	_ = store.UpdateQuoteStatus(context.Background(), qArch, u.ID, model.QuoteStatusArchived)
 
 	req := httptest.NewRequest(http.MethodGet, "/quotes?status=won", nil)
 	attachSession(req, app, u)
@@ -625,8 +627,8 @@ func TestSaveQuoteHandler_SameNameArchivedRejected(t *testing.T) {
 	u := seedUser(t, store, "ver_arch@test.com", "pass", false)
 	handler := app.routes()
 
-	qid := int(seedQuote(t, store, u.ID, "Locked Name", []DBRecord{{Name: "Old", Value: "10", Quantity: 1, Markup: "0"}}))
-	_ = store.UpdateQuoteStatus(context.Background(), qid, u.ID, QuoteStatusArchived)
+	qid := int(seedQuote(t, store, u.ID, "Locked Name", []model.DBRecord{{Name: "Old", Value: "10", Quantity: 1, Markup: "0"}}))
+	_ = store.UpdateQuoteStatus(context.Background(), qid, u.ID, model.QuoteStatusArchived)
 
 	seedRecord(t, store, u.ID, "New Attempt", "20.00", 1, "0.00")
 	req := httptest.NewRequest(http.MethodPost, "/save-quote", strings.NewReader("quote_name=Locked+Name"))

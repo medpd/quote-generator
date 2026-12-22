@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
@@ -13,7 +15,7 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		app.render(w, r, "login.html", nil)
 	case http.MethodPost:
-		email := normalizeEmail(r.FormValue("email"))
+		email := model.NormalizeEmail(r.FormValue("email"))
 		password := r.FormValue("password")
 
 		user, err := app.store.GetUserByEmail(r.Context(), email)
@@ -47,7 +49,7 @@ func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		app.render(w, r, "signup.html", nil)
 	case http.MethodPost:
-		email := normalizeEmail(r.FormValue("email"))
+		email := model.NormalizeEmail(r.FormValue("email"))
 		password := r.FormValue("password")
 
 		if email == "" || password == "" {

@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"testing"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestLogActivity(t *testing.T) {
@@ -11,7 +13,7 @@ func TestLogActivity(t *testing.T) {
 
 	u := seedUser(t, store, "act@test.com", "pass", false)
 
-	if err := store.LogActivity(ctx, u.ID, ActionAdd, "test item"); err != nil {
+	if err := store.LogActivity(ctx, u.ID, model.ActionAdd, "test item"); err != nil {
 		t.Fatalf("LogActivity: %v", err)
 	}
 
@@ -22,8 +24,8 @@ func TestLogActivity(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(entries))
 	}
-	if entries[0].Action != ActionAdd {
-		t.Errorf("Action = %q, want %q", entries[0].Action, ActionAdd)
+	if entries[0].Action != model.ActionAdd {
+		t.Errorf("Action = %q, want %q", entries[0].Action, model.ActionAdd)
 	}
 	if entries[0].Detail != "test item" {
 		t.Errorf("Detail = %q, want test item", entries[0].Detail)
@@ -37,7 +39,7 @@ func TestGetRecentActivity_Limit(t *testing.T) {
 	u := seedUser(t, store, "lim@test.com", "pass", false)
 
 	for i := 0; i < 5; i++ {
-		if err := store.LogActivity(ctx, u.ID, ActionAdd, ""); err != nil {
+		if err := store.LogActivity(ctx, u.ID, model.ActionAdd, ""); err != nil {
 			t.Fatalf("LogActivity: %v", err)
 		}
 	}
@@ -60,7 +62,7 @@ func TestLogActivityPrune(t *testing.T) {
 	u := seedUser(t, store, "prune@test.com", "pass", false)
 
 	for i := 0; i < 205; i++ {
-		if err := store.LogActivity(ctx, u.ID, ActionAdd, ""); err != nil {
+		if err := store.LogActivity(ctx, u.ID, model.ActionAdd, ""); err != nil {
 			t.Fatalf("LogActivity iteration %d: %v", i, err)
 		}
 	}
@@ -78,10 +80,10 @@ func TestLogActivityScoped(t *testing.T) {
 	u1 := seedUser(t, store, "act1@test.com", "pass", false)
 	u2 := seedUser(t, store, "act2@test.com", "pass", false)
 
-	if err := store.LogActivity(ctx, u1.ID, ActionAdd, "u1 item"); err != nil {
+	if err := store.LogActivity(ctx, u1.ID, model.ActionAdd, "u1 item"); err != nil {
 		t.Fatalf("LogActivity u1: %v", err)
 	}
-	if err := store.LogActivity(ctx, u2.ID, ActionEdit, "u2 item"); err != nil {
+	if err := store.LogActivity(ctx, u2.ID, model.ActionEdit, "u2 item"); err != nil {
 		t.Fatalf("LogActivity u2: %v", err)
 	}
 
@@ -102,13 +104,13 @@ func TestGetRecentActivity_OldestFirst(t *testing.T) {
 
 	u := seedUser(t, store, "ord@test.com", "pass", false)
 
-	if err := store.LogActivity(ctx, u.ID, ActionAdd, "first"); err != nil {
+	if err := store.LogActivity(ctx, u.ID, model.ActionAdd, "first"); err != nil {
 		t.Fatalf("LogActivity first: %v", err)
 	}
-	if err := store.LogActivity(ctx, u.ID, ActionEdit, "second"); err != nil {
+	if err := store.LogActivity(ctx, u.ID, model.ActionEdit, "second"); err != nil {
 		t.Fatalf("LogActivity second: %v", err)
 	}
-	if err := store.LogActivity(ctx, u.ID, ActionDelete, "third"); err != nil {
+	if err := store.LogActivity(ctx, u.ID, model.ActionDelete, "third"); err != nil {
 		t.Fatalf("LogActivity third: %v", err)
 	}
 
