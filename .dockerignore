@@ -1,5 +1,6 @@
 .git
 .github
+.editorconfig
 .golangci.yml
 .release-please-manifest.json
 release-please-config.json

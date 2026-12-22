@@ -8,10 +8,10 @@ DOCKER_BIN := docker
 all: lint test build
 
 css:
-	npx -y tailwindcss@3 -i static/input.css -o static/app.css --minify
+	npx -y tailwindcss@3 -i web/static/input.css -o web/static/app.css --minify
 
 build:
-	CGO_ENABLED=1 go build -o $(APP_NAME) -ldflags="-s -w" .
+	CGO_ENABLED=1 go build -o $(APP_NAME) -ldflags="-s -w" ./cmd/quote-generator
 
 run: build
 	DB_PATH="$${DB_PATH:-./data.db}" ./$(APP_NAME)
@@ -52,7 +52,7 @@ help:
 	@echo "  all         - Run lint, test, and build"
 	@echo "  build       - Compile the Go binary"
 	@echo "  run         - Build and run locally (uses ./data.db)"
-	@echo "  css         - Rebuild minified Tailwind CSS (static/app.css)"
+	@echo "  css         - Rebuild minified Tailwind CSS (web/static/app.css)"
 	@echo "  lint        - Run gofmt, go vet, and golangci-lint (if installed)"
 	@echo "  fmt         - Check formatting with gofmt"
 	@echo "  vet         - Run go vet"

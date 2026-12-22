@@ -80,7 +80,7 @@ When running behind Nginx, Caddy, Traefik, or another TLS-terminating reverse pr
 
 - Go **1.26+**
 - C compiler (`gcc` / `clang`) for CGO (`github.com/mattn/go-sqlite3`)
-- Node.js / `npx` *(only required if modifying Tailwind classes in HTML templates or `static/input.css`)*
+- Node.js / `npx` *(only required if modifying Tailwind classes in HTML templates or `web/static/input.css`)*
 
 ### Commands
 
@@ -121,17 +121,19 @@ make build
 
 ```text
 .
-├── main.go                 # Entrypoint, SQLite setup, //go:embed templates, graceful shutdown
-├── routes.go               # HTTP routing and middleware wiring
-├── middleware.go           # Security headers, CSRF same-origin check, auth rate limiter, session guards
-├── models.go               # Domain structs and exact integer-grosze financial calculations
-├── helpers.go              # Price/VAT parsing, embedded CSS/favicon handlers, session store
-├── template_funcs.go       # Custom html/template helpers
-├── excel_import.go         # .xlsx/.xlsm workbook parser and template generator
-├── handlers_*.go           # HTTP handlers (auth, records/draft, quotes, import, settings, admin)
-├── store_*.go              # SQLite schema, migrations, and transactional queries
-├── *.html                  # Server-rendered Go HTML templates (embedded at compile time)
-├── static/                 # Tailwind source (input.css), compiled CSS (app.css), SVG favicon
+├── cmd/
+│   └── quote-generator/    # Thin entrypoint (DB init, wiring, graceful shutdown)
+├── internal/
+│   ├── config/             # Environment variable loading and defaults
+│   ├── model/              # Domain structs, integer-grosze financial math, price/VAT parsing
+│   ├── store/              # SQLite schema, migrations, and transactional queries
+│   ├── importer/           # .xlsx/.xlsm workbook parser and Excel template generator
+│   └── server/             # HTTP routing, middleware, sessions, template funcs, handlers
+├── web/
+│   ├── embed.go            # //go:embed directives for templates, CSS, and favicon
+│   ├── templates/          # Server-rendered Go HTML templates (and partials/)
+│   └── static/             # Tailwind source (input.css), compiled CSS (app.css), SVG favicon
+├── .github/                # CI, multi-arch GHCR release pipeline, Dependabot, templates
 ├── Dockerfile              # Multi-stage Alpine build (non-root runtime)
 └── docker-compose.yml      # Ready-to-run Compose stack with persistent named volume
 ```
