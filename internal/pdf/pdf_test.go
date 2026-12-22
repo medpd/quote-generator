@@ -3,6 +3,7 @@ package pdf
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"encoding/hex"
 	"io"
 	"regexp"
@@ -75,7 +76,7 @@ func sampleItems(vatRate float64) ([]model.DisplayRecord, model.Totals) {
 			Gwarancja: it.Gwarancja,
 		})
 	}
-	return model.DBRecordsToDisplayRecords(nil, nil, db, vatRate)
+	return model.DBRecordsToDisplayRecords(context.Background(), nil, db, vatRate)
 }
 
 func TestRender_ModernAndClassic_PLAndEN(t *testing.T) {
@@ -213,7 +214,7 @@ func TestRender_MultiPagePaginationAndRepeatedHeaders(t *testing.T) {
 			Gwarancja: it.Gwarancja,
 		})
 	}
-	disp, totals := model.DBRecordsToDisplayRecords(nil, nil, db, 23.0)
+	disp, totals := model.DBRecordsToDisplayRecords(context.Background(), nil, db, 23.0)
 
 	for _, layout := range []Layout{LayoutModern, LayoutClassic} {
 		t.Run(string(layout), func(t *testing.T) {

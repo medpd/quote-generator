@@ -23,7 +23,7 @@ func Render(doc Document) ([]byte, error) {
 	loc := doc.localizer()
 	doc.Localizer = loc
 
-	var bottomReservedMM float64 = 20.0
+	const bottomReservedMM = 20.0
 	c, err := newCanvas(bottomReservedMM)
 	if err != nil {
 		return nil, err
