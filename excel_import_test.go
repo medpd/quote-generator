@@ -15,7 +15,7 @@ import (
 
 func TestParseExcelWorkbook_MultiSheetKalkulatorWorkbook(t *testing.T) {
 	f := excelize.NewFile()
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	// Sheet 1: Kalkulator (multi-row header)
 	_ = f.SetSheetName(f.GetSheetName(0), "Kalkulator")
@@ -155,7 +155,7 @@ func TestParseExcelWorkbook_MultiSheetKalkulatorWorkbook(t *testing.T) {
 
 func TestParseExcelWorkbook_KalkulatorVariants(t *testing.T) {
 	f := excelize.NewFile()
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_ = f.SetSheetName(f.GetSheetName(0), "Kalkulator")
 
 	// Multi-row Kalkulator header matching real workbook

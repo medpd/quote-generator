@@ -74,7 +74,7 @@ func parseExcelWorkbook(data []byte, filename string, vatRatePct float64) (*Work
 	if err != nil {
 		return nil, fmt.Errorf("nie udało się otworzyć pliku Excel: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	sheetNames := f.GetSheetList()
 	if len(sheetNames) == 0 {
@@ -937,7 +937,7 @@ func extractTableItems(
 
 func generateExcelTemplate() ([]byte, error) {
 	f := excelize.NewFile()
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	const sheet = "Oferta"
 	defaultSheet := f.GetSheetName(0)

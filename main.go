@@ -86,7 +86,7 @@ func main() {
 		logger.Error("Failed to open database", slog.Any("error", err))
 		os.Exit(1)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	// SQLite handles one writer at a time; a single pooled connection guarantees
 	// per-connection pragmas (like foreign_keys) apply consistently.

@@ -33,7 +33,7 @@ func (s *SQLiteRecordStore) GetRecentActivity(ctx context.Context, userID, limit
 	if err != nil {
 		return nil, fmt.Errorf("query activity log: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var entries []ActivityLogEntry
 	for rows.Next() {
