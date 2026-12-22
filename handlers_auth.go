@@ -90,7 +90,7 @@ func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		seedDefaultSettings(r.Context(), app.store, app.logger, user.ID)
+		app.store.SeedDefaultSettings(r.Context(), user.ID)
 
 		http.Redirect(w, r, "/login", http.StatusFound)
 	default:

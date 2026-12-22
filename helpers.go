@@ -221,20 +221,6 @@ func requirePost(w http.ResponseWriter, r *http.Request, redirectTo string) bool
 	return false
 }
 
-func defaultSettings() map[string]string {
-	return map[string]string{
-		"your_company_name":     os.Getenv("DEFAULT_COMPANY_NAME"),
-		"client_company_name":   "Nazwa Firmy Klienta",
-		"your_company_address":  os.Getenv("DEFAULT_COMPANY_ADDRESS"),
-		"your_company_email":    os.Getenv("DEFAULT_COMPANY_EMAIL"),
-		"your_company_phone":    "",
-		"your_company_vat_id":   "",
-		"default_vat_rate":      "23",
-		"quote_footer":          "Dziękujemy za zaufanie. Zapraszamy do współpracy.",
-		"quote_payment_details": "Płatność w terminie 14 dni od akceptacji oferty.",
-	}
-}
-
 func newCookieStore(logger *slog.Logger) *sessions.CookieStore {
 	sessionKey := os.Getenv("SESSION_KEY")
 	var keyBytes []byte
@@ -264,23 +250,4 @@ func newCookieStore(logger *slog.Logger) *sessions.CookieStore {
 	}
 
 	return store
-}
-
-func seedDefaultSettings(
-	ctx context.Context,
-	store *SQLiteRecordStore,
-	logger *slog.Logger,
-	userID int,
-) {
-	for key, value := range defaultSettings() {
-		if err := store.SetSetting(ctx, key, value, userID); err != nil {
-			logger.ErrorContext(
-				ctx,
-				"Could not create default setting",
-				slog.Int("userID", userID),
-				slog.String("key", key),
-				slog.Any("error", err),
-			)
-		}
-	}
 }

@@ -318,7 +318,7 @@ func TestRequirePost(t *testing.T) {
 	})
 }
 
-func TestParseLogLevelAndSQLiteDSN(t *testing.T) {
+func TestParseLogLevel(t *testing.T) {
 	if parseLogLevel("debug") != slog.LevelDebug {
 		t.Error("expected debug level")
 	}
@@ -330,23 +330,6 @@ func TestParseLogLevelAndSQLiteDSN(t *testing.T) {
 	}
 	if parseLogLevel("") != slog.LevelInfo {
 		t.Error("expected default info level")
-	}
-	dsn := sqliteDSN("/tmp/test.db")
-	if !containsSubstr(dsn, "_foreign_keys=on") || !containsSubstr(dsn, "_journal_mode=WAL") || !containsSubstr(dsn, "_busy_timeout=5000") {
-		t.Errorf("unexpected sqliteDSN: %q", dsn)
-	}
-}
-
-func TestDefaultSettings(t *testing.T) {
-	ds := defaultSettings()
-	if ds["quote_footer"] != "Dziękujemy za zaufanie. Zapraszamy do współpracy." {
-		t.Errorf("unexpected quote_footer: %q", ds["quote_footer"])
-	}
-	if ds["client_company_name"] != "Nazwa Firmy Klienta" {
-		t.Errorf("unexpected client_company_name: %q", ds["client_company_name"])
-	}
-	if _, ok := ds["your_company_name"]; !ok {
-		t.Error("missing your_company_name key")
 	}
 }
 

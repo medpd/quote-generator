@@ -3,14 +3,16 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/medpd/quote-generator/internal/importer"
-	"github.com/medpd/quote-generator/internal/model"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
 	"path/filepath"
 	"strings"
+
+	"github.com/medpd/quote-generator/internal/importer"
+	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 )
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
@@ -134,7 +136,7 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	batch := make([]BatchRecordInput, 0, len(payload.Items))
+	batch := make([]store.BatchRecordInput, 0, len(payload.Items))
 	for i, it := range payload.Items {
 		name := importer.SanitizeField(it.Name, 500)
 		if name == "" {
@@ -164,7 +166,7 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 
 		valueRounded := math.Round(it.ValueNet*100) / 100
 		markupRounded := math.Round(it.Markup*100) / 100
-		batch = append(batch, BatchRecordInput{
+		batch = append(batch, store.BatchRecordInput{
 			Name:      name,
 			Value:     fmt.Sprintf("%.2f", valueRounded),
 			Quantity:  it.Quantity,

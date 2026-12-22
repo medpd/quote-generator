@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"context"
@@ -14,11 +14,11 @@ import (
 	"github.com/medpd/quote-generator/internal/model"
 )
 
-const maxQuoteNumberAttempts = 5
+const MaxQuoteNumberAttempts = 5
 
 var ErrQuoteArchived = errors.New("quote is archived")
 
-func isUniqueConstraintErr(err error) bool {
+func IsUniqueConstraintErr(err error) bool {
 	if err == nil {
 		return false
 	}
@@ -44,7 +44,7 @@ func (s *SQLiteRecordStore) CreateQuote(ctx context.Context, userID int, name, c
 	return res.LastInsertId()
 }
 
-func (s *SQLiteRecordStore) createQuoteWithItemsTx(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
+func (s *SQLiteRecordStore) CreateQuoteWithItemsTx(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
@@ -567,18 +567,18 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	defer func() { _ = stmt.Close() }()
 
 	var res sql.Result
-	for attempt := 0; attempt < maxQuoteNumberAttempts; attempt++ {
-		quoteNumber := model.GenerateQuoteNumber(newUserID, warsawLoc)
+	for attempt := 0; attempt < MaxQuoteNumberAttempts; attempt++ {
+		quoteNumber := model.GenerateQuoteNumber(newUserID, s.loc)
 		res, err = stmt.ExecContext(ctx, newUserID, name, clientName, quoteNumber, vatRate, total, totalVAT, totalMarkup)
 		if err == nil {
 			break
 		}
-		if !isUniqueConstraintErr(err) {
+		if !IsUniqueConstraintErr(err) {
 			return 0, fmt.Errorf("error creating copied quote: %w", err)
 		}
 	}
 	if err != nil {
-		return 0, fmt.Errorf("error creating copied quote after %d attempts: %w", maxQuoteNumberAttempts, err)
+		return 0, fmt.Errorf("error creating copied quote after %d attempts: %w", MaxQuoteNumberAttempts, err)
 	}
 
 	newQuoteID, err := res.LastInsertId()

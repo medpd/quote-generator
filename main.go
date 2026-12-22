@@ -18,6 +18,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 	"github.com/medpd/quote-generator/web"
 )
 
@@ -43,17 +44,9 @@ const (
 	defaultDBPath = "/data/data.db"
 )
 
-func sqliteDSN(path string) string {
-	sep := "?"
-	if strings.Contains(path, "?") {
-		sep = "&"
-	}
-	return path + sep + "_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
-}
-
 type Application struct {
 	logger      *slog.Logger
-	store       *SQLiteRecordStore
+	store       *store.SQLiteRecordStore
 	templates   *template.Template
 	sessions    *sessions.CookieStore
 	authLimiter *authRateLimiter
@@ -80,7 +73,7 @@ func main() {
 		dbPath = defaultDBPath
 	}
 
-	db, err := sql.Open("sqlite3", sqliteDSN(dbPath))
+	db, err := sql.Open("sqlite3", store.SQLiteDSN(dbPath))
 	if err != nil {
 		logger.Error("Failed to open database", slog.Any("error", err))
 		os.Exit(1)
@@ -96,13 +89,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	store := NewSQLiteRecordStore(db, logger)
-	if err := store.Init(context.Background()); err != nil {
+	recordStore := store.NewSQLiteRecordStore(db, logger, warsawLoc)
+	if err := recordStore.Init(context.Background()); err != nil {
 		logger.Error("Failed to initialize database store", slog.Any("error", err))
 		os.Exit(1)
 	}
 
-	if err := store.SeedDefaultAdmin(context.Background()); err != nil {
+	if err := recordStore.SeedDefaultAdmin(context.Background()); err != nil {
 		logger.Error("Failed to seed default admin user", slog.Any("error", err))
 		os.Exit(1)
 	}
@@ -119,7 +112,7 @@ func main() {
 
 	app := &Application{
 		logger:      logger,
-		store:       store,
+		store:       recordStore,
 		templates:   tmpl,
 		sessions:    cookieStore,
 		authLimiter: newAuthRateLimiter(15, 5*time.Minute),

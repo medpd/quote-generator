@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"context"
@@ -182,9 +182,9 @@ func TestCreateQuoteWithItemsTx(t *testing.T) {
 		{Name: "B", Value: "20", Quantity: 2, Markup: "5"},
 	}
 
-	qid, err := store.createQuoteWithItemsTx(ctx, u.ID, "Tx Quote", "Client", "QN-TX", 50, 61.5, 5, items)
+	qid, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Tx Quote", "Client", "QN-TX", 50, 61.5, 5, items)
 	if err != nil {
-		t.Fatalf("createQuoteWithItemsTx: %v", err)
+		t.Fatalf("CreateQuoteWithItemsTx: %v", err)
 	}
 
 	gotItems, _ := store.GetQuoteItems(ctx, int(qid), u.ID)
@@ -251,8 +251,8 @@ func TestQuoteNumberUniqueIndex(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected unique constraint error for duplicate quote_number")
 	}
-	if !isUniqueConstraintErr(err) {
-		t.Errorf("expected isUniqueConstraintErr=true, got err: %v", err)
+	if !IsUniqueConstraintErr(err) {
+		t.Errorf("expected IsUniqueConstraintErr=true, got err: %v", err)
 	}
 
 	// Empty quote numbers remain permitted for legacy records.

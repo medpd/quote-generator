@@ -15,6 +15,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 	"github.com/medpd/quote-generator/web"
 )
 
@@ -26,7 +27,7 @@ func approxEqual(a, b float64) bool {
 	return math.Abs(a-b) < 1e-9
 }
 
-func newTestDB(t *testing.T) *SQLiteRecordStore {
+func newTestDB(t *testing.T) *store.SQLiteRecordStore {
 	t.Helper()
 	db, err := sql.Open("sqlite3", ":memory:")
 	if err != nil {
@@ -40,45 +41,45 @@ func newTestDB(t *testing.T) *SQLiteRecordStore {
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	store := NewSQLiteRecordStore(db, logger)
+	s := store.NewSQLiteRecordStore(db, logger, warsawLoc)
 
-	if err := store.Init(context.Background()); err != nil {
+	if err := s.Init(context.Background()); err != nil {
 		t.Fatalf("init store: %v", err)
 	}
 
-	return store
+	return s
 }
 
-func seedUser(t *testing.T, store *SQLiteRecordStore, email, password string, admin bool) *model.User {
+func seedUser(t *testing.T, s *store.SQLiteRecordStore, email, password string, admin bool) *model.User {
 	t.Helper()
 	var err error
 	if admin {
-		err = store.CreateUserAdmin(context.Background(), email, password, true)
+		err = s.CreateUserAdmin(context.Background(), email, password, true)
 	} else {
-		err = store.CreateUser(context.Background(), email, password)
+		err = s.CreateUser(context.Background(), email, password)
 	}
 	if err != nil {
 		t.Fatalf("seed user %s: %v", email, err)
 	}
-	u, err := store.GetUserByEmail(context.Background(), email)
+	u, err := s.GetUserByEmail(context.Background(), email)
 	if err != nil {
 		t.Fatalf("get seeded user %s: %v", email, err)
 	}
 	return u
 }
 
-func seedRecord(t *testing.T, store *SQLiteRecordStore, userID int, name, value string, quantity int, markup string) int64 {
+func seedRecord(t *testing.T, s *store.SQLiteRecordStore, userID int, name, value string, quantity int, markup string) int64 {
 	t.Helper()
-	id, err := store.Create(context.Background(), userID, name, value, quantity, markup, "", "")
+	id, err := s.Create(context.Background(), userID, name, value, quantity, markup, "", "")
 	if err != nil {
 		t.Fatalf("seed record: %v", err)
 	}
 	return id
 }
 
-func seedQuote(t *testing.T, store *SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
+func seedQuote(t *testing.T, s *store.SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
 	t.Helper()
-	id, err := store.createQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, warsawLoc), 100.0, 123.0, 20.0, items)
+	id, err := s.CreateQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, warsawLoc), 100.0, 123.0, 20.0, items)
 	if err != nil {
 		t.Fatalf("seed quote: %v", err)
 	}
@@ -94,20 +95,20 @@ func loadTestTemplates(t *testing.T) *template.Template {
 	return tmpl
 }
 
-func newTestServer(t *testing.T) (*Application, *SQLiteRecordStore) {
+func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 	t.Helper()
-	store := newTestDB(t)
+	s := newTestDB(t)
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 	tmpl := loadTestTemplates(t)
 	cookieStore := newCookieStore(logger)
 
 	app := &Application{
 		logger:    logger,
-		store:     store,
+		store:     s,
 		templates: tmpl,
 		sessions:  cookieStore,
 	}
-	return app, store
+	return app, s
 }
 
 func attachSession(req *http.Request, app *Application, user *model.User) {

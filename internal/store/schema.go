@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"context"
@@ -246,7 +246,7 @@ func (s *SQLiteRecordStore) SeedDefaultAdmin(ctx context.Context) error {
 		return fmt.Errorf("could not retrieve default admin user after creation: %w", err)
 	}
 
-	seedDefaultSettings(ctx, s, s.logger, user.ID)
+	s.SeedDefaultSettings(ctx, user.ID)
 
 	if generated {
 		s.logger.WarnContext(

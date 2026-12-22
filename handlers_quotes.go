@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 )
 
 func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +92,7 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 			redirectFlash(w, r, "message", "/quotes", fmt.Sprintf("Zapisano ofertę #%d jako wersję v%d", targetQuoteID, newVersion))
 			return
 		}
-		if errors.Is(err, ErrQuoteArchived) {
+		if errors.Is(err, store.ErrQuoteArchived) {
 			redirectFlash(w, r, "error", "/new", "Oferta o tej nazwie jest zarchiwizowana. Zmień nazwę oferty lub przywróć jej status.")
 			return
 		}
@@ -104,13 +105,13 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	var quoteID int64
-	for attempt := 0; attempt < maxQuoteNumberAttempts; attempt++ {
+	for attempt := 0; attempt < store.MaxQuoteNumberAttempts; attempt++ {
 		quoteNumber := model.GenerateQuoteNumber(user.ID, warsawLoc)
 		quoteID, err = app.store.SaveQuoteFromDraftTx(ctx, user.ID, quoteName, clientName, quoteNumber, vatRatePct, totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords)
 		if err == nil {
 			break
 		}
-		if !isUniqueConstraintErr(err) {
+		if !store.IsUniqueConstraintErr(err) {
 			break
 		}
 	}
@@ -244,7 +245,7 @@ func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request)
 			redirectFlash(w, r, "error", "/quotes", "Nie znaleziono oferty")
 			return
 		}
-		if errors.Is(err, ErrQuoteArchived) {
+		if errors.Is(err, store.ErrQuoteArchived) {
 			redirectFlash(w, r, "error", "/quotes", "Nie można edytować zarchiwizowanej oferty. Zmień jej status, aby ją wczytać.")
 			return
 		}

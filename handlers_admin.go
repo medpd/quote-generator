@@ -148,7 +148,7 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 		if err != nil {
 			app.logger.ErrorContext(ctx, "Could not retrieve user after admin creation", slog.Any("error", err))
 		} else {
-			seedDefaultSettings(ctx, app.store, app.logger, created.ID)
+			app.store.SeedDefaultSettings(ctx, created.ID)
 		}
 
 		redirectFlash(w, r, "message", "/admin/users", "Użytkownik został utworzony")
