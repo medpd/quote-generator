@@ -56,7 +56,7 @@ func (app *Application) importPreviewHandler(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Wybierz plik Excel (.xlsx lub .xlsm)"})
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	ext := strings.ToLower(filepath.Ext(header.Filename))
 	if ext != ".xlsx" && ext != ".xlsm" {

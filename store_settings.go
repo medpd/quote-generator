@@ -34,7 +34,7 @@ func (s *SQLiteRecordStore) GetAllSettings(ctx context.Context, userID int) (map
 	if err != nil {
 		return nil, fmt.Errorf("error querying settings: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	settings := make(map[string]string)
 	for rows.Next() {
