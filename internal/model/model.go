@@ -182,22 +182,6 @@ type DraftMeta struct {
 	VATRate           *float64
 }
 
-// ClientSnapshot returns the client snapshot stored on the draft metadata.
-func (d *DraftMeta) ClientSnapshot() ClientSnapshot {
-	if d == nil {
-		return ClientSnapshot{}
-	}
-	return ClientSnapshot{
-		ClientID:    d.ClientID,
-		CompanyName: d.ClientCompanyName,
-		Address:     d.ClientAddress,
-		VatID:       d.ClientVatID,
-		ContactName: d.ClientContactName,
-		Email:       d.ClientEmail,
-		Phone:       d.ClientPhone,
-	}
-}
-
 type Totals struct {
 	SumTotalValue           float64
 	SumTotalMarkup          float64
