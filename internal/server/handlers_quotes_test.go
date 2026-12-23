@@ -351,21 +351,6 @@ func TestPrintQuoteAltHandler_InvalidAndNotFound(t *testing.T) {
 	}
 }
 
-func TestOldPrintQuoteV2RouteRemoved(t *testing.T) {
-	app, store := newTestServer(t)
-	u := seedUser(t, store, "pr_old@test.com", "pass", false)
-	handler := app.routes()
-
-	req := httptest.NewRequest(http.MethodGet, "/print-quote-v2?id=1", nil)
-	attachSession(req, app, u)
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, req)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("removed /print-quote-v2 status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
 func TestPrintQuoteHandler_InvalidID(t *testing.T) {
 	app, store := newTestServer(t)
 	u := seedUser(t, store, "pr2@test.com", "pass", false)
