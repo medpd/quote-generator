@@ -716,7 +716,7 @@
 
                 <div class="doc-meta-block">
                     <p class="doc-kicker">{{$L.T "print.heading_modern"}}</p>
-                    <p class="doc-number">{{.Quote.QuoteNumber}}{{if gt .Quote.Version 1}} · v{{.Quote.Version}}{{end}}</p>
+                    <p class="doc-number">{{.Quote.QuoteNumber}}</p>
                     <div class="meta-grid">
                         <span class="meta-label">{{$L.T "print.issue_date_label"}}</span>
                         <span class="meta-value" id="print-date"></span>
@@ -802,6 +802,14 @@
                         onchange="toggleColumn('col-gwarancja', this.checked)"
                     />
                     {{$L.T "print.hide_warranty"}}
+                </label>
+                <label>
+                    <input
+                        type="checkbox"
+                        id="hide-subject"
+                        onchange="toggleColumn('quote-subject', this.checked)"
+                    />
+                    {{$L.T "print.hide_subject"}}
                 </label>
             </div>
 

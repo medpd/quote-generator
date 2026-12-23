@@ -99,9 +99,6 @@ func renderModern(c *canvas, doc Document) error {
 	if quoteNum == "" && doc.Quote.ID > 0 {
 		quoteNum = fmt.Sprintf("#%d", doc.Quote.ID)
 	}
-	if doc.Quote.Version > 1 {
-		quoteNum += fmt.Sprintf(" · v%d", doc.Quote.Version)
-	}
 	numH := lineHeightMM(13, 1.25)
 	c.setTextColor(modernInkPrimary)
 	if err := c.drawFittedText(rightX, rightY, rightHeaderW, numH, quoteNum, gopdf.Right|gopdf.Top, true, 13, 9.5); err != nil {
@@ -183,7 +180,7 @@ func renderModern(c *canvas, doc Document) error {
 
 	var subjectLines []string
 	subjectLineH := lineHeightMM(8.2, 1.38)
-	if strings.TrimSpace(doc.Quote.Name) != "" {
+	if !doc.Columns.HideSubject && strings.TrimSpace(doc.Quote.Name) != "" {
 		if err := c.setFont(false, 8.2); err != nil {
 			return err
 		}

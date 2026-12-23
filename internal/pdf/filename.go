@@ -7,8 +7,7 @@ import (
 	"unicode"
 )
 
-// BuildFilename builds a sanitized PDF filename using the localized prefix, quote number (or ID),
-// and optional version suffix.
+// BuildFilename builds a sanitized PDF filename using the localized prefix and quote number (or ID).
 func BuildFilename(doc Document) string {
 	loc := doc.localizer()
 	prefix := sanitizeFilenamePart(loc.T("pdf.filename_prefix"))
@@ -25,11 +24,7 @@ func BuildFilename(doc Document) string {
 		}
 	}
 
-	name := prefix + "_" + ident
-	if doc.Quote != nil && doc.Quote.Version > 1 {
-		name += fmt.Sprintf("_v%d", doc.Quote.Version)
-	}
-	return name + ".pdf"
+	return prefix + "_" + ident + ".pdf"
 }
 
 // ContentDisposition formats a safe Content-Disposition header with an ASCII fallback

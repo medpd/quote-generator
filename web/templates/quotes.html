@@ -189,9 +189,7 @@
                                 <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-md hover:opacity-90 transition-opacity cursor-pointer border-none">{{$L.T "quotes.load"}}</button>
                             </form>
                             {{end}}
-                            <a href="/print-quote?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-colors mr-1">{{$L.T "quotes.print"}}</a>
-                            <a href="/print-quote-alt?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors mr-1" title="{{$L.T "quotes.print_alt_tooltip"}}">{{$L.T "quotes.print_alt"}}</a>
-                            <a href="/export-quote-pdf?id={{.ID}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors mr-1" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
+                            <a href="/pdf-quote?id={{.ID}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors mr-1" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
                             <a href="/share-quote?id={{.ID}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-sky-600 rounded-md hover:bg-sky-700 transition-colors mr-1" title="{{$L.T "quotes.share_tooltip"}}">{{$L.T "quotes.share"}}</a>
                             <form action="/delete-quote" method="post" class="inline-block" data-confirm="{{$L.Tf "quotes.delete_confirm" .ID}}">
                                 <input type="hidden" name="quote_id" value="{{.ID}}">
@@ -275,9 +273,7 @@
                                 </form>
                                 {{end}}
                             {{end}}
-                            <a href="/print-quote?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-colors mr-1">{{$L.T "quotes.print"}}</a>
-                            <a href="/print-quote-alt?id={{.ID}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors mr-1" title="{{$L.T "quotes.print_alt_tooltip"}}">{{$L.T "quotes.print_alt"}}</a>
-                            <a href="/export-quote-pdf?id={{.ID}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors mr-1" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
+                            <a href="/pdf-quote?id={{.ID}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors mr-1" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
                             <form action="/duplicate-quote" method="post" class="inline-block mr-1">
                                 <input type="hidden" name="quote_id" value="{{.ID}}">
                                 <button type="submit" title="{{$L.T "quotes.copy_to_mine_tooltip"}}" class="px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-opacity cursor-pointer border-none">{{$L.T "quotes.copy_to_mine"}}</button>
