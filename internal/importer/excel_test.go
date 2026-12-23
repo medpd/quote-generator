@@ -75,7 +75,7 @@ func TestParseExcelWorkbook_MultiSheetKalkulatorWorkbook(t *testing.T) {
 		t.Fatalf("WriteToBuffer: %v", err)
 	}
 
-	preview, err := ParseWorkbook(buf.Bytes(), "przykladowa-oferta.xlsx", 23.0)
+	preview, err := ParseWorkbookForLocale(buf.Bytes(), "przykladowa-oferta.xlsx", 23.0, nil)
 	if err != nil {
 		t.Fatalf("ParseWorkbook failed: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestParseExcelWorkbook_KalkulatorVariants(t *testing.T) {
 		t.Fatalf("WriteToBuffer: %v", err)
 	}
 
-	preview, err := ParseWorkbook(buf.Bytes(), "test.xlsx", 23.0)
+	preview, err := ParseWorkbookForLocale(buf.Bytes(), "test.xlsx", 23.0, nil)
 	if err != nil {
 		t.Fatalf("ParseWorkbook: %v", err)
 	}
@@ -263,12 +263,12 @@ func TestParseExcelWorkbook_KalkulatorVariants(t *testing.T) {
 }
 
 func TestGenerateExcelTemplate_RoundTrip(t *testing.T) {
-	data, err := GenerateTemplate()
+	data, err := GenerateTemplateForLocale(nil)
 	if err != nil {
 		t.Fatalf("GenerateTemplate: %v", err)
 	}
 
-	preview, err := ParseWorkbook(data, "szablon-oferty.xlsx", 23.0)
+	preview, err := ParseWorkbookForLocale(data, "szablon-oferty.xlsx", 23.0, nil)
 	if err != nil {
 		t.Fatalf("ParseWorkbook on generated template failed: %v", err)
 	}
@@ -284,12 +284,12 @@ func TestGenerateExcelTemplate_RoundTrip(t *testing.T) {
 func TestParseExcelWorkbook_RejectsInvalidFiles(t *testing.T) {
 	// Legacy .xls OLE2 header
 	ole2 := []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
-	if _, err := ParseWorkbook(ole2, "old.xls", 23.0); err == nil || !strings.Contains(err.Error(), ".xls") {
+	if _, err := ParseWorkbookForLocale(ole2, "old.xls", 23.0, nil); err == nil || !strings.Contains(err.Error(), ".xls") {
 		t.Errorf("expected .xls error, got %v", err)
 	}
 
 	// Plain text file
-	if _, err := ParseWorkbook([]byte("not an excel file"), "fake.xlsx", 23.0); err == nil {
+	if _, err := ParseWorkbookForLocale([]byte("not an excel file"), "fake.xlsx", 23.0, nil); err == nil {
 		t.Errorf("expected error for non-ZIP file")
 	}
 }

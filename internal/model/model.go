@@ -95,7 +95,13 @@ type Quote struct {
 	ID                int
 	UserID            int
 	Name              string
+	ClientID          *int
 	ClientCompanyName string
+	ClientAddress     string
+	ClientVatID       string
+	ClientContactName string
+	ClientEmail       string
+	ClientPhone       string
 	QuoteNumber       string
 	Status            string
 	Version           int
@@ -105,6 +111,22 @@ type Quote struct {
 	TotalValueWithVAT float64
 	TotalMarkup       float64
 	ShareCount        int
+}
+
+// ClientSnapshot returns the client snapshot stored on the quote.
+func (q *Quote) ClientSnapshot() ClientSnapshot {
+	if q == nil {
+		return ClientSnapshot{}
+	}
+	return ClientSnapshot{
+		ClientID:    q.ClientID,
+		CompanyName: q.ClientCompanyName,
+		Address:     q.ClientAddress,
+		VatID:       q.ClientVatID,
+		ContactName: q.ClientContactName,
+		Email:       q.ClientEmail,
+		Phone:       q.ClientPhone,
+	}
 }
 
 type QuoteShare struct {
@@ -130,7 +152,13 @@ type QuoteVersion struct {
 	QuoteID           int
 	Version           int
 	Name              string
+	ClientID          *int
 	ClientCompanyName string
+	ClientAddress     string
+	ClientVatID       string
+	ClientContactName string
+	ClientEmail       string
+	ClientPhone       string
 	VATRate           float64
 	TotalValue        float64
 	TotalValueWithVAT float64
@@ -144,8 +172,30 @@ type DraftMeta struct {
 	SourceOwnerEmail  string
 	IsSharedSource    bool
 	QuoteName         string
+	ClientID          *int
 	ClientCompanyName string
+	ClientAddress     string
+	ClientVatID       string
+	ClientContactName string
+	ClientEmail       string
+	ClientPhone       string
 	VATRate           *float64
+}
+
+// ClientSnapshot returns the client snapshot stored on the draft metadata.
+func (d *DraftMeta) ClientSnapshot() ClientSnapshot {
+	if d == nil {
+		return ClientSnapshot{}
+	}
+	return ClientSnapshot{
+		ClientID:    d.ClientID,
+		CompanyName: d.ClientCompanyName,
+		Address:     d.ClientAddress,
+		VatID:       d.ClientVatID,
+		ContactName: d.ClientContactName,
+		Email:       d.ClientEmail,
+		Phone:       d.ClientPhone,
+	}
 }
 
 type Totals struct {
@@ -175,4 +225,7 @@ const (
 	ActionQuoteStatus  = "quote_status"
 	ActionShareQuote   = "share_quote"
 	ActionUnshareQuote = "unshare_quote"
+	ActionCreateClient = "create_client"
+	ActionUpdateClient = "update_client"
+	ActionDeleteClient = "delete_client"
 )

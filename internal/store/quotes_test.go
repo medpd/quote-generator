@@ -8,18 +8,35 @@ import (
 	"github.com/medpd/quote-generator/internal/model"
 )
 
-func TestCreateQuote(t *testing.T) {
+func TestCreateQuoteTx(t *testing.T) {
 	store := newTestDB(t)
 	ctx := context.Background()
 
 	u := seedUser(t, store, "q@test.com", "pass", false)
 
-	id, err := store.CreateQuote(ctx, u.ID, "Test Quote", "ClientCo", "QN-001", 100.0, 123.0, 20.0)
+	id, err := store.CreateQuoteTx(ctx, QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Test Quote",
+		Client:      model.ClientSnapshot{CompanyName: "ClientCo"},
+		QuoteNumber: "QN-001",
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  100.0,
+		TotalVAT:    123.0,
+		TotalMarkup: 20.0,
+	})
 	if err != nil {
-		t.Fatalf("CreateQuote: %v", err)
+		t.Fatalf("CreateQuoteTx: %v", err)
 	}
 	if id == 0 {
 		t.Error("expected non-zero quote ID")
+	}
+
+	versions, err := store.GetQuoteVersions(ctx, int(id), u.ID)
+	if err != nil {
+		t.Fatalf("GetQuoteVersions: %v", err)
+	}
+	if len(versions) != 1 || versions[0].Version != 1 {
+		t.Errorf("expected initial v1 version row, got %+v", versions)
 	}
 }
 
@@ -30,11 +47,11 @@ func TestGetAllQuotesScoped(t *testing.T) {
 	u1 := seedUser(t, store, "qa@test.com", "pass", false)
 	u2 := seedUser(t, store, "qb@test.com", "pass", false)
 
-	if _, err := store.CreateQuote(ctx, u1.ID, "Q1", "C1", "", 100, 123, 20); err != nil {
-		t.Fatalf("CreateQuote u1: %v", err)
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u1.ID, Name: "Q1", Client: model.ClientSnapshot{CompanyName: "C1"}, VATRate: 23, TotalValue: 100, TotalVAT: 123, TotalMarkup: 20}); err != nil {
+		t.Fatalf("CreateQuoteTx u1: %v", err)
 	}
-	if _, err := store.CreateQuote(ctx, u2.ID, "Q2", "C2", "", 200, 246, 40); err != nil {
-		t.Fatalf("CreateQuote u2: %v", err)
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u2.ID, Name: "Q2", Client: model.ClientSnapshot{CompanyName: "C2"}, VATRate: 23, TotalValue: 200, TotalVAT: 246, TotalMarkup: 40}); err != nil {
+		t.Fatalf("CreateQuoteTx u2: %v", err)
 	}
 
 	q1, _ := store.GetAllQuotes(ctx, u1.ID)
@@ -53,7 +70,7 @@ func TestGetQuote(t *testing.T) {
 	ctx := context.Background()
 
 	u := seedUser(t, store, "gq@test.com", "pass", false)
-	id, _ := store.CreateQuote(ctx, u.ID, "My Quote", "Client", "QN-1", 500, 615, 100)
+	id, _ := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u.ID, Name: "My Quote", Client: model.ClientSnapshot{CompanyName: "Client"}, QuoteNumber: "QN-1", VATRate: 23, TotalValue: 500, TotalVAT: 615, TotalMarkup: 100})
 
 	q, err := store.GetQuote(ctx, int(id), u.ID)
 	if err != nil {
@@ -172,7 +189,7 @@ func TestCopyQuote(t *testing.T) {
 	}
 }
 
-func TestCreateQuoteWithItemsTx(t *testing.T) {
+func TestCreateQuoteTx_WithItems(t *testing.T) {
 	store := newTestDB(t)
 	ctx := context.Background()
 
@@ -182,35 +199,32 @@ func TestCreateQuoteWithItemsTx(t *testing.T) {
 		{Name: "B", Value: "20", Quantity: 2, Markup: "5"},
 	}
 
-	qid, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Tx Quote", "Client", "QN-TX", 50, 61.5, 5, items)
+	qid, err := store.CreateQuoteTx(ctx, QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Tx Quote",
+		Client:      model.ClientSnapshot{CompanyName: "Client"},
+		QuoteNumber: "QN-TX",
+		VATRate:     0,
+		TotalValue:  50,
+		TotalVAT:    50,
+		TotalMarkup: 5,
+		Items:       items,
+	})
 	if err != nil {
-		t.Fatalf("CreateQuoteWithItemsTx: %v", err)
+		t.Fatalf("CreateQuoteTx: %v", err)
+	}
+
+	q, err := store.GetQuote(ctx, int(qid), u.ID)
+	if err != nil {
+		t.Fatalf("GetQuote: %v", err)
+	}
+	if q.VATRate != 0 {
+		t.Errorf("explicit 0%% VATRate = %v, want 0", q.VATRate)
 	}
 
 	gotItems, _ := store.GetQuoteItems(ctx, int(qid), u.ID)
 	if len(gotItems) != 2 {
 		t.Errorf("expected 2 items, got %d", len(gotItems))
-	}
-}
-
-func TestSaveQuoteItem(t *testing.T) {
-	store := newTestDB(t)
-	ctx := context.Background()
-
-	u := seedUser(t, store, "sqi@test.com", "pass", false)
-	qid, _ := store.CreateQuote(ctx, u.ID, "Solo Quote", "C", "", 0, 0, 0)
-
-	item := model.DBRecord{Name: "Solo", Value: "300", Quantity: 1, Markup: "0", Comments: "", Gwarancja: ""}
-	if err := store.SaveQuoteItem(ctx, qid, item); err != nil {
-		t.Fatalf("SaveQuoteItem: %v", err)
-	}
-
-	items, _ := store.GetQuoteItems(ctx, int(qid), u.ID)
-	if len(items) != 1 {
-		t.Fatalf("expected 1 item, got %d", len(items))
-	}
-	if items[0].Name != "Solo" {
-		t.Errorf("Name = %q, want Solo", items[0].Name)
 	}
 }
 
@@ -221,11 +235,11 @@ func TestGetAllQuotesAdmin(t *testing.T) {
 	u1 := seedUser(t, store, "adm1@test.com", "pass", false)
 	u2 := seedUser(t, store, "adm2@test.com", "pass", false)
 
-	if _, err := store.CreateQuote(ctx, u1.ID, "Q1", "", "", 100, 123, 0); err != nil {
-		t.Fatalf("CreateQuote u1: %v", err)
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u1.ID, Name: "Q1", VATRate: 23, TotalValue: 100, TotalVAT: 123}); err != nil {
+		t.Fatalf("CreateQuoteTx u1: %v", err)
 	}
-	if _, err := store.CreateQuote(ctx, u2.ID, "Q2", "", "", 200, 246, 0); err != nil {
-		t.Fatalf("CreateQuote u2: %v", err)
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u2.ID, Name: "Q2", VATRate: 23, TotalValue: 200, TotalVAT: 246}); err != nil {
+		t.Fatalf("CreateQuoteTx u2: %v", err)
 	}
 
 	all, err := store.GetAllQuotesAdmin(ctx)
@@ -243,11 +257,11 @@ func TestQuoteNumberUniqueIndex(t *testing.T) {
 
 	u := seedUser(t, store, "uniq@test.com", "pass", false)
 
-	if _, err := store.CreateQuote(ctx, u.ID, "Q1", "C1", "20261201-1-000001", 100, 123, 0); err != nil {
-		t.Fatalf("first CreateQuote: %v", err)
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u.ID, Name: "Q1", Client: model.ClientSnapshot{CompanyName: "C1"}, QuoteNumber: "20261201-1-000001", VATRate: 23, TotalValue: 100, TotalVAT: 123}); err != nil {
+		t.Fatalf("first CreateQuoteTx: %v", err)
 	}
 
-	_, err := store.CreateQuote(ctx, u.ID, "Q2", "C2", "20261201-1-000001", 200, 246, 0)
+	_, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u.ID, Name: "Q2", Client: model.ClientSnapshot{CompanyName: "C2"}, QuoteNumber: "20261201-1-000001", VATRate: 23, TotalValue: 200, TotalVAT: 246})
 	if err == nil {
 		t.Fatal("expected unique constraint error for duplicate quote_number")
 	}
@@ -256,10 +270,10 @@ func TestQuoteNumberUniqueIndex(t *testing.T) {
 	}
 
 	// Empty quote numbers remain permitted for legacy records.
-	if _, err := store.CreateQuote(ctx, u.ID, "Legacy1", "C1", "", 10, 12.3, 0); err != nil {
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u.ID, Name: "Legacy1", Client: model.ClientSnapshot{CompanyName: "C1"}, QuoteNumber: "", VATRate: 23, TotalValue: 10, TotalVAT: 12.3}); err != nil {
 		t.Fatalf("legacy empty quote_number 1 failed: %v", err)
 	}
-	if _, err := store.CreateQuote(ctx, u.ID, "Legacy2", "C2", "", 20, 24.6, 0); err != nil {
+	if _, err := store.CreateQuoteTx(ctx, QuoteSaveInput{UserID: u.ID, Name: "Legacy2", Client: model.ClientSnapshot{CompanyName: "C2"}, QuoteNumber: "", VATRate: 23, TotalValue: 20, TotalVAT: 24.6}); err != nil {
 		t.Fatalf("legacy empty quote_number 2 failed: %v", err)
 	}
 }
@@ -335,7 +349,6 @@ func TestSaveNewQuoteVersionTx_PreservesIDAndHistory(t *testing.T) {
 
 	u := seedUser(t, store, "ver@test.com", "pass", false)
 
-	// Seed legacy v1 quote (without quote_versions row)
 	v1Items := []model.DBRecord{{Name: "Old Item", Value: "100.00", Quantity: 1, Markup: "0.00"}}
 	qid := int(seedQuote(t, store, u.ID, "Versioned Quote", v1Items))
 	origQuote, _ := store.GetQuote(ctx, qid, u.ID)
@@ -345,7 +358,16 @@ func TestSaveNewQuoteVersionTx_PreservesIDAndHistory(t *testing.T) {
 		{Name: "New Item A", Value: "150.00", Quantity: 2, Markup: "10.00"},
 		{Name: "New Item B", Value: "50.00", Quantity: 1, Markup: "0.00"},
 	}
-	newVer, err := store.SaveNewQuoteVersionTx(ctx, qid, u.ID, "Versioned Quote", "Client V2", model.DefaultVATRate, 380.0, 467.4, 30.0, v2Items)
+	newVer, err := store.SaveNewQuoteVersionTx(ctx, qid, QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Versioned Quote",
+		Client:      model.ClientSnapshot{CompanyName: "Client V2"},
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  380.0,
+		TotalVAT:    467.4,
+		TotalMarkup: 30.0,
+		Items:       v2Items,
+	})
 	if err != nil {
 		t.Fatalf("SaveNewQuoteVersionTx: %v", err)
 	}
@@ -362,7 +384,7 @@ func TestSaveNewQuoteVersionTx_PreservesIDAndHistory(t *testing.T) {
 		t.Errorf("unexpected updated quote: %+v", allQuotes[0])
 	}
 
-	// History should contain both v2 and backfilled v1
+	// History should contain both v2 and v1
 	versions, err := store.GetQuoteVersions(ctx, qid, u.ID)
 	if err != nil {
 		t.Fatalf("GetQuoteVersions: %v", err)

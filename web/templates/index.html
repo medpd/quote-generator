@@ -371,23 +371,82 @@
                     {{end}}
                 </div>
                 {{end}}
-                <form action="/save-quote" method="post" class="flex flex-col md:flex-row md:items-end gap-3">
+                <form action="/save-quote" method="post" class="space-y-3">
                     <input type="hidden" name="vat_rate" value="{{$rawVAT}}">
-                    <div class="flex-grow w-full">
-                        <label for="client_company_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.client_company_label"}}</label>
-                        <input type="text" id="client_company_name" name="client_company_name" value="{{.ClientCompanyName}}"
-                               placeholder="{{$L.T "editor.client_company_placeholder"}}"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="flex-grow">
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="client_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.client_select_label"}}</label>
+                                <a href="/clients" class="text-xs text-primary hover:underline">{{$L.T "editor.client_manage_link"}}</a>
+                            </div>
+                            <select id="client_id" name="client_id"
+                                    class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                                <option value="">{{$L.T "editor.client_select_custom"}}</option>
+                                {{$selectedCID := .ClientID}}
+                                {{range .Clients}}
+                                <option value="{{.ID}}"
+                                        data-company="{{.CompanyName}}"
+                                        data-vat-id="{{.VatID}}"
+                                        data-address="{{.Address}}"
+                                        data-contact="{{.ContactName}}"
+                                        data-email="{{.Email}}"
+                                        data-phone="{{.Phone}}"
+                                        {{if eq $selectedCID .ID}}selected{{end}}>{{.CompanyName}}{{if .VatID}} ({{.VatID}}){{end}}</option>
+                                {{end}}
+                            </select>
+                        </div>
                     </div>
-                    <div class="flex-grow w-full">
-                        <label for="quote_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.quote_name_label"}}</label>
-                        <input type="text" id="quote_name" name="quote_name" value="{{.QuoteName}}" placeholder="{{$L.T "editor.quote_name_placeholder"}}"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    <div class="flex flex-col md:flex-row md:items-end gap-3">
+                        <div class="flex-grow w-full">
+                            <label for="client_company_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.client_company_label"}}</label>
+                            <input type="text" id="client_company_name" name="client_company_name" value="{{.ClientCompanyName}}"
+                                   placeholder="{{$L.T "editor.client_company_placeholder"}}"
+                                   class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="flex-grow w-full">
+                            <label for="quote_name" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.quote_name_label"}}</label>
+                            <input type="text" id="quote_name" name="quote_name" value="{{.QuoteName}}" placeholder="{{$L.T "editor.quote_name_placeholder"}}"
+                                   class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <button type="submit"
+                                class="px-6 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap w-full md:w-auto">
+                            💾 {{$L.T "editor.save_quote_btn"}}
+                        </button>
                     </div>
-                    <button type="submit"
-                            class="px-6 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap w-full md:w-auto">
-                        💾 {{$L.T "editor.save_quote_btn"}}
-                    </button>
+                    <details id="client-details-panel" class="border border-gray-200 dark:border-gray-700 rounded-md px-4 py-3 bg-gray-50 dark:bg-gray-900/40" {{if or .ClientVatID .ClientContactName .ClientEmail .ClientPhone .ClientAddress}}open{{end}}>
+                        <summary class="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer select-none">{{$L.T "editor.client_details_toggle"}}</summary>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                            <div>
+                                <label for="client_vat_id" class="block text-xs font-medium mb-1 text-gray-600 dark:text-gray-400">{{$L.T "editor.client_vat_id_label"}}</label>
+                                <input type="text" id="client_vat_id" name="client_vat_id" maxlength="64" value="{{.ClientVatID}}"
+                                       class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            </div>
+                            <div>
+                                <label for="client_contact_name" class="block text-xs font-medium mb-1 text-gray-600 dark:text-gray-400">{{$L.T "editor.client_contact_label"}}</label>
+                                <input type="text" id="client_contact_name" name="client_contact_name" maxlength="200" value="{{.ClientContactName}}"
+                                       class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            </div>
+                            <div>
+                                <label for="client_email" class="block text-xs font-medium mb-1 text-gray-600 dark:text-gray-400">{{$L.T "editor.client_email_label"}}</label>
+                                <input type="email" id="client_email" name="client_email" maxlength="200" value="{{.ClientEmail}}"
+                                       class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            </div>
+                            <div>
+                                <label for="client_phone" class="block text-xs font-medium mb-1 text-gray-600 dark:text-gray-400">{{$L.T "editor.client_phone_label"}}</label>
+                                <input type="tel" id="client_phone" name="client_phone" maxlength="64" value="{{.ClientPhone}}"
+                                       class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label for="client_address" class="block text-xs font-medium mb-1 text-gray-600 dark:text-gray-400">{{$L.T "editor.client_address_label"}}</label>
+                                <textarea id="client_address" name="client_address" rows="2" maxlength="500"
+                                          class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.ClientAddress}}</textarea>
+                            </div>
+                        </div>
+                    </details>
+                    <label id="save-client-wrap" class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer {{if gt .ClientID 0}}hidden{{end}}">
+                        <input type="checkbox" id="save_client" name="save_client" class="rounded border-gray-300 dark:border-gray-600">
+                        <span>{{$L.T "editor.client_save_to_directory"}}</span>
+                    </label>
                 </form>
                 <form action="/clear-draft" method="post" class="mt-3" data-confirm="{{$L.T "editor.clear_draft_confirm"}}">
                     <button type="submit"
@@ -1096,6 +1155,39 @@
                     } catch (err) {
                         showImportError(err.message || S.importSaveFailed || '');
                         updateConfirmLabel();
+                    }
+                });
+            }
+
+            // --- Saved Client Picker Logic ---
+            const clientSelect = document.getElementById('client_id');
+            if (clientSelect) {
+                const companyInput = document.getElementById('client_company_name');
+                const vatInput = document.getElementById('client_vat_id');
+                const addressInput = document.getElementById('client_address');
+                const contactInput = document.getElementById('client_contact_name');
+                const emailInput = document.getElementById('client_email');
+                const phoneInput = document.getElementById('client_phone');
+                const detailsPanel = document.getElementById('client-details-panel');
+                const saveWrap = document.getElementById('save-client-wrap');
+                const saveCheckbox = document.getElementById('save_client');
+
+                clientSelect.addEventListener('change', () => {
+                    const opt = clientSelect.options[clientSelect.selectedIndex];
+                    if (opt && opt.value) {
+                        if (companyInput) companyInput.value = opt.dataset.company || '';
+                        if (vatInput) vatInput.value = opt.dataset.vatId || '';
+                        if (addressInput) addressInput.value = opt.dataset.address || '';
+                        if (contactInput) contactInput.value = opt.dataset.contact || '';
+                        if (emailInput) emailInput.value = opt.dataset.email || '';
+                        if (phoneInput) phoneInput.value = opt.dataset.phone || '';
+                        if (detailsPanel && (opt.dataset.vatId || opt.dataset.address || opt.dataset.contact || opt.dataset.email || opt.dataset.phone)) {
+                            detailsPanel.open = true;
+                        }
+                        if (saveWrap) saveWrap.classList.add('hidden');
+                        if (saveCheckbox) saveCheckbox.checked = false;
+                    } else {
+                        if (saveWrap) saveWrap.classList.remove('hidden');
                     }
                 });
             }

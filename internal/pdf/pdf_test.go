@@ -692,3 +692,63 @@ func extractPDFText(t *testing.T, data []byte) string {
 	}
 	return out.String()
 }
+
+func TestRender_ClientSnapshotDetails_AndLegacyNameOnly(t *testing.T) {
+	items, totals := sampleItems(23.0)
+	warsaw, _ := time.LoadLocation("Europe/Warsaw")
+	issueDate := time.Date(2026, 12, 23, 0, 0, 0, 0, warsaw)
+	validUntil := time.Date(2027, 1, 22, 0, 0, 0, 0, warsaw)
+
+	richQuote := sampleQuote(42, 1, 23.0)
+	richQuote.ClientAddress = "ul. Przykładowa 7\n00-950 Warszawa"
+	richQuote.ClientVatID = "PL5259998877"
+	richQuote.ClientContactName = "Katarzyna Zielińska"
+	richQuote.ClientEmail = "katarzyna@klient.pl"
+	richQuote.ClientPhone = "+48 600 700 800"
+
+	for _, layout := range []Layout{LayoutModern, LayoutClassic} {
+		for _, lang := range []string{"pl", "en"} {
+			loc := i18n.Default().Localizer(lang, warsaw)
+			pdfBytes, err := Render(Document{
+				Layout:     layout,
+				Localizer:  loc,
+				Quote:      richQuote,
+				Items:      items,
+				Totals:     totals,
+				VATRatePct: 23.0,
+				Seller:     sampleSeller(),
+				IssueDate:  issueDate,
+				ValidUntil: validUntil,
+			})
+			if err != nil {
+				t.Fatalf("Render(%s, %s) rich client: %v", layout, lang, err)
+			}
+			extracted := extractPDFText(t, pdfBytes)
+			for _, want := range []string{"ul. Przykładowa 7", "00-950 Warszawa", "PL5259998877", "Katarzyna Zielińska", "katarzyna@klient.pl", "+48 600 700 800"} {
+				if !strings.Contains(extracted, want) {
+					t.Errorf("PDF(%s, %s) missing client field %q", layout, lang, want)
+				}
+			}
+		}
+	}
+
+	// Legacy name-only quote must continue rendering cleanly.
+	legacyQuote := sampleQuote(7, 1, 23.0)
+	pdfBytes, err := Render(Document{
+		Layout:     LayoutModern,
+		Localizer:  i18n.Default().Localizer("pl", warsaw),
+		Quote:      legacyQuote,
+		Items:      items,
+		Totals:     totals,
+		VATRatePct: 23.0,
+		Seller:     sampleSeller(),
+		IssueDate:  issueDate,
+		ValidUntil: validUntil,
+	})
+	if err != nil {
+		t.Fatalf("Render legacy quote: %v", err)
+	}
+	if !strings.Contains(extractPDFText(t, pdfBytes), legacyQuote.ClientCompanyName) {
+		t.Errorf("legacy quote PDF missing client company name")
+	}
+}

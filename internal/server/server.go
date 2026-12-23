@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/gob"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -36,9 +35,7 @@ func New(logger *slog.Logger, recordStore *store.SQLiteRecordStore, loc *time.Lo
 		loc = time.UTC
 	}
 
-	gob.Register(&model.User{})
-
-	tmpl, err := template.New("").Funcs(templateFuncs(loc)).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
+	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse templates: %w", err)
 	}
@@ -127,7 +124,6 @@ func (app *Application) basePageData(r *http.Request, loc *i18n.Localizer, user 
 func (app *Application) defaultSettingsOverrides(loc *i18n.Localizer) map[string]string {
 	return map[string]string{
 		"language":              loc.Lang(),
-		"client_company_name":   loc.T("settings.default_client_name"),
 		"quote_footer":          loc.T("settings.default_quote_footer"),
 		"quote_payment_details": loc.T("settings.default_payment_details"),
 	}

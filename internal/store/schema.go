@@ -118,9 +118,6 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 	);`
 
-	createActivityLogIndexSQL := `CREATE INDEX IF NOT EXISTS idx_activity_log_user
-		ON activity_log (user_id, id DESC);`
-
 	createQuoteSharesTableSQL := `CREATE TABLE IF NOT EXISTS quote_shares (
 		"id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 		"quote_id" INTEGER NOT NULL,
@@ -134,12 +131,6 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		FOREIGN KEY (shared_by_user_id) REFERENCES users (id) ON DELETE CASCADE
 	);`
 
-	createQuoteSharesRecipientIndexSQL := `CREATE INDEX IF NOT EXISTS idx_quote_shares_recipient
-		ON quote_shares (shared_with_user_id, created_at DESC);`
-
-	createQuoteSharesQuoteIndexSQL := `CREATE INDEX IF NOT EXISTS idx_quote_shares_quote
-		ON quote_shares (quote_id);`
-
 	tablesSQL := []string{
 		createUsersTableSQL,
 		createRecordsTableSQL,
@@ -151,10 +142,7 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		createDraftMetaTableSQL,
 		createAppSettingsTableSQL,
 		createActivityLogTableSQL,
-		createActivityLogIndexSQL,
 		createQuoteSharesTableSQL,
-		createQuoteSharesRecipientIndexSQL,
-		createQuoteSharesQuoteIndexSQL,
 	}
 
 	for _, sqlStmt := range tablesSQL {
@@ -164,61 +152,8 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		}
 	}
 
-	_, err := s.db.ExecContext(ctx, "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add is_admin column, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quotes ADD COLUMN quote_number TEXT;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add quote_number column, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE records ADD COLUMN gwarancja TEXT DEFAULT '';")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add gwarancja column to records, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quote_items ADD COLUMN gwarancja TEXT DEFAULT '';")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add gwarancja column to quote_items, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE records ADD COLUMN position INTEGER NOT NULL DEFAULT 0;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add position column to records, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quotes ADD COLUMN status TEXT NOT NULL DEFAULT 'active';")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add status column to quotes, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quotes ADD COLUMN version INTEGER NOT NULL DEFAULT 1;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add version column to quotes, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quotes ADD COLUMN vat_rate REAL NOT NULL DEFAULT 23;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add vat_rate column to quotes, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE quote_versions ADD COLUMN vat_rate REAL NOT NULL DEFAULT 23;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add vat_rate column to quote_versions, likely because it already exists.", slog.Any("error", err))
-	}
-
-	_, err = s.db.ExecContext(ctx, "ALTER TABLE draft_meta ADD COLUMN vat_rate REAL DEFAULT NULL;")
-	if err != nil {
-		s.logger.InfoContext(ctx, "Could not add vat_rate column to draft_meta, likely because it already exists.", slog.Any("error", err))
-	}
-
-	createQuoteNumberIndexSQL := `CREATE UNIQUE INDEX IF NOT EXISTS idx_quotes_quote_number
-		ON quotes (quote_number)
-		WHERE quote_number IS NOT NULL AND quote_number != '';`
-	if _, err := s.db.ExecContext(ctx, createQuoteNumberIndexSQL); err != nil {
-		return fmt.Errorf("could not create unique quote_number index: %w", err)
+	if err := s.runMigrations(ctx); err != nil {
+		return err
 	}
 
 	s.logger.InfoContext(ctx, "Database tables initialized successfully")

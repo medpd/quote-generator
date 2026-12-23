@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/medpd/quote-generator/internal/model"
+	storePkg "github.com/medpd/quote-generator/internal/store"
 )
 
 func TestLanguageHandler_CookiePersistenceAndOpenRedirectProtection(t *testing.T) {
@@ -158,14 +159,19 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 	seedRecord(t, store, admin.ID, "FiveDigit", "12500.50", 1, "0.00")
 
 	// Seed saved quote with 12500.50 net -> 15375.62 gross (23% VAT)
-	qid, err := store.SaveQuoteFromDraftTx(
-		ctx, admin.ID, "Server Quote", "ACME", model.GenerateQuoteNumber(admin.ID, testLocation()),
-		23.0, 12500.50, 15375.62, 0.0,
-		[]model.DBRecord{
+	qid, err := store.SaveQuoteFromDraftTx(ctx, storePkg.QuoteSaveInput{
+		UserID:      admin.ID,
+		Name:        "Server Quote",
+		Client:      model.ClientSnapshot{CompanyName: "ACME"},
+		QuoteNumber: model.GenerateQuoteNumber(admin.ID, testLocation()),
+		VATRate:     23.0,
+		TotalValue:  12500.50,
+		TotalVAT:    15375.62,
+		Items: []model.DBRecord{
 			{Name: "FiveDigit", Value: "12500.50", Quantity: 1, Markup: "0.00"},
 			{Name: "FourDigit", Value: "1500.00", Quantity: 1, Markup: "0.00"},
 		},
-	)
+	})
 	if err != nil {
 		t.Fatalf("SaveQuoteFromDraftTx: %v", err)
 	}
@@ -181,6 +187,7 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 		"/new",
 		"/quotes",
 		"/quotes?scope=shared",
+		"/clients",
 		"/share-quote?id=" + qidStr,
 		"/quote-versions?id=" + qidStr,
 		"/print-quote?id=" + qidStr,

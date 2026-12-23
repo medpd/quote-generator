@@ -39,7 +39,6 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		session, _ := app.sessions.Get(r, "session-name")
-		delete(session.Values, "user")
 		session.Values["user_id"] = user.ID
 		if err := session.Save(r, w); err != nil {
 			app.logger.Error("Failed to save session after login", slog.Any("error", err))
@@ -134,7 +133,6 @@ func (app *Application) logoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session, _ := app.sessions.Get(r, "session-name")
-	delete(session.Values, "user")
 	delete(session.Values, "user_id")
 	session.Options.MaxAge = -1
 	if err := session.Save(r, w); err != nil {

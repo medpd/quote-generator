@@ -69,11 +69,7 @@ func localizeVATError(loc *i18n.Localizer, err error) string {
 	}
 }
 
-func parseAndCalculateNetValue(r *http.Request, vatRate float64) (float64, error) {
-	return parseAndCalculateNetValueForLocale(r, vatRate, i18n.Default().Localizer(i18n.DefaultLang, nil))
-}
-
-func parseAndCalculateNetValueForLocale(r *http.Request, vatRate float64, loc *i18n.Localizer) (float64, error) {
+func parseAndCalculateNetValue(r *http.Request, vatRate float64, loc *i18n.Localizer) (float64, error) {
 	valueNetRaw := model.TrimPriceSpaces(r.FormValue("value_net"))
 	valueGrossRaw := model.TrimPriceSpaces(r.FormValue("value_gross"))
 	valueSource := strings.TrimSpace(r.FormValue("value_source"))
@@ -117,11 +113,7 @@ func parseAndCalculateNetValueForLocale(r *http.Request, vatRate float64, loc *i
 	return valueFloat, nil
 }
 
-func parseMarkupValue(r *http.Request) (float64, error) {
-	return parseMarkupValueForLocale(r, i18n.Default().Localizer(i18n.DefaultLang, nil))
-}
-
-func parseMarkupValueForLocale(r *http.Request, loc *i18n.Localizer) (float64, error) {
+func parseMarkupValue(r *http.Request, loc *i18n.Localizer) (float64, error) {
 	markupStr := strings.TrimSpace(r.FormValue("markup"))
 	if markupStr == "" {
 		return 0.0, nil

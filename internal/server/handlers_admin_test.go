@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/medpd/quote-generator/internal/model"
+	storePkg "github.com/medpd/quote-generator/internal/store"
 )
 
 func TestAdminHandler_Authenticated(t *testing.T) {
@@ -228,8 +229,15 @@ func TestAdminAllQuotesHandler(t *testing.T) {
 	admin := seedUser(t, store, "adm_q@test.com", "pass", true)
 	handler := app.routes()
 
-	if _, err := store.CreateQuote(context.Background(), admin.ID, "Admin Quote", "", "", 100, 123, 0); err != nil {
-		t.Fatalf("CreateQuote: %v", err)
+	if _, err := store.CreateQuoteTx(context.Background(), storePkg.QuoteSaveInput{
+		UserID:      admin.ID,
+		Name:        "Admin Quote",
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  100,
+		TotalVAT:    123,
+		TotalMarkup: 0,
+	}); err != nil {
+		t.Fatalf("CreateQuoteTx: %v", err)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/quotes", nil)

@@ -78,6 +78,18 @@
                     {{default ($L.T "print.default_client_name") .Quote.ClientCompanyName}}
                 </strong>
             </p>
+            {{if .Quote.ClientAddress}}
+            <p>{{nl2br .Quote.ClientAddress}}</p>
+            {{end}}
+            {{if .Quote.ClientVatID}}
+            <p>{{$L.T "print.vat_id_prefix"}} {{.Quote.ClientVatID}}</p>
+            {{end}}
+            {{if .Quote.ClientContactName}}
+            <p>{{$L.T "print.contact_prefix"}} {{.Quote.ClientContactName}}</p>
+            {{end}}
+            {{if or .Quote.ClientEmail .Quote.ClientPhone}}
+            <p>{{.Quote.ClientEmail}}{{if and .Quote.ClientEmail .Quote.ClientPhone}} &middot; {{end}}{{if .Quote.ClientPhone}}{{$L.T "print.phone_prefix"}} {{.Quote.ClientPhone}}{{end}}</p>
+            {{end}}
         </div>
 
         {{if .Error}}

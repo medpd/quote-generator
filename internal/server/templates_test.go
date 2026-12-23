@@ -3,13 +3,10 @@ package server
 import (
 	"html/template"
 	"testing"
-	"time"
-
-	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestTemplateFuncsAdd(t *testing.T) {
-	funcs := templateFuncs(testLocation())
+	funcs := templateFuncs()
 	add := funcs["add"].(func(int, int) int)
 	tests := []struct{ a, b, want int }{
 		{1, 2, 3},
@@ -25,7 +22,7 @@ func TestTemplateFuncsAdd(t *testing.T) {
 }
 
 func TestTemplateFuncsMul(t *testing.T) {
-	funcs := templateFuncs(testLocation())
+	funcs := templateFuncs()
 	mul := funcs["mul"].(func(float64, float64) float64)
 	tests := []struct{ a, b, want float64 }{
 		{2, 3, 6},
@@ -41,7 +38,7 @@ func TestTemplateFuncsMul(t *testing.T) {
 }
 
 func TestTemplateFuncsNl2br(t *testing.T) {
-	funcs := templateFuncs(testLocation())
+	funcs := templateFuncs()
 	nl2br := funcs["nl2br"].(func(any) template.HTML)
 
 	got := nl2br("line1\nline2")
@@ -68,61 +65,8 @@ func TestTemplateFuncsNl2br(t *testing.T) {
 	}
 }
 
-func TestTemplateFuncsActivityLabel(t *testing.T) {
-	funcs := templateFuncs(testLocation())
-	activityLabel := funcs["activityLabel"].(func(string) string)
-
-	tests := []struct{ action, want string }{
-		{model.ActionAdd, "Dodano"},
-		{model.ActionEdit, "Zmieniono"},
-		{model.ActionDelete, "Usunięto"},
-		{model.ActionClear, "Wyczyszczono szkic"},
-		{model.ActionSaveQuote, "Zapisano ofertę"},
-		{model.ActionLoadQuote, "Wczytano ofertę"},
-		{"unknown_action", "unknown_action"},
-		{"", ""},
-	}
-	for _, tt := range tests {
-		if got := activityLabel(tt.action); got != tt.want {
-			t.Errorf("activityLabel(%q) = %q, want %q", tt.action, got, tt.want)
-		}
-	}
-}
-
-func TestTemplateFuncsFormatTime(t *testing.T) {
-	funcs := templateFuncs(testLocation())
-	formatTime := funcs["formatTime"].(func(time.Time) string)
-
-	loc, err := time.LoadLocation("Europe/Warsaw")
-	if err != nil {
-		t.Skip("cannot load Warsaw location")
-	}
-
-	// A known time: 2024-03-15 14:30:00 UTC
-	utc := time.Date(2024, 3, 15, 14, 30, 0, 0, time.UTC)
-	got := formatTime(utc)
-	want := "15.03.2024 15:30" // UTC+1 in March (before DST switch on last Sunday of March)
-	// Actually DST starts last Sunday of March. 2024-03-31 is the switch.
-	// March 15 is still CET (UTC+1).
-	locTime := utc.In(loc)
-	expectedFromLoc := locTime.Format("02.01.2006 15:04")
-	if got != expectedFromLoc {
-		t.Errorf("formatTime() = %q, want %q (based on location %s)", got, expectedFromLoc, locTime)
-	}
-	_ = want
-
-	// Test with a DST time (July = CEST = UTC+2)
-	july := time.Date(2024, 7, 15, 14, 30, 0, 0, time.UTC)
-	got2 := formatTime(july)
-	locTime2 := july.In(loc)
-	want2 := locTime2.Format("02.01.2006 15:04")
-	if got2 != want2 {
-		t.Errorf("formatTime(DST) = %q, want %q", got2, want2)
-	}
-}
-
 func TestTemplateFuncsDefault(t *testing.T) {
-	funcs := templateFuncs(testLocation())
+	funcs := templateFuncs()
 	d := funcs["default"].(func(any, any) any)
 
 	if got := d("fallback", ""); got != "fallback" {
@@ -139,26 +83,8 @@ func TestTemplateFuncsDefault(t *testing.T) {
 	}
 }
 
-func TestTemplateFuncsStatusLabel(t *testing.T) {
-	funcs := templateFuncs(testLocation())
-	statusLabel := funcs["statusLabel"].(func(string) string)
-
-	tests := []struct{ in, want string }{
-		{model.QuoteStatusActive, "Aktywna"},
-		{model.QuoteStatusWon, "Wygrana"},
-		{model.QuoteStatusArchived, "Zarchiwizowana"},
-		{"", "Aktywna"},
-		{"unknown", "Aktywna"},
-	}
-	for _, tt := range tests {
-		if got := statusLabel(tt.in); got != tt.want {
-			t.Errorf("statusLabel(%q) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}
-
 func TestTemplateFuncsFormatPercent(t *testing.T) {
-	funcs := templateFuncs(testLocation())
+	funcs := templateFuncs()
 	fp := funcs["formatPercent"].(func(float64) string)
 
 	tests := []struct {

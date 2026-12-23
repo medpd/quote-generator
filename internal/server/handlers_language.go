@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/medpd/quote-generator/internal/i18n"
-	"github.com/medpd/quote-generator/internal/model"
 )
 
 func (app *Application) languageHandler(w http.ResponseWriter, r *http.Request) {
@@ -29,13 +28,7 @@ func (app *Application) languageHandler(w http.ResponseWriter, r *http.Request) 
 		app.setLangCookie(w, lang)
 
 		if session, err := app.sessions.Get(r, "session-name"); err == nil {
-			var userID int
-			if id, ok := session.Values["user_id"].(int); ok && id > 0 {
-				userID = id
-			} else if u, ok := session.Values["user"].(*model.User); ok && u != nil && u.ID > 0 {
-				userID = u.ID
-			}
-			if userID > 0 && app.store != nil {
+			if userID, ok := session.Values["user_id"].(int); ok && userID > 0 && app.store != nil {
 				if err := app.store.SetSetting(r.Context(), "language", lang, userID); err != nil {
 					app.logger.WarnContext(r.Context(), "Failed to persist user language preference", slog.Int("userID", userID), slog.String("lang", lang), slog.Any("error", err))
 				}
