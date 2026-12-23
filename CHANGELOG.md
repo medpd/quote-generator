@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0](https://github.com/medpd/quote-generator/compare/v1.7.1...v1.8.0) (2026-12-23)
+
+
+### Features
+
+* add internal item source link and client-visible PDF description ([f6069f3](https://github.com/medpd/quote-generator/commit/f6069f3f44bae232f450b9f38ebc4c197dbec803))
+* add internal item source link and client-visible PDF description ([32e40cb](https://github.com/medpd/quote-generator/commit/32e40cbc9bac88753e149de21fda67b5f7d5a2a4))
+
 ## [1.7.1](https://github.com/medpd/quote-generator/compare/v1.7.0...v1.7.1) (2026-12-23)
 
 
