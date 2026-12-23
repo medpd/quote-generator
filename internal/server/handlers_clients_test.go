@@ -151,7 +151,7 @@ func TestClientsHandlers_CRUDAndSearch(t *testing.T) {
 		t.Fatalf("PDF export failed: status=%d len=%d", wPDF.Code, wPDF.Body.Len())
 	}
 
-	// CSV export appends the 5 new client columns.
+	// CSV export appends the 5 client columns plus item description and link.
 	reqCSV := httptest.NewRequest(http.MethodGet, "/export-quotes-csv", nil)
 	attachSession(reqCSV, app, u1)
 	wCSV := httptest.NewRecorder()
@@ -160,8 +160,8 @@ func TestClientsHandlers_CRUDAndSearch(t *testing.T) {
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("CSV parse failed: rows=%d err=%v", len(rows), err)
 	}
-	if len(rows[0]) != 23 {
-		t.Fatalf("CSV header cols = %d, want 23", len(rows[0]))
+	if len(rows[0]) != 25 {
+		t.Fatalf("CSV header cols = %d, want 25", len(rows[0]))
 	}
 	if rows[1][18] != "PL5251234567" || rows[1][20] != "Marek Nowak" || rows[1][21] != "marek@medtech.pl" || rows[1][22] != "'+48 22 000 11 22" {
 		t.Errorf("CSV client snapshot cols mismatch: %v", rows[1][18:])

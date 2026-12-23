@@ -121,4 +121,28 @@ func TestImportHandlers_PreviewConfirmAndTemplate(t *testing.T) {
 	if xlsW.Code != http.StatusBadRequest || !strings.Contains(xlsW.Body.String(), ".xls") {
 		t.Errorf("expected 400 mentioning .xls, got %d: %s", xlsW.Code, xlsW.Body.String())
 	}
+
+	// 7. Confirm import persists description & normalized link and rejects invalid link
+	dlBody := `{"filename":"dl.xlsx","sheet":"Oferta","replace_draft":true,"items":[{"name":"UPS 3000VA","description":"Online double conversion\r\nRack 2U","value_net":3500,"quantity":1,"markup":5,"gwarancja":"24 mies.","link":"www.x-kom.pl/p/ups","comments":"nota"}]}`
+	dlReq := httptest.NewRequest(http.MethodPost, "/import/excel", strings.NewReader(dlBody))
+	dlReq.Header.Set("Content-Type", "application/json")
+	attachSession(dlReq, app, u)
+	dlW := httptest.NewRecorder()
+	handler.ServeHTTP(dlW, dlReq)
+	if dlW.Code != http.StatusOK {
+		t.Fatalf("POST /import/excel with description/link status = %d, body = %s", dlW.Code, dlW.Body.String())
+	}
+	dlRecs, _ := store.GetAll(context.Background(), u.ID)
+	if len(dlRecs) != 1 || dlRecs[0].Description != "Online double conversion\nRack 2U" || dlRecs[0].Link != "https://www.x-kom.pl/p/ups" {
+		t.Errorf("unexpected imported description/link record: %+v", dlRecs)
+	}
+
+	badLinkReq := httptest.NewRequest(http.MethodPost, "/import/excel", strings.NewReader(`{"items":[{"name":"BadLink","value_net":100,"quantity":1,"markup":0,"link":"javascript:alert(1)"}]}`))
+	badLinkReq.Header.Set("Content-Type", "application/json")
+	attachSession(badLinkReq, app, u)
+	badLinkW := httptest.NewRecorder()
+	handler.ServeHTTP(badLinkW, badLinkReq)
+	if badLinkW.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for invalid link in import, got %d: %s", badLinkW.Code, badLinkW.Body.String())
+	}
 }

@@ -11,7 +11,7 @@ import (
 )
 
 func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]model.DBRecord, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja FROM records WHERE user_id = ? ORDER BY position ASC, id ASC", userID)
+	rows, err := s.db.QueryContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM records WHERE user_id = ? ORDER BY position ASC, id ASC", userID)
 	if err != nil {
 		return nil, fmt.Errorf("error querying records: %w", err)
 	}
@@ -20,7 +20,7 @@ func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]model.DBR
 	var records []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
-		if err := rows.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a database row", slog.Any("error", err))
 			continue
 		}
@@ -35,9 +35,9 @@ func (s *SQLiteRecordStore) GetAll(ctx context.Context, userID int) ([]model.DBR
 }
 
 func (s *SQLiteRecordStore) GetByID(ctx context.Context, id int, userID int) (*model.DBRecord, error) {
-	row := s.db.QueryRowContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja FROM records WHERE id = ? AND user_id = ?", id, userID)
+	row := s.db.QueryRowContext(ctx, "SELECT id, user_id, name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM records WHERE id = ? AND user_id = ?", id, userID)
 	var rec model.DBRecord
-	if err := row.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+	if err := row.Scan(&rec.ID, &rec.UserID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("record with ID %d not found: %w", id, err)
 		}
@@ -46,15 +46,15 @@ func (s *SQLiteRecordStore) GetByID(ctx context.Context, id int, userID int) (*m
 	return &rec, nil
 }
 
-func (s *SQLiteRecordStore) Create(ctx context.Context, userID int, name, valueStr string, quantity int, markupStr string, comments string, gwarancja string) (int64, error) {
-	stmt, err := s.db.PrepareContext(ctx, `INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, position)
-		VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM records WHERE user_id = ?))`)
+func (s *SQLiteRecordStore) Create(ctx context.Context, userID int, name, valueStr string, quantity int, markupStr string, comments string, gwarancja string, description string, link string) (int64, error) {
+	stmt, err := s.db.PrepareContext(ctx, `INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, description, link, position)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM records WHERE user_id = ?))`)
 	if err != nil {
 		return 0, fmt.Errorf("error preparing insert statement: %w", err)
 	}
 	defer func() { _ = stmt.Close() }()
 
-	res, err := stmt.ExecContext(ctx, userID, name, valueStr, quantity, markupStr, comments, gwarancja, userID)
+	res, err := stmt.ExecContext(ctx, userID, name, valueStr, quantity, markupStr, comments, gwarancja, description, link, userID)
 	if err != nil {
 		return 0, fmt.Errorf("error executing insert statement: %w", err)
 	}
@@ -62,14 +62,14 @@ func (s *SQLiteRecordStore) Create(ctx context.Context, userID int, name, valueS
 	return res.LastInsertId()
 }
 
-func (s *SQLiteRecordStore) Update(ctx context.Context, id int, userID int, name, valueStr string, quantity int, markupStr string, comments string, gwarancja string) (int64, error) {
-	stmt, err := s.db.PrepareContext(ctx, "UPDATE records SET name = ?, value = ?, quantity = ?, markup = ?, comments = ?, gwarancja = ? WHERE id = ? AND user_id = ?")
+func (s *SQLiteRecordStore) Update(ctx context.Context, id int, userID int, name, valueStr string, quantity int, markupStr string, comments string, gwarancja string, description string, link string) (int64, error) {
+	stmt, err := s.db.PrepareContext(ctx, "UPDATE records SET name = ?, value = ?, quantity = ?, markup = ?, comments = ?, gwarancja = ?, description = ?, link = ? WHERE id = ? AND user_id = ?")
 	if err != nil {
 		return 0, fmt.Errorf("error preparing update statement: %w", err)
 	}
 	defer func() { _ = stmt.Close() }()
 
-	res, err := stmt.ExecContext(ctx, name, valueStr, quantity, markupStr, comments, gwarancja, id, userID)
+	res, err := stmt.ExecContext(ctx, name, valueStr, quantity, markupStr, comments, gwarancja, description, link, id, userID)
 	if err != nil {
 		return 0, fmt.Errorf("error executing update statement: %w", err)
 	}
@@ -152,12 +152,14 @@ func (s *SQLiteRecordStore) Reorder(ctx context.Context, userID int, orderedIDs 
 }
 
 type BatchRecordInput struct {
-	Name      string
-	Value     string
-	Quantity  int
-	Markup    string
-	Comments  string
-	Gwarancja string
+	Name        string
+	Value       string
+	Quantity    int
+	Markup      string
+	Comments    string
+	Gwarancja   string
+	Description string
+	Link        string
 }
 
 func (s *SQLiteRecordStore) CreateBatchTx(ctx context.Context, userID int, items []BatchRecordInput, replace bool) error {
@@ -182,15 +184,15 @@ func (s *SQLiteRecordStore) CreateBatchTx(ctx context.Context, userID int, items
 		return fmt.Errorf("error reading max record position: %w", err)
 	}
 
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, position)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, description, link, position)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("error preparing batch insert statement: %w", err)
 	}
 	defer func() { _ = stmt.Close() }()
 
 	for i, item := range items {
-		if _, err := stmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, maxPos+i+1); err != nil {
+		if _, err := stmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, item.Description, item.Link, maxPos+i+1); err != nil {
 			return fmt.Errorf("error inserting imported record %d: %w", i+1, err)
 		}
 	}

@@ -747,3 +747,59 @@ func TestConfigurableVAT_EndToEndSnapshotAndVersioning(t *testing.T) {
 		t.Error("printing v2 should show 0% VAT and 100,00 PLN")
 	}
 }
+
+func TestPrintAndCSV_DescriptionAndLinkBehavior(t *testing.T) {
+	app, store := newTestServer(t)
+	u := seedUser(t, store, "dl_q@test.com", "pass1234", false)
+	handler := app.routes()
+
+	qid := seedQuote(t, store, u.ID, "OpisLinkQuote", []model.DBRecord{
+		{
+			Name:        "Macierz NAS",
+			Value:       "8000.00",
+			Quantity:    1,
+			Markup:      "5.00",
+			Gwarancja:   "36 mies.",
+			Description: "8-zatokowa macierz z kontrolerem 10GbE\nW zestawie szyny montażowe",
+			Link:        "https://hurtownia-tajna.example/nas-99",
+			Comments:    "TAJNY_KOMENTARZ",
+		},
+	})
+
+	for _, path := range []string{"/print-quote?id=", "/print-quote-alt?id="} {
+		req := httptest.NewRequest(http.MethodGet, path+strconv.FormatInt(qid, 10), nil)
+		attachSession(req, app, u)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s status=%d", path, w.Code)
+		}
+		body := w.Body.String()
+		if !strings.Contains(body, "8-zatokowa macierz z kontrolerem 10GbE<br>W zestawie szyny montażowe") {
+			t.Errorf("GET %s missing formatted item description", path)
+		}
+		if strings.Contains(body, "hurtownia-tajna.example") || strings.Contains(body, "TAJNY_KOMENTARZ") {
+			t.Errorf("GET %s leaked internal link or comment", path)
+		}
+	}
+
+	reqCSV := httptest.NewRequest(http.MethodGet, "/export-quotes-csv", nil)
+	attachSession(reqCSV, app, u)
+	wCSV := httptest.NewRecorder()
+	handler.ServeHTTP(wCSV, reqCSV)
+	if wCSV.Code != http.StatusOK {
+		t.Fatalf("CSV status=%d", wCSV.Code)
+	}
+	rows, err := csv.NewReader(strings.NewReader(wCSV.Body.String())).ReadAll()
+	if err != nil || len(rows) < 2 {
+		t.Fatalf("CSV parse failed: len=%d err=%v", len(rows), err)
+	}
+	headerLine := strings.Join(rows[0], "|")
+	dataLine := strings.Join(rows[1], "|")
+	if !strings.Contains(headerLine, "Opis") || !strings.Contains(headerLine, "Link źródłowy") {
+		t.Errorf("CSV header missing Opis/Link źródłowy: %q", headerLine)
+	}
+	if !strings.Contains(dataLine, "8-zatokowa macierz") || !strings.Contains(dataLine, "https://hurtownia-tajna.example/nas-99") {
+		t.Errorf("CSV data missing description or link: %q", dataLine)
+	}
+}

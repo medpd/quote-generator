@@ -15,25 +15,29 @@ type User struct {
 }
 
 type DBRecord struct {
-	ID        int
-	UserID    int
-	Name      string
-	Value     string
-	Quantity  int
-	Markup    string
-	Comments  string
-	Gwarancja string
+	ID          int
+	UserID      int
+	Name        string
+	Value       string
+	Quantity    int
+	Markup      string
+	Comments    string
+	Gwarancja   string
+	Description string
+	Link        string
 }
 
 type DisplayRecord struct {
-	ID        int
-	Name      string
-	Value     float64
-	Quantity  int
-	Markup    float64
-	VATRate   float64
-	Comments  string
-	Gwarancja string
+	ID          int
+	Name        string
+	Value       float64
+	Quantity    int
+	Markup      float64
+	VATRate     float64
+	Comments    string
+	Gwarancja   string
+	Description string
+	Link        string
 }
 
 func (dr *DisplayRecord) vatBps() int64 {

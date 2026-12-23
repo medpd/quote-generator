@@ -11,7 +11,7 @@ func TestCreateAndGetByID(t *testing.T) {
 
 	u := seedUser(t, store, "rec@test.com", "pass", false)
 
-	id, err := store.Create(ctx, u.ID, "Widget", "99.99", 3, "10.00", "some comments", "2 lata")
+	id, err := store.Create(ctx, u.ID, "Widget", "99.99", 3, "10.00", "some comments", "2 lata", "Opis dla klienta", "https://example.com/item")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -37,6 +37,12 @@ func TestCreateAndGetByID(t *testing.T) {
 	}
 	if rec.Gwarancja != "2 lata" {
 		t.Errorf("Gwarancja = %q, want 2 lata", rec.Gwarancja)
+	}
+	if rec.Description != "Opis dla klienta" {
+		t.Errorf("Description = %q, want %q", rec.Description, "Opis dla klienta")
+	}
+	if rec.Link != "https://example.com/item" {
+		t.Errorf("Link = %q, want %q", rec.Link, "https://example.com/item")
 	}
 }
 
@@ -80,7 +86,7 @@ func TestUpdate(t *testing.T) {
 	u := seedUser(t, store, "upd@test.com", "pass", false)
 	id := seedRecord(t, store, u.ID, "Old Name", "50", 1, "5")
 
-	rows, err := store.Update(ctx, int(id), u.ID, "New Name", "75", 2, "10", "updated", "3 lata")
+	rows, err := store.Update(ctx, int(id), u.ID, "New Name", "75", 2, "10", "updated", "3 lata", "Nowy opis", "https://shop.example/p/2")
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
@@ -95,6 +101,12 @@ func TestUpdate(t *testing.T) {
 	if rec.Value != "75" {
 		t.Errorf("Value = %q, want 75", rec.Value)
 	}
+	if rec.Description != "Nowy opis" {
+		t.Errorf("Description = %q, want Nowy opis", rec.Description)
+	}
+	if rec.Link != "https://shop.example/p/2" {
+		t.Errorf("Link = %q, want https://shop.example/p/2", rec.Link)
+	}
 }
 
 func TestUpdateNonexistent(t *testing.T) {
@@ -103,7 +115,7 @@ func TestUpdateNonexistent(t *testing.T) {
 
 	u := seedUser(t, store, "upd2@test.com", "pass", false)
 
-	rows, err := store.Update(ctx, 9999, u.ID, "X", "1", 1, "0", "", "")
+	rows, err := store.Update(ctx, 9999, u.ID, "X", "1", 1, "0", "", "", "", "")
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}

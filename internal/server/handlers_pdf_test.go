@@ -594,3 +594,42 @@ func extractServerPDFText(data []byte) string {
 	}
 	return out.String()
 }
+
+func TestExportQuotePDFHandler_DescriptionShownAndLinkHidden(t *testing.T) {
+	app, store := newTestServer(t)
+	u := seedUser(t, store, "pdf_dl@test.com", "pass1234", false)
+	handler := app.routes()
+
+	qid := seedQuote(t, store, u.ID, "Offer DL", []model.DBRecord{
+		{
+			Name:        "Switch 48p",
+			Value:       "2400.00",
+			Quantity:    1,
+			Markup:      "5.00",
+			Gwarancja:   "24 mies.",
+			Description: "Zarządzalny switch L3 z obsługą PoE+",
+			Link:        "https://secret-distributor.example/sku-777",
+			Comments:    "INTERNAL_COST_NOTE_XYZ",
+		},
+	})
+
+	for _, layout := range []string{"modern", "classic"} {
+		req := httptest.NewRequest(http.MethodGet, "/export-quote-pdf?id="+strconv.FormatInt(qid, 10)+"&layout="+layout, nil)
+		attachSession(req, app, u)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("layout=%s status=%d, want 200", layout, w.Code)
+		}
+		text := extractServerPDFText(w.Body.Bytes())
+		if !strings.Contains(text, "Zarządzalny switch L3") {
+			t.Errorf("layout=%s PDF missing item description:\n%s", layout, text)
+		}
+		if strings.Contains(text, "secret-distributor.example") || strings.Contains(text, "INTERNAL_COST_NOTE_XYZ") {
+			t.Errorf("layout=%s PDF leaked internal link/comment", layout)
+		}
+		if bytes.Contains(w.Body.Bytes(), []byte("secret-distributor.example")) || bytes.Contains(w.Body.Bytes(), []byte("INTERNAL_COST_NOTE_XYZ")) {
+			t.Errorf("layout=%s raw PDF leaked internal link/comment", layout)
+		}
+	}
+}

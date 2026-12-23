@@ -105,3 +105,19 @@ func TestTemplateFuncsFormatPercent(t *testing.T) {
 		}
 	}
 }
+
+func TestTemplateFuncsSafeHTTPURLAndLinkLabel(t *testing.T) {
+	funcs := templateFuncs()
+	safeURL := funcs["safeHTTPURL"].(func(string) string)
+	label := funcs["linkLabel"].(func(string) string)
+
+	if got := safeURL("javascript:alert(1)"); got != "" {
+		t.Errorf("safeHTTPURL(javascript) = %q, want empty", got)
+	}
+	if got := safeURL("www.x-kom.pl/p/123"); got != "https://www.x-kom.pl/p/123" {
+		t.Errorf("safeHTTPURL(bare) = %q", got)
+	}
+	if got := label("https://www.x-kom.pl/p/123?utm=1"); got != "x-kom.pl/p/123" {
+		t.Errorf("linkLabel = %q", got)
+	}
+}

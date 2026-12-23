@@ -85,6 +85,7 @@
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_markup"}}</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_qty"}}</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_warranty"}}</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_link"}}</th>
                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_comments"}}</th>
                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.T "editor.import_col_net_markup"}}</th>
                                 <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">{{$L.Tf "editor.import_col_gross_vat" $displayVAT}}</th>
@@ -189,10 +190,49 @@
                                    class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
                                    placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
                         </div>
-                        <div class="sm:col-span-1 lg:col-span-5">
-                            <label for="comments-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
-                            <textarea id="comments-edit" name="comments" rows="1"
-                                      class="block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
+                        <div class="sm:col-span-2 lg:col-span-5">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <label for="link-edit" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_link"}}</label>
+                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 whitespace-nowrap">{{$L.T "editor.badge_internal"}}</span>
+                                </div>
+                                {{$editSafeLink := safeHTTPURL .EditRecord.Link}}
+                                {{if $editSafeLink}}
+                                <a href="{{$editSafeLink}}" target="_blank" rel="noopener noreferrer"
+                                   title="{{$L.Tf "editor.link_open_tooltip" $editSafeLink}}"
+                                   class="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline whitespace-nowrap shrink-0">
+                                    <span>{{$L.T "editor.field_link_open"}}</span>
+                                    <svg class="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clip-rule="evenodd"/>
+                                        <path fill-rule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clip-rule="evenodd"/>
+                                    </svg>
+                                </a>
+                                {{end}}
+                            </div>
+                            <input type="text" inputmode="url" id="link-edit" name="link" value="{{.EditRecord.Link}}"
+                                   autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="2048"
+                                   data-error="link-edit-error"
+                                   placeholder="{{$L.T "editor.field_link_placeholder"}}"
+                                   class="item-link-input w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            <p id="link-edit-error" class="item-link-error mt-1 text-xs text-red-600 dark:text-red-400">{{$L.T "js.invalid_link"}}</p>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-7">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <label for="description-edit" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_description"}}</label>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">{{$L.T "editor.badge_pdf"}}</span>
+                            </div>
+                            <textarea id="description-edit" name="description" rows="2" maxlength="4000"
+                                      placeholder="{{$L.T "editor.field_description_placeholder"}}"
+                                      class="auto-grow-textarea block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Description}}</textarea>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-5">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <label for="comments-edit" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 whitespace-nowrap">{{$L.T "editor.badge_internal"}}</span>
+                            </div>
+                            <textarea id="comments-edit" name="comments" rows="2"
+                                      placeholder="{{$L.T "editor.field_comments_placeholder"}}"
+                                      class="auto-grow-textarea block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -246,10 +286,35 @@
                                    class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
                                    placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
                         </div>
-                        <div class="sm:col-span-1 lg:col-span-5">
-                            <label for="comments-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
-                            <textarea id="comments-add" name="comments" rows="1"
-                                      class="block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
+                        <div class="sm:col-span-2 lg:col-span-5">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <label for="link-add" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_link"}}</label>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 whitespace-nowrap">{{$L.T "editor.badge_internal"}}</span>
+                            </div>
+                            <input type="text" inputmode="url" id="link-add" name="link"
+                                   autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="2048"
+                                   data-error="link-add-error"
+                                   placeholder="{{$L.T "editor.field_link_placeholder"}}"
+                                   class="item-link-input w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                            <p id="link-add-error" class="item-link-error mt-1 text-xs text-red-600 dark:text-red-400">{{$L.T "js.invalid_link"}}</p>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-7">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <label for="description-add" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_description"}}</label>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">{{$L.T "editor.badge_pdf"}}</span>
+                            </div>
+                            <textarea id="description-add" name="description" rows="2" maxlength="4000"
+                                      placeholder="{{$L.T "editor.field_description_placeholder"}}"
+                                      class="auto-grow-textarea block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-5">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <label for="comments-add" class="text-xs font-medium text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 whitespace-nowrap">{{$L.T "editor.badge_internal"}}</span>
+                            </div>
+                            <textarea id="comments-add" name="comments" rows="2"
+                                      placeholder="{{$L.T "editor.field_comments_placeholder"}}"
+                                      class="auto-grow-textarea block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -277,13 +342,13 @@
                     <span class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.drag_hint"}}</span>
                     <span id="reorder-status" class="text-xs font-medium" aria-live="polite"></span>
                 </div>
-                <div class="overflow-x-auto">
+                <div tabindex="0" role="region" aria-label="{{$L.T "editor.table_region_aria"}}" class="overflow-x-auto">
                     <table class="w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
                                 <th class="w-7 pl-2.5 pr-1 py-2.5 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom" aria-label="{{$L.T "editor.drag_aria"}}"></th>
                                 <th class="w-9 px-1.5 py-2.5 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_pos"}}</th>
-                                <th class="px-2.5 py-2.5 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_name"}} <span class="font-normal text-gray-400 dark:text-gray-500">/ {{$L.T "editor.col_comments"}}</span></th>
+                                <th class="px-2.5 py-2.5 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_name"}} <span class="font-normal text-gray-400 dark:text-gray-500">/ {{$L.T "editor.col_details"}}</span></th>
                                 <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_unit_net"}}</th>
                                 <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_unit_gross"}}</th>
                                 <th class="px-2 py-2.5 text-right whitespace-nowrap text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_markup"}}</th>
@@ -298,7 +363,7 @@
                         <tbody id="records-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
                             {{range $index, $rec := .Records}}
                             <tr draggable="true" data-record-id="{{$rec.ID}}" class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="pl-2.5 pr-1 py-2.5 text-center text-gray-400 dark:text-gray-500 drag-handle align-middle" title="{{$L.T "editor.drag_tooltip"}}">
+                                <td class="pl-2.5 pr-1 pt-3 pb-2.5 text-center text-gray-400 dark:text-gray-500 drag-handle align-top" title="{{$L.T "editor.drag_tooltip"}}">
                                     <svg class="inline-block w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                         <circle cx="5.5" cy="3.5" r="1.25"/>
                                         <circle cx="10.5" cy="3.5" r="1.25"/>
@@ -308,20 +373,37 @@
                                         <circle cx="10.5" cy="12.5" r="1.25"/>
                                     </svg>
                                 </td>
-                                <td class="px-1.5 py-2.5 text-center whitespace-nowrap text-xs font-mono text-gray-500 dark:text-gray-400 row-position align-middle">{{add $index 1}}</td>
-                                <td class="px-2.5 py-2.5 text-sm align-middle min-w-[200px] max-w-[340px] 2xl:max-w-[480px]">
+                                <td class="px-1.5 py-2.5 text-center whitespace-nowrap text-xs font-mono text-gray-500 dark:text-gray-400 row-position align-top">{{add $index 1}}</td>
+                                <td class="px-2.5 py-2.5 text-sm align-top min-w-[220px] max-w-[380px] 2xl:max-w-[500px]">
                                     <div class="font-medium text-gray-900 dark:text-gray-100 leading-snug break-words">{{$rec.Name}}</div>
-                                    {{if $rec.Comments}}<div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 leading-snug [overflow-wrap:anywhere] comment-cell cursor-pointer hover:text-gray-700 dark:hover:text-gray-200" title="{{$L.T "editor.comment_tooltip"}}">{{$rec.Comments}}</div>{{end}}
+                                    {{if $rec.Description}}<div class="mt-1 text-xs text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-line break-words description-cell" title="{{$L.T "editor.description_pdf_tooltip"}}" data-toggle-tooltip="{{$L.T "editor.description_toggle_tooltip"}}">{{$rec.Description}}</div>{{end}}
+                                    {{$safeLink := safeHTTPURL $rec.Link}}
+                                    {{if or $safeLink $rec.Comments}}
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                        {{if $safeLink}}
+                                        <a href="{{$safeLink}}" target="_blank" rel="noopener noreferrer"
+                                           title="{{$L.Tf "editor.link_open_tooltip" $safeLink}}"
+                                           class="inline-flex items-center gap-1 max-w-[240px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-700/60 dark:hover:bg-blue-900/50 text-[11px] font-medium transition-colors">
+                                            <svg class="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                                <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clip-rule="evenodd"/>
+                                                <path fill-rule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clip-rule="evenodd"/>
+                                            </svg>
+                                            <span class="truncate">{{linkLabel $safeLink}}</span>
+                                        </a>
+                                        {{end}}
+                                        {{if $rec.Comments}}<span class="text-[11px] italic text-gray-400 dark:text-gray-500 leading-snug [overflow-wrap:anywhere] comment-cell cursor-pointer hover:text-gray-600 dark:hover:text-gray-300" title="{{$L.T "editor.comment_tooltip"}}">{{$rec.Comments}}</span>{{end}}
+                                    </div>
+                                    {{end}}
                                 </td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Number $rec.Value}}</td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Number $rec.UnitBaseValueWithVAT}}</td>
-                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.PercentFixed $rec.Markup}}</td>
-                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Int $rec.Quantity}}</td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-xs text-gray-600 dark:text-gray-400 align-middle">{{if $rec.Gwarancja}}{{$rec.Gwarancja}}{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700 align-middle">{{$L.Number $rec.LineTotalValue}}</td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 align-middle">{{$L.Number $rec.LineTotalValueWithMarkup}}</td>
-                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-bold text-gray-900 dark:text-white align-middle">{{$L.Number $rec.LineTotalValueWithVAT}}</td>
-                                <td class="pl-2 pr-3 py-2.5 whitespace-nowrap text-right text-xs align-middle">
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-top">{{$L.Number $rec.Value}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-top">{{$L.Number $rec.UnitBaseValueWithVAT}}</td>
+                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-top">{{$L.PercentFixed $rec.Markup}}</td>
+                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-top">{{$L.Int $rec.Quantity}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-xs text-gray-600 dark:text-gray-400 align-top">{{if $rec.Gwarancja}}{{$rec.Gwarancja}}{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700 align-top">{{$L.Number $rec.LineTotalValue}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 align-top">{{$L.Number $rec.LineTotalValueWithMarkup}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-bold text-gray-900 dark:text-white align-top">{{$L.Number $rec.LineTotalValueWithVAT}}</td>
+                                <td class="pl-2 pr-3 py-2.5 whitespace-nowrap text-right text-xs align-top">
                                     <div class="inline-flex items-center justify-end gap-1.5">
                                         <a href="/edit?id={{$rec.ID}}"
                                            class="px-2 py-1 rounded text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 font-medium transition-colors">{{$L.T "common.edit"}}</a>
@@ -756,28 +838,122 @@
 
             document.querySelectorAll('form').forEach(setupCalculation);
 
-            // --- Comment Truncation Logic ---
-            document.querySelectorAll('.comment-cell').forEach(cell => {
-                const fullText = cell.textContent.trim();
-                const maxLength = 60; // Truncate after 60 characters
-                if (fullText.length > maxLength) {
-                    const shortText = fullText.substring(0, maxLength) + '...';
-                    cell.textContent = shortText;
-                    cell.dataset.fullText = fullText;
-                    cell.dataset.shortText = shortText;
-                    cell.classList.add('truncated');
-
-                    cell.addEventListener('click', () => {
-                        if (cell.classList.contains('truncated')) {
-                            cell.textContent = cell.dataset.fullText;
-                            cell.classList.remove('truncated');
-                        } else {
-                            cell.textContent = cell.dataset.shortText;
-                            cell.classList.add('truncated');
+            // --- Source Link Normalization & Validation ---
+            function normalizeClientLink(raw) {
+                const s = String(raw || '').trim();
+                if (s === '') return { value: '', valid: true };
+                if (/[\s\u0000-\u001f\u007f]/.test(s)) return { value: s, valid: false };
+                let candidate = s;
+                if (!s.includes('://')) {
+                    const colonIdx = s.indexOf(':');
+                    if (colonIdx > 0) {
+                        const sepMatch = s.search(/[/?#]/);
+                        if (sepMatch === -1 || colonIdx < sepMatch) {
+                            const afterColon = sepMatch === -1 ? s.slice(colonIdx + 1) : s.slice(colonIdx + 1, sepMatch);
+                            if (!/^\d+$/.test(afterColon)) {
+                                return { value: s, valid: false };
+                            }
                         }
-                    });
+                    }
+                    candidate = 'https://' + s;
                 }
-            });
+                try {
+                    const u = new URL(candidate);
+                    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+                        return { value: s, valid: false };
+                    }
+                    const host = u.hostname;
+                    const isIPv4OrIPv6 = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) || host.startsWith('[');
+                    const isValidDomain = host === 'localhost' || isIPv4OrIPv6 ||
+                        (host.includes('.') && !host.startsWith('.') && !host.endsWith('.') && !host.includes('..'));
+                    if (!host || !isValidDomain) {
+                        return { value: s, valid: false };
+                    }
+                    return { value: u.href, valid: true };
+                } catch (_) {
+                    return { value: s, valid: false };
+                }
+            }
+
+            function setupLinkInput(form) {
+                const input = form.querySelector('.item-link-input');
+                if (!input) return;
+                const errorId = input.dataset.error || '';
+                const setLinkAria = (invalid) => {
+                    input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+                    if (!errorId) return;
+                    const ids = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== errorId);
+                    if (invalid) ids.push(errorId);
+                    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+                    else input.removeAttribute('aria-describedby');
+                };
+                setLinkAria(false);
+
+                const validateAndNormalize = () => {
+                    const res = normalizeClientLink(input.value);
+                    if (res.valid) {
+                        input.value = res.value;
+                        input.setCustomValidity('');
+                        setLinkAria(false);
+                        return true;
+                    }
+                    input.setCustomValidity(S.invalidLink || 'Invalid URL');
+                    setLinkAria(true);
+                    return false;
+                };
+
+                input.addEventListener('input', () => {
+                    input.setCustomValidity('');
+                    if (input.getAttribute('aria-invalid') === 'true') {
+                        setLinkAria(false);
+                    }
+                });
+                input.addEventListener('blur', () => {
+                    if (input.value.trim() !== '') {
+                        validateAndNormalize();
+                    } else {
+                        input.value = '';
+                        input.setCustomValidity('');
+                        setLinkAria(false);
+                    }
+                });
+                form.addEventListener('submit', (e) => {
+                    if (!validateAndNormalize()) {
+                        input.reportValidity();
+                        e.preventDefault();
+                    }
+                });
+            }
+
+            document.querySelectorAll('form').forEach(setupLinkInput);
+
+            // --- Comment & Description Truncation Logic ---
+            const setupToggleTruncation = (selector, maxLength) => {
+                document.querySelectorAll(selector).forEach(cell => {
+                    const fullText = cell.textContent.trim();
+                    if (fullText.length > maxLength) {
+                        const shortText = fullText.substring(0, maxLength) + '...';
+                        cell.textContent = shortText;
+                        cell.dataset.fullText = fullText;
+                        cell.dataset.shortText = shortText;
+                        cell.classList.add('truncated', 'cursor-pointer');
+                        if (cell.dataset.toggleTooltip) {
+                            cell.title = cell.dataset.toggleTooltip;
+                        }
+                        cell.addEventListener('click', () => {
+                            if (cell.classList.contains('truncated')) {
+                                cell.textContent = cell.dataset.fullText;
+                                cell.classList.remove('truncated');
+                            } else {
+                                cell.textContent = cell.dataset.shortText;
+                                cell.classList.add('truncated');
+                            }
+                        });
+                    }
+                });
+            };
+            setupToggleTruncation('.comment-cell', 60);
+            setupToggleTruncation('.description-cell', 240);
 
             // --- Drag-and-Drop Row Reordering ---
             const tbody = document.getElementById('records-tbody');
@@ -1013,15 +1189,55 @@
                                 tr.appendChild(td);
                             };
 
-                            addCell(formatDisplayInt(item.row_number), 'px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400');
-                            addCell(item.name, 'px-4 py-2 font-medium text-gray-900 dark:text-gray-100');
-                            addCell(formatDisplayNumber(item.value_net));
-                            addCell(formatDisplayPercent(item.markup), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
-                            addCell(formatDisplayInt(item.quantity), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300');
-                            addCell(item.gwarancja || '—', 'px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400');
-                            addCell(item.comments || '—', 'px-4 py-2 text-gray-600 dark:text-gray-400');
-                            addCell(formatDisplayNumber(item.line_total_net), 'px-4 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100');
-                            addCell(formatDisplayNumber(item.line_total_gross), 'px-4 py-2 whitespace-nowrap font-bold text-gray-900 dark:text-gray-100');
+                            addCell(formatDisplayInt(item.row_number), 'px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400 align-top');
+
+                            const tdName = document.createElement('td');
+                            tdName.className = 'px-4 py-2 align-top';
+                            const divName = document.createElement('div');
+                            divName.className = 'font-medium text-gray-900 dark:text-gray-100';
+                            divName.textContent = item.name;
+                            tdName.appendChild(divName);
+                            if (item.description) {
+                                const divDesc = document.createElement('div');
+                                divDesc.className = 'mt-0.5 text-xs text-gray-600 dark:text-gray-300 whitespace-pre-line';
+                                divDesc.textContent = item.description;
+                                tdName.appendChild(divDesc);
+                            }
+                            tr.appendChild(tdName);
+
+                            addCell(formatDisplayNumber(item.value_net), 'px-4 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300 align-top');
+                            addCell(formatDisplayPercent(item.markup), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300 align-top');
+                            addCell(formatDisplayInt(item.quantity), 'px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300 align-top');
+                            addCell(item.gwarancja || '—', 'px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 align-top');
+
+                            const tdLink = document.createElement('td');
+                            tdLink.className = 'px-3 py-2 whitespace-nowrap align-top';
+                            const linkCheck = normalizeClientLink(item.link || '');
+                            if (linkCheck.valid && linkCheck.value) {
+                                const a = document.createElement('a');
+                                a.href = linkCheck.value;
+                                a.target = '_blank';
+                                a.rel = 'noopener noreferrer';
+                                a.title = linkCheck.value;
+                                a.className = 'inline-block max-w-[180px] truncate text-xs font-medium text-blue-600 hover:underline dark:text-blue-400';
+                                try {
+                                    const u = new URL(linkCheck.value);
+                                    const host = u.host.replace(/^www\./i, '');
+                                    const p = u.pathname.replace(/\/+$/, '');
+                                    a.textContent = p && p !== '/' ? host + p : host;
+                                } catch (_) {
+                                    a.textContent = linkCheck.value;
+                                }
+                                tdLink.appendChild(a);
+                            } else {
+                                tdLink.textContent = '—';
+                                tdLink.classList.add('text-gray-400', 'dark:text-gray-500');
+                            }
+                            tr.appendChild(tdLink);
+
+                            addCell(item.comments || '—', 'px-4 py-2 text-gray-600 dark:text-gray-400 align-top');
+                            addCell(formatDisplayNumber(item.line_total_net), 'px-4 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100 align-top');
+                            addCell(formatDisplayNumber(item.line_total_gross), 'px-4 py-2 whitespace-nowrap font-bold text-gray-900 dark:text-gray-100 align-top');
 
                             previewTbody.appendChild(tr);
                         });
@@ -1120,10 +1336,12 @@
                             const it = sheet.items[idx];
                             selectedItems.push({
                                 name: it.name,
+                                description: it.description || '',
                                 value_net: it.value_net,
                                 quantity: it.quantity,
                                 markup: it.markup,
                                 gwarancja: it.gwarancja || '',
+                                link: it.link || '',
                                 comments: it.comments || '',
                             });
                         }

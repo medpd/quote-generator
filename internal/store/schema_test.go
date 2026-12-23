@@ -160,7 +160,7 @@ func TestMigrationFromLegacyV1Schema(t *testing.T) {
 		t.Errorf("unexpected backfilled v1 snapshot: qv=%+v items=%+v", qv, vItems)
 	}
 
-	// Old quote can be versioned to v2, copied, and shared without regressions.
+	// Old quote can be versioned to v2 with description & link, copied, and shared without regressions.
 	newVer, err := s.SaveNewQuoteVersionTx(ctx, 10, QuoteSaveInput{
 		UserID:      1,
 		Name:        "Old Quote",
@@ -169,10 +169,14 @@ func TestMigrationFromLegacyV1Schema(t *testing.T) {
 		TotalValue:  200,
 		TotalVAT:    246,
 		TotalMarkup: 20,
-		Items:       []model.DBRecord{{Name: "V2 Item", Value: "200.00", Quantity: 1, Markup: "0.00"}},
+		Items:       []model.DBRecord{{Name: "V2 Item", Value: "200.00", Quantity: 1, Markup: "0.00", Description: "Opis v2", Link: "https://example.com/v2"}},
 	})
 	if err != nil || newVer != 2 {
 		t.Fatalf("SaveNewQuoteVersionTx on legacy quote: ver=%d err=%v", newVer, err)
+	}
+	_, v2Items, err := s.GetQuoteVersionItems(ctx, 10, 2, 1)
+	if err != nil || len(v2Items) != 1 || v2Items[0].Description != "Opis v2" || v2Items[0].Link != "https://example.com/v2" {
+		t.Fatalf("expected v2 description/link persisted, got items=%+v err=%v", v2Items, err)
 	}
 	versions, err := s.GetQuoteVersions(ctx, 10, 1)
 	if err != nil || len(versions) != 2 {
@@ -183,6 +187,33 @@ func TestMigrationFromLegacyV1Schema(t *testing.T) {
 	}
 	if _, err := s.ShareQuote(ctx, 10, 1, 2, model.SharePermissionView); err != nil {
 		t.Fatalf("ShareQuote on legacy quote failed: %v", err)
+	}
+
+	// Verify v3 columns exist on all item tables.
+	for _, tbl := range []string{"records", "quote_items", "quote_version_items"} {
+		for _, col := range []string{"description", "link"} {
+			var found int
+			rows, qErr := db.QueryContext(ctx, "PRAGMA table_info("+tbl+")")
+			if qErr != nil {
+				t.Fatalf("PRAGMA table_info(%s): %v", tbl, qErr)
+			}
+			for rows.Next() {
+				var cid, notNull, pk int
+				var name, colType string
+				var def sql.NullString
+				if sErr := rows.Scan(&cid, &name, &colType, &notNull, &def, &pk); sErr != nil {
+					_ = rows.Close()
+					t.Fatalf("scan table_info(%s): %v", tbl, sErr)
+				}
+				if name == col {
+					found = 1
+				}
+			}
+			_ = rows.Close()
+			if found == 0 {
+				t.Errorf("column %s.%s missing after migration", tbl, col)
+			}
+		}
 	}
 
 	// Running Init again must remain idempotent.

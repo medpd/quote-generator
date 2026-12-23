@@ -400,6 +400,20 @@
                 font-weight: 500;
             }
 
+            .item-title {
+                font-weight: 600;
+                color: var(--ink-primary);
+            }
+
+            .item-description {
+                margin-top: 3px;
+                font-size: 11.5px;
+                font-weight: 400;
+                line-height: 1.45;
+                color: var(--ink-secondary);
+                overflow-wrap: anywhere;
+            }
+
             /* Lower two-column section: notes/payment + totals */
             .bottom-grid {
                 display: grid;
@@ -624,6 +638,12 @@
                     padding: 7px 6px;
                 }
 
+                .item-description {
+                    font-size: 9px;
+                    line-height: 1.38;
+                    color: #475569 !important;
+                }
+
                 .bottom-grid {
                     break-inside: avoid;
                     page-break-inside: avoid;
@@ -830,7 +850,10 @@
                     {{range $index, $item := .Items}}
                     <tr>
                         <td class="text-center num">{{add $index 1}}</td>
-                        <td class="item-name">{{$item.Name}}</td>
+                        <td class="item-name">
+                            <div class="item-title">{{$item.Name}}</div>
+                            {{if $item.Description}}<div class="item-description">{{nl2br $item.Description}}</div>{{end}}
+                        </td>
                         <td class="text-center col-gwarancja">{{$item.Gwarancja}}</td>
                         <td class="text-center num">{{$L.Int $item.Quantity}}</td>
                         <td class="text-right num col-unit-price">{{$L.Money $item.UnitValueWithMarkup}}</td>

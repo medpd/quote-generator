@@ -10,7 +10,7 @@ import (
 	"github.com/medpd/quote-generator/internal/model"
 )
 
-const latestSchemaVersion = 2
+const latestSchemaVersion = 3
 
 type migration struct {
 	version int
@@ -28,6 +28,11 @@ var schemaMigrations = []migration{
 		version: 2,
 		name:    "add_client_directory_and_snapshots",
 		apply:   migrateV2ClientDirectory,
+	},
+	{
+		version: 3,
+		name:    "add_item_description_and_link",
+		apply:   migrateV3ItemDescriptionAndLink,
 	},
 }
 
@@ -335,5 +340,16 @@ func migrateV2ClientDirectory(ctx context.Context, tx *sql.Tx) error {
 		return fmt.Errorf("remove obsolete client_company_name setting: %w", err)
 	}
 
+	return nil
+}
+
+func migrateV3ItemDescriptionAndLink(ctx context.Context, tx *sql.Tx) error {
+	for _, table := range []string{"records", "quote_items", "quote_version_items"} {
+		for _, col := range []string{"description", "link"} {
+			if err := ensureColumn(ctx, tx, table, col, "TEXT NOT NULL DEFAULT ''"); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }

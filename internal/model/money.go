@@ -62,14 +62,16 @@ func DBRecordsToDisplayRecords(
 		}
 
 		rec := DisplayRecord{
-			ID:        dbRec.ID,
-			Name:      dbRec.Name,
-			Value:     valueFloat,
-			Quantity:  dbRec.Quantity,
-			Markup:    markupFloat,
-			VATRate:   vatRatePct,
-			Comments:  dbRec.Comments,
-			Gwarancja: dbRec.Gwarancja,
+			ID:          dbRec.ID,
+			Name:        dbRec.Name,
+			Value:       valueFloat,
+			Quantity:    dbRec.Quantity,
+			Markup:      markupFloat,
+			VATRate:     vatRatePct,
+			Comments:    dbRec.Comments,
+			Gwarancja:   dbRec.Gwarancja,
+			Description: dbRec.Description,
+			Link:        dbRec.Link,
 		}
 
 		records = append(records, rec)

@@ -6,6 +6,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func formatPercent(v float64) string {
@@ -41,5 +43,7 @@ func templateFuncs() template.FuncMap {
 			return template.HTML(strings.ReplaceAll(escaped, "\n", "<br>"))
 		},
 		"formatPercent": formatPercent,
+		"safeHTTPURL":   model.SafeItemLink,
+		"linkLabel":     model.ItemLinkLabel,
 	}
 }

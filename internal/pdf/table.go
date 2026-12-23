@@ -20,6 +20,10 @@ type tableStyle struct {
 	bodyMinFontSize  float64
 	bodyLineH        float64
 	bodyPadY         float64
+	descText         rgb
+	descFontSize     float64
+	descLineH        float64
+	descGapY         float64
 	rowAltBg         rgb
 	rowDividerCol    rgb
 	rowDividerW      float64
@@ -45,14 +49,14 @@ func buildTableColumns(doc Document, st tableStyle) []tableColumn {
 
 	// Base widths sum to 186mm when all 8 columns are visible.
 	const (
-		posW      = 8.0
-		nameBaseW = 46.5
-		warrantyW = 21.5
-		qtyW      = 12.0
-		unitNetW  = 24.5
-		unitGrsW  = 24.5
-		lineNetW  = 24.5
-		lineGrsW  = 24.5
+		posW      = 7.5
+		nameBaseW = 53.5
+		warrantyW = 20.0
+		qtyW      = 11.0
+		unitNetW  = 23.5
+		unitGrsW  = 23.5
+		lineNetW  = 23.5
+		lineGrsW  = 23.5
 	)
 
 	nameW := nameBaseW
@@ -161,9 +165,11 @@ func drawTableHeader(c *canvas, cols []tableColumn, wrapped [][]string, headerH 
 }
 
 type measuredRow struct {
-	height float64
-	cells  [][]string
-	raw    []string
+	height    float64
+	cells     [][]string
+	raw       []string
+	nameH     float64
+	descLines []string
 }
 
 func measureTableRow(c *canvas, doc Document, idx int, cols []tableColumn, st tableStyle) (measuredRow, error) {
@@ -172,7 +178,9 @@ func measureTableRow(c *canvas, doc Document, idx int, cols []tableColumn, st ta
 
 	raw := make([]string, len(cols))
 	cells := make([][]string, len(cols))
-	maxLines := 1
+	maxCellH := st.bodyLineH
+	var nameH float64
+	var descLines []string
 
 	for i, col := range cols {
 		var val string
@@ -201,13 +209,27 @@ func measureTableRow(c *canvas, doc Document, idx int, cols []tableColumn, st ta
 			if err := c.setFont(bold, st.bodyFontSize); err != nil {
 				return measuredRow{}, err
 			}
-			lines := c.wrapLines(val, col.width-2*st.cellPadX)
+			innerW := col.width - 2*st.cellPadX
+			lines := c.wrapLines(val, innerW)
 			if len(lines) == 0 {
 				lines = []string{""}
 			}
 			cells[i] = lines
-			if len(lines) > maxLines {
-				maxLines = len(lines)
+			cellH := float64(len(lines)) * st.bodyLineH
+			if col.kind == "name" {
+				nameH = cellH
+				if desc := strings.TrimSpace(item.Description); desc != "" && st.descFontSize > 0 && st.descLineH > 0 {
+					if err := c.setFont(false, st.descFontSize); err != nil {
+						return measuredRow{}, err
+					}
+					descLines = c.wrapLines(desc, innerW)
+					if len(descLines) > 0 {
+						cellH = nameH + st.descGapY + float64(len(descLines))*st.descLineH
+					}
+				}
+			}
+			if cellH > maxCellH {
+				maxCellH = cellH
 			}
 		} else {
 			cells[i] = []string{val}
@@ -215,13 +237,24 @@ func measureTableRow(c *canvas, doc Document, idx int, cols []tableColumn, st ta
 	}
 
 	return measuredRow{
-		height: float64(maxLines)*st.bodyLineH + 2*st.bodyPadY,
-		cells:  cells,
-		raw:    raw,
+		height:    maxCellH + 2*st.bodyPadY,
+		cells:     cells,
+		raw:       raw,
+		nameH:     nameH,
+		descLines: descLines,
 	}, nil
 }
 
 func renderItemsTable(c *canvas, doc Document, st tableStyle) error {
+	// Promote item names to bold whenever at least one item includes a description,
+	// establishing clear visual hierarchy across all rows.
+	for _, item := range doc.Items {
+		if strings.TrimSpace(item.Description) != "" {
+			st.colNameBold = true
+			break
+		}
+	}
+
 	cols := buildTableColumns(doc, st)
 	headerH, wrappedHeader, err := measureTableHeader(c, cols, st)
 	if err != nil {
@@ -289,6 +322,17 @@ func renderItemsTable(c *canvas, doc Document, st tableStyle) error {
 				}
 				if err := c.drawLines(innerX, textY, innerW, st.bodyLineH, mr.cells[colIdx], hAlign|gopdf.Top); err != nil {
 					return err
+				}
+				if col.kind == "name" && len(mr.descLines) > 0 {
+					if err := c.setFont(false, st.descFontSize); err != nil {
+						return err
+					}
+					c.setTextColor(st.descText)
+					descY := textY + mr.nameH + st.descGapY
+					if err := c.drawLines(innerX, descY, innerW, st.descLineH, mr.descLines, gopdf.Left|gopdf.Top); err != nil {
+						return err
+					}
+					c.setTextColor(st.bodyText)
 				}
 			} else if col.numeric {
 				if err := c.drawFittedText(innerX, textY, innerW, st.bodyLineH, mr.raw[colIdx], hAlign|gopdf.Top, false, st.bodyFontSize, st.bodyMinFontSize); err != nil {
