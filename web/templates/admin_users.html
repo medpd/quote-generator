@@ -6,30 +6,38 @@
 <body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
     {{template "navbar" .}}
     {{$L := .L}}
+    {{$meID := .CurrentUserID}}
+    {{$curPath := .CurrentPath}}
+    {{$roleFilter := .RoleFilter}}
+    {{$searchQuery := .SearchQuery}}
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-200">{{$L.T "admin_users.heading"}}</h2>
-            <a href="/admin/users/create" class="px-4 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100">{{$L.T "admin_users.heading"}}</h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">{{$L.T "admin_users.subtitle"}}</p>
+            </div>
+            <button type="button"
+                    command="show-modal"
+                    commandfor="create-user-dialog"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-success text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer">
+                <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 {{$L.T "admin_users.create_btn"}}
-            </a>
+            </button>
         </div>
 
-        {{if .Error}}
-        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
-            {{.Error}}
-        </div>
-        {{end}}
-        {{if .Message}}
-        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
-            {{.Message}}
-        </div>
-        {{end}}
+        {{template "admin_tabs" .}}
+        {{template "admin_flash" .}}
 
-        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 shadow-sm mb-6">
-            <div class="flex items-center justify-between">
+        <section class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-6 py-4 shadow-sm mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200">{{$L.T "admin_users.registration_heading"}}</h3>
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_users.registration_heading"}}</h2>
+                        <span class="px-2 py-0.5 text-xs font-semibold rounded-full {{if .RegistrationOpen}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{end}}">
+                            {{if .RegistrationOpen}}{{$L.T "admin.registration_status_open"}}{{else}}{{$L.T "admin.registration_status_closed"}}{{end}}
+                        </span>
+                    </div>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
                         {{if .RegistrationOpen}}
                         {{$L.T "admin_users.registration_open_desc"}}
@@ -39,55 +47,171 @@
                     </p>
                 </div>
                 <form action="/admin/users/toggle-registration" method="POST">
+                    <input type="hidden" name="return_to" value="{{$curPath}}">
                     <input type="hidden" name="registration_open" value="{{if .RegistrationOpen}}off{{else}}on{{end}}">
-                    <button type="submit" class="px-4 py-2 text-sm font-medium rounded-md transition-colors {{if .RegistrationOpen}}bg-danger text-white hover:opacity-90{{else}}bg-success text-white hover:opacity-90{{end}}">
+                    <button type="submit" class="px-4 py-2 text-sm font-medium rounded-md transition-opacity hover:opacity-90 cursor-pointer {{if .RegistrationOpen}}bg-danger text-white{{else}}bg-success text-white{{end}}">
                         {{if .RegistrationOpen}}{{$L.T "admin_users.registration_disable"}}{{else}}{{$L.T "admin_users.registration_enable"}}{{end}}
                     </button>
                 </form>
             </div>
-        </div>
+        </section>
+
+        <section class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 shadow-sm mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="/admin/users{{if $searchQuery}}?q={{$searchQuery | urlquery}}{{end}}"
+                       class="px-3 py-1.5 text-xs font-semibold rounded-full transition-colors {{if eq $roleFilter ""}}bg-indigo-600 text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">
+                        {{$L.Tf "admin_users.filter_all" ($L.Int .TotalUsersCount)}}
+                    </a>
+                    <a href="/admin/users?role=admin{{if $searchQuery}}&amp;q={{$searchQuery | urlquery}}{{end}}"
+                       class="px-3 py-1.5 text-xs font-semibold rounded-full transition-colors {{if eq $roleFilter "admin"}}bg-emerald-600 text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">
+                        {{$L.Tf "admin_users.filter_admins" ($L.Int .AdminUsersCount)}}
+                    </a>
+                    <a href="/admin/users?role=user{{if $searchQuery}}&amp;q={{$searchQuery | urlquery}}{{end}}"
+                       class="px-3 py-1.5 text-xs font-semibold rounded-full transition-colors {{if eq $roleFilter "user"}}bg-blue-600 text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">
+                        {{$L.Tf "admin_users.filter_users" ($L.Int .MemberUsersCount)}}
+                    </a>
+                </div>
+                <form method="GET" action="/admin/users" class="flex items-center gap-2 w-full sm:w-auto">
+                    {{if $roleFilter}}
+                    <input type="hidden" name="role" value="{{$roleFilter}}">
+                    {{end}}
+                    <label for="filter-users-q" class="visually-hidden">{{$L.T "admin_users.search_placeholder"}}</label>
+                    <input type="search" id="filter-users-q" name="q" value="{{$searchQuery}}"
+                           placeholder="{{$L.T "admin_users.search_placeholder"}}"
+                           class="w-full sm:w-64 px-3 py-1.5 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit"
+                            class="px-3.5 py-1.5 text-sm font-medium bg-gray-700 text-white rounded-md hover:bg-gray-800 dark:bg-gray-600 dark:hover:bg-gray-500 transition-colors cursor-pointer">
+                        {{$L.T "admin_quotes.search_btn"}}
+                    </button>
+                    {{if or $roleFilter $searchQuery}}
+                    <a href="/admin/users" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap">
+                        {{$L.T "admin_quotes.clear_filters"}}
+                    </a>
+                    {{end}}
+                </form>
+            </div>
+        </section>
 
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead class="bg-gray-50 dark:bg-gray-700/50">
+            <div tabindex="0" role="region" aria-labelledby="admin-users-caption" class="admin-table-wrapper">
+                <table id="admin-users-table"
+                       data-sortable
+                       data-sorted-template="{{$L.T "admin_quotes.sorted_status"}}"
+                       data-sort-asc="{{$L.T "admin_quotes.sort_asc"}}"
+                       data-sort-desc="{{$L.T "admin_quotes.sort_desc"}}"
+                       class="admin-table min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <caption id="admin-users-caption" class="visually-hidden">{{$L.T "admin_users.table_caption"}}</caption>
+                    <thead class="bg-gray-50 dark:bg-gray-700/70">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "common.id"}}</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin_users.col_email"}}</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin_users.col_admin"}}</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "common.actions"}}</th>
+                            <th scope="col" data-type="number" class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                <button type="button" commandfor="admin-users-table" command="--sort" aria-description="{{$L.T "admin_quotes.sortable_hint"}}" class="admin-sort-btn">
+                                    {{$L.T "common.id"}} {{template "admin_sort_icon"}}
+                                </button>
+                            </th>
+                            <th scope="col" data-type="text" class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                <button type="button" commandfor="admin-users-table" command="--sort" aria-description="{{$L.T "admin_quotes.sortable_hint"}}" class="admin-sort-btn">
+                                    {{$L.T "admin_users.col_user"}} {{template "admin_sort_icon"}}
+                                </button>
+                            </th>
+                            <th scope="col" data-type="text" class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                <button type="button" commandfor="admin-users-table" command="--sort" aria-description="{{$L.T "admin_quotes.sortable_hint"}}" class="admin-sort-btn">
+                                    {{$L.T "admin_users.col_role"}} {{template "admin_sort_icon"}}
+                                </button>
+                            </th>
+                            <th scope="col" data-type="number" class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                <button type="button" commandfor="admin-users-table" command="--sort" aria-description="{{$L.T "admin_quotes.sortable_hint"}}" class="admin-sort-btn">
+                                    {{$L.T "admin_users.col_quotes"}} {{template "admin_sort_icon"}}
+                                </button>
+                            </th>
+                            <th scope="col" data-type="number" class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                <button type="button" commandfor="admin-users-table" command="--sort" aria-description="{{$L.T "admin_quotes.sortable_hint"}}" class="admin-sort-btn">
+                                    {{$L.T "admin_users.col_clients"}} {{template "admin_sort_icon"}}
+                                </button>
+                            </th>
+                            <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                {{$L.T "common.actions"}}
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                         {{range .Users}}
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">{{.ID}}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{.Email}}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                {{if .IsAdmin}}
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">{{$L.T "common.yes"}}</span>
-                                {{else}}
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">{{$L.T "common.no"}}</span>
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors">
+                            <td data-value="{{.ID}}" class="px-4 py-3.5 whitespace-nowrap text-sm font-mono text-gray-600 dark:text-gray-400">{{.ID}}</td>
+                            <td data-value="{{.Email}}" class="px-4 py-3.5 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
+                                {{.Email}}
+                                {{if eq .ID $meID}}
+                                <span class="ml-1.5 inline-block px-1.5 py-0.5 text-xs font-semibold rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200">{{$L.T "admin_users.you_badge"}}</span>
                                 {{end}}
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm space-y-2">
-                                <form action="/admin/users/reset-password" method="POST" class="flex items-center gap-2">
-                                    <input type="hidden" name="user_id" value="{{.ID}}">
-                                    <input type="password" name="new_password" minlength="8" maxlength="72" class="px-2 py-1 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100" placeholder="{{$L.T "admin_users.new_password_placeholder"}}" required>
-                                    <button type="submit" class="px-3 py-1 text-sm bg-warning text-gray-900 rounded-md hover:opacity-90 transition-opacity">{{$L.T "admin_users.reset_password"}}</button>
-                                </form>
-                                <div class="flex items-center gap-2">
+                            <td data-value="{{if .IsAdmin}}{{$L.T "admin_users.role_admin"}}{{else}}{{$L.T "admin_users.role_user"}}{{end}}" class="px-4 py-3.5 whitespace-nowrap text-sm">
+                                {{if .IsAdmin}}
+                                <span class="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">{{$L.T "admin_users.role_admin"}}</span>
+                                {{else}}
+                                <span class="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">{{$L.T "admin_users.role_user"}}</span>
+                                {{end}}
+                            </td>
+                            <td data-value="{{.QuoteCount}}" class="px-4 py-3.5 whitespace-nowrap text-sm">
+                                {{if gt .QuoteCount 0}}
+                                <a href="/admin/quotes?owner={{.ID}}" title="{{$L.T "admin_users.view_quotes"}}"
+                                   class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200 hover:bg-blue-200 dark:hover:bg-blue-900/60 transition-colors">
+                                    {{$L.Int .QuoteCount}}
+                                </a>
+                                {{else}}
+                                <span class="text-gray-400 dark:text-gray-500">0</span>
+                                {{end}}
+                            </td>
+                            <td data-value="{{.ClientCount}}" class="px-4 py-3.5 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                                {{$L.Int .ClientCount}}
+                            </td>
+                            <td class="px-4 py-3.5 whitespace-nowrap text-sm text-right">
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    {{if gt .QuoteCount 0}}
+                                    <a href="/admin/quotes?owner={{.ID}}"
+                                       class="px-2.5 py-1 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">
+                                        {{$L.T "admin_users.view_quotes"}}
+                                    </a>
+                                    {{end}}
+                                    <button type="button"
+                                            data-open-reset-password
+                                            data-user-id="{{.ID}}"
+                                            data-user-email="{{.Email}}"
+                                            class="px-2.5 py-1 text-xs font-medium bg-warning text-gray-900 rounded-md hover:opacity-90 transition-opacity cursor-pointer">
+                                        {{$L.T "admin_users.reset_password"}}
+                                    </button>
+                                    {{if eq .ID $meID}}
+                                    <button type="button" disabled title="{{$L.T "admin_users.self_protected_tooltip"}}"
+                                            class="px-2.5 py-1 text-xs font-medium rounded-md bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400 cursor-not-allowed">
+                                        {{$L.T "admin_users.revoke_admin"}}
+                                    </button>
+                                    <button type="button" disabled title="{{$L.T "admin_users.self_protected_tooltip"}}"
+                                            class="px-2.5 py-1 text-xs font-medium rounded-md bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400 cursor-not-allowed">
+                                        {{$L.T "common.delete"}}
+                                    </button>
+                                    {{else}}
                                     <form action="/admin/users/toggle-admin" method="POST" class="inline">
                                         <input type="hidden" name="user_id" value="{{.ID}}">
-                                        <button type="submit" class="px-3 py-1 text-sm rounded-md {{if .IsAdmin}}bg-gray-500 text-white hover:bg-gray-600{{else}}bg-primary text-white hover:opacity-90{{end}} transition-colors">
+                                        <input type="hidden" name="return_to" value="{{$curPath}}">
+                                        <button type="submit" class="px-2.5 py-1 text-xs font-medium rounded-md {{if .IsAdmin}}bg-gray-500 text-white hover:bg-gray-600{{else}}bg-primary text-white hover:opacity-90{{end}} transition-colors cursor-pointer">
                                             {{if .IsAdmin}}{{$L.T "admin_users.revoke_admin"}}{{else}}{{$L.T "admin_users.grant_admin"}}{{end}}
                                         </button>
                                     </form>
-                                    <form action="/admin/users/delete" method="POST" class="inline" data-confirm="{{$L.T "admin_users.delete_confirm"}}">
+                                    <form action="/admin/users/delete" method="POST" class="inline"
+                                          data-confirm="{{if gt .QuoteCount 0}}{{$L.Tf "admin_users.delete_confirm_with_quotes" .Email .QuoteCount}}{{else}}{{$L.T "admin_users.delete_confirm"}}{{end}}">
                                         <input type="hidden" name="user_id" value="{{.ID}}">
-                                        <button type="submit" class="px-3 py-1 text-sm bg-danger text-white rounded-md hover:opacity-90 transition-opacity">{{$L.T "common.delete"}}</button>
+                                        <input type="hidden" name="return_to" value="{{$curPath}}">
+                                        <button type="submit" class="px-2.5 py-1 text-xs font-medium bg-danger text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer">
+                                            {{$L.T "common.delete"}}
+                                        </button>
                                     </form>
+                                    {{end}}
                                 </div>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr data-empty-row="1">
+                            <td colspan="6" class="px-6 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+                                {{$L.T "admin_users.empty_filtered"}}
                             </td>
                         </tr>
                         {{end}}
@@ -95,8 +219,46 @@
                 </table>
             </div>
         </div>
-    </div>
+    </main>
 
+    <dialog id="reset-password-dialog"
+            closedby="any"
+            aria-labelledby="reset-password-title"
+            data-desc-template="{{$L.T "admin_users.reset_modal_desc"}}"
+            class="w-full max-w-md rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-2xl p-0">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+            <h2 id="reset-password-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_users.reset_modal_title"}}</h2>
+            <button type="button" data-dialog-close aria-label="{{$L.T "common.close"}}"
+                    class="p-1.5 rounded-md text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+                <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <form action="/admin/users/reset-password" method="POST" class="p-6 space-y-4">
+            <input type="hidden" name="user_id" id="reset-user-id" value="">
+            <input type="hidden" name="return_to" value="{{$curPath}}">
+            <p id="reset-password-desc" class="text-sm text-gray-600 dark:text-gray-300"></p>
+            <div>
+                <label for="reset-new-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{$L.T "admin_users.new_password_placeholder"}}</label>
+                <span id="reset-password-hint" class="block text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-1.5">{{$L.T "admin_users.password_hint"}}</span>
+                <input type="password" id="reset-new-password" name="new_password" required minlength="8" maxlength="72" autofocus autocomplete="new-password"
+                       aria-describedby="reset-password-hint" data-error="reset-password-error"
+                       class="admin-field-input w-full px-3 py-2 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <p id="reset-password-error" class="admin-field-error text-xs text-red-600 dark:text-red-400 mt-1">{{$L.T "admin_users.password_error"}}</p>
+            </div>
+            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-200 dark:border-gray-700">
+                <button type="button" data-dialog-close
+                        class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer">
+                    {{$L.T "common.cancel"}}
+                </button>
+                <button type="submit"
+                        class="px-4 py-2 text-sm font-semibold rounded-md bg-warning text-gray-900 hover:opacity-90 transition-opacity cursor-pointer">
+                    {{$L.T "admin_users.reset_password"}}
+                </button>
+            </div>
+        </form>
+    </dialog>
 
+    {{template "admin_create_user_dialog" .}}
+    {{template "admin_scripts" .}}
 </body>
 </html>

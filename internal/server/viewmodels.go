@@ -170,13 +170,27 @@ type DashboardData struct {
 
 type AdminPageData struct {
 	BasePageData
-	Error   string
-	Message string
+	ActiveTab        string
+	CurrentUserID    int
+	CurrentUserEmail string
+	Stats            model.AdminStats
+	RegistrationOpen bool
+	RecentQuotes     []model.AdminQuote
+	Users            []model.AdminUser
+	Error            string
+	Message          string
 }
 
 type AdminUsersData struct {
 	BasePageData
-	Users            []model.User
+	ActiveTab        string
+	CurrentUserID    int
+	Users            []model.AdminUser
+	TotalUsersCount  int
+	AdminUsersCount  int
+	MemberUsersCount int
+	RoleFilter       string
+	SearchQuery      string
 	Error            string
 	Message          string
 	RegistrationOpen bool
@@ -184,9 +198,22 @@ type AdminUsersData struct {
 
 type AdminQuotesData struct {
 	BasePageData
-	Quotes  []model.Quote
-	Error   string
-	Message string
+	ActiveTab        string
+	CurrentUserID    int
+	CurrentUserEmail string
+	Quotes           []model.AdminQuote
+	Users            []model.AdminUser
+	OwnerFilter      string
+	OwnerFilterLabel string
+	StatusFilter     string
+	SearchQuery      string
+	CountAll         int
+	CountActive      int
+	CountWon         int
+	CountArchived    int
+	TotalSystemCount int
+	Error            string
+	Message          string
 }
 
 type contextKey string

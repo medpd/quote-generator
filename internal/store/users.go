@@ -150,3 +150,27 @@ func (s *SQLiteRecordStore) UpdateUserAdmin(ctx context.Context, user model.User
 	_, err := s.db.ExecContext(ctx, "UPDATE users SET email = ?, is_admin = ? WHERE id = ?", user.Email, isAdminFlag, user.ID)
 	return wrapUserUniqueErr(err)
 }
+
+func (s *SQLiteRecordStore) GetAdminUsers(ctx context.Context) ([]model.AdminUser, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT u.id, u.email, u.is_admin,
+		        (SELECT COUNT(*) FROM quotes q WHERE q.user_id = u.id),
+		        (SELECT COUNT(*) FROM clients c WHERE c.user_id = u.id),
+		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.shared_with_user_id = u.id)
+		FROM users u
+		ORDER BY u.id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("error querying admin users: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var users []model.AdminUser
+	for rows.Next() {
+		var u model.AdminUser
+		if err := rows.Scan(&u.ID, &u.Email, &u.IsAdmin, &u.QuoteCount, &u.ClientCount, &u.SharedWithCount); err != nil {
+			return nil, fmt.Errorf("error scanning admin user row: %w", err)
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestCreateUserAndGetByEmail(t *testing.T) {
@@ -234,5 +236,41 @@ func TestUsersIsolation(t *testing.T) {
 	}
 	if len(records) != 0 {
 		t.Errorf("user2 should not see user1's records, got %d", len(records))
+	}
+}
+
+func TestGetAdminUsers(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	admin := seedUser(t, store, "au_admin@test.com", "pass", true)
+	member := seedUser(t, store, "au_member@test.com", "pass", false)
+
+	qid := int(seedQuote(t, store, member.ID, "Member Quote", nil))
+	if _, err := store.ShareQuote(ctx, qid, member.ID, admin.ID, model.SharePermissionView); err != nil {
+		t.Fatalf("ShareQuote: %v", err)
+	}
+	if _, err := store.CreateClient(ctx, member.ID, model.Client{CompanyName: "Client One"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+
+	users, err := store.GetAdminUsers(ctx)
+	if err != nil {
+		t.Fatalf("GetAdminUsers: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("expected 2 users, got %d", len(users))
+	}
+	for _, u := range users {
+		if u.ID == member.ID {
+			if u.QuoteCount != 1 || u.ClientCount != 1 || u.SharedWithCount != 0 {
+				t.Errorf("member counts mismatch: %+v", u)
+			}
+		}
+		if u.ID == admin.ID {
+			if !u.IsAdmin || u.QuoteCount != 0 || u.SharedWithCount != 1 {
+				t.Errorf("admin counts mismatch: %+v", u)
+			}
+		}
 	}
 }

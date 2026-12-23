@@ -1,0 +1,624 @@
+{{define "admin_tabs"}}
+<nav aria-label="{{.L.T "admin.nav_aria"}}" class="border-b border-gray-200 dark:border-gray-700 mb-6">
+    <div class="flex items-center gap-2 overflow-x-auto -mb-px">
+        <a href="/admin/"
+           {{if eq .ActiveTab "overview"}}aria-current="page"{{end}}
+           class="whitespace-nowrap inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors {{if eq .ActiveTab "overview"}}border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-300{{else}}border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:border-gray-300 dark:hover:border-gray-600{{end}}">
+            <svg aria-hidden="true" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            {{.L.T "admin.tab_overview"}}
+        </a>
+        <a href="/admin/quotes"
+           {{if eq .ActiveTab "quotes"}}aria-current="page"{{end}}
+           class="whitespace-nowrap inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors {{if eq .ActiveTab "quotes"}}border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-300{{else}}border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:border-gray-300 dark:hover:border-gray-600{{end}}">
+            <svg aria-hidden="true" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            {{.L.T "admin.tab_quotes"}}
+        </a>
+        <a href="/admin/users"
+           {{if eq .ActiveTab "users"}}aria-current="page"{{end}}
+           class="whitespace-nowrap inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors {{if eq .ActiveTab "users"}}border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-300{{else}}border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:border-gray-300 dark:hover:border-gray-600{{end}}">
+            <svg aria-hidden="true" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            {{.L.T "admin.tab_users"}}
+        </a>
+    </div>
+</nav>
+{{end}}
+
+{{define "admin_flash"}}
+{{if .Error}}
+<div role="alert" class="flex items-start gap-2.5 bg-red-50 border border-red-300 text-red-800 px-4 py-3 rounded-lg mb-6 dark:bg-red-900/25 dark:border-red-700/70 dark:text-red-200 text-sm">
+    <svg aria-hidden="true" class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>{{.Error}}</span>
+</div>
+{{end}}
+{{if .Message}}
+<div role="status" class="flex items-start gap-2.5 bg-green-50 border border-green-300 text-green-800 px-4 py-3 rounded-lg mb-6 dark:bg-green-900/25 dark:border-green-700/70 dark:text-green-200 text-sm">
+    <svg aria-hidden="true" class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    <span>{{.Message}}</span>
+</div>
+{{end}}
+{{end}}
+
+{{define "admin_sort_icon"}}
+<span class="admin-sort-icon" aria-hidden="true">
+    <svg viewBox="0 0 10 14" fill="currentColor" class="w-full h-full">
+        <path class="sort-up" d="M5 1L9 6H1L5 1Z"/>
+        <path class="sort-down" d="M5 13L1 8H9L5 13Z"/>
+    </svg>
+</span>
+{{end}}
+
+{{define "admin_assign_dialog"}}
+{{$L := .L}}
+{{$meID := .CurrentUserID}}
+<dialog id="quote-assign-dialog"
+        closedby="any"
+        aria-labelledby="quote-assign-title"
+        data-meta-template="{{$L.T "admin_quotes.modal_quote_meta"}}"
+        data-owner-option-suffix="{{$L.T "admin_quotes.modal_current_owner_option"}}"
+        data-submit-transfer="{{$L.T "admin_quotes.modal_submit_transfer"}}"
+        data-submit-copy="{{$L.T "admin_quotes.modal_submit_copy"}}"
+        class="w-full max-w-lg rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-2xl p-0">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <h2 id="quote-assign-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_quotes.modal_title"}}</h2>
+        <button type="button" data-dialog-close aria-label="{{$L.T "common.close"}}"
+                class="p-1.5 rounded-md text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+
+    <form id="quote-assign-form" method="POST" action="/admin/quotes/transfer" class="p-6 space-y-5">
+        <input type="hidden" name="quote_id" id="assign-quote-id" value="">
+        <input type="hidden" name="return_to" value="{{.CurrentPath}}">
+
+        <div class="rounded-lg bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 px-4 py-3 text-sm space-y-1">
+            <div class="font-semibold text-gray-900 dark:text-gray-100" id="assign-quote-name"></div>
+            <div class="text-xs text-gray-600 dark:text-gray-300" id="assign-quote-meta"></div>
+            <div class="text-xs text-gray-600 dark:text-gray-300">
+                <span>{{$L.T "admin_quotes.modal_current_owner"}}</span>
+                <span class="font-medium text-gray-900 dark:text-gray-100 ml-1" id="assign-owner-email"></span>
+            </div>
+        </div>
+
+        <fieldset class="space-y-2.5">
+            <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{$L.T "admin_quotes.modal_mode_label"}}</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="cursor-pointer block">
+                    <input type="radio" name="assign_mode" value="transfer" checked class="sr-only peer">
+                    <span class="block h-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-white dark:bg-gray-700/40 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 dark:peer-checked:border-indigo-400 dark:peer-checked:bg-indigo-900/30 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 transition-colors">
+                        <span class="block text-sm font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_quotes.modal_mode_transfer"}}</span>
+                        <span class="block text-xs text-gray-600 dark:text-gray-300 mt-1">{{$L.T "admin_quotes.modal_mode_transfer_desc"}}</span>
+                    </span>
+                </label>
+                <label class="cursor-pointer block">
+                    <input type="radio" name="assign_mode" value="copy" class="sr-only peer">
+                    <span class="block h-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-white dark:bg-gray-700/40 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 dark:peer-checked:border-indigo-400 dark:peer-checked:bg-indigo-900/30 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 transition-colors">
+                        <span class="block text-sm font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_quotes.modal_mode_copy"}}</span>
+                        <span class="block text-xs text-gray-600 dark:text-gray-300 mt-1">{{$L.T "admin_quotes.modal_mode_copy_desc"}}</span>
+                    </span>
+                </label>
+            </div>
+        </fieldset>
+
+        <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="assign-target-user" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{$L.T "admin_quotes.modal_target_label"}}
+                </label>
+                <button type="button" id="assign-select-me-btn" data-me-id="{{$meID}}"
+                        class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer bg-transparent border-0 p-0">
+                    {{$L.T "admin_quotes.modal_select_me"}}
+                </button>
+            </div>
+            <select id="assign-target-user" name="target_user_id" required autofocus
+                    class="w-full px-3 py-2 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                {{range .Users}}
+                <option value="{{.ID}}" data-base-label="{{.Email}}{{if eq .ID $meID}} ({{$L.T "admin_quotes.you_badge"}}){{end}}{{if .IsAdmin}} [{{$L.T "admin_quotes.admin_badge"}}]{{end}}">
+                    {{.Email}}{{if eq .ID $meID}} ({{$L.T "admin_quotes.you_badge"}}){{end}}{{if .IsAdmin}} [{{$L.T "admin_quotes.admin_badge"}}]{{end}}
+                </option>
+                {{end}}
+            </select>
+        </div>
+
+        <div id="assign-clear-shares-group" class="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/60 px-3.5 py-2.5">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" id="assign-clear-shares" name="clear_shares"
+                       class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-700">
+                <span class="text-xs text-gray-800 dark:text-gray-200">
+                    <span class="font-medium block">{{$L.T "admin_quotes.modal_clear_shares"}}</span>
+                    <span class="text-gray-600 dark:text-gray-400 block mt-0.5">{{$L.T "admin_quotes.modal_clear_shares_hint"}}</span>
+                </span>
+            </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <button type="button" data-dialog-close
+                    class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer">
+                {{$L.T "common.cancel"}}
+            </button>
+            <button type="submit" id="assign-submit-btn"
+                    class="px-4 py-2 text-sm font-semibold rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer">
+                {{$L.T "admin_quotes.modal_submit_transfer"}}
+            </button>
+        </div>
+    </form>
+</dialog>
+{{end}}
+
+{{define "admin_create_user_dialog"}}
+{{$L := .L}}
+<dialog id="create-user-dialog"
+        closedby="any"
+        aria-labelledby="create-user-title"
+        class="w-full max-w-md rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-2xl p-0">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <h2 id="create-user-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin_create.heading"}}</h2>
+        <button type="button" data-dialog-close aria-label="{{$L.T "common.close"}}"
+                class="p-1.5 rounded-md text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+
+    <form action="/admin/users/create" method="POST" class="p-6 space-y-4">
+        <input type="hidden" name="return_to" value="{{.CurrentPath}}">
+
+        <div>
+            <label for="dialog-create-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{$L.T "auth.email_label"}}</label>
+            <span id="dialog-create-email-hint" class="block text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-1.5">{{$L.T "admin_users.email_hint"}}</span>
+            <input type="email" id="dialog-create-email" name="email" required autofocus autocomplete="off"
+                   aria-describedby="dialog-create-email-hint" data-error="dialog-create-email-error"
+                   class="admin-field-input w-full px-3 py-2 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <p id="dialog-create-email-error" class="admin-field-error text-xs text-red-600 dark:text-red-400 mt-1">{{$L.T "admin_users.email_error"}}</p>
+        </div>
+
+        <div>
+            <label for="dialog-create-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{$L.T "auth.password_label"}}</label>
+            <span id="dialog-create-password-hint" class="block text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-1.5">{{$L.T "admin_users.password_hint"}}</span>
+            <input type="password" id="dialog-create-password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"
+                   aria-describedby="dialog-create-password-hint" data-error="dialog-create-password-error"
+                   class="admin-field-input w-full px-3 py-2 text-sm border rounded-md bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <p id="dialog-create-password-error" class="admin-field-error text-xs text-red-600 dark:text-red-400 mt-1">{{$L.T "admin_users.password_error"}}</p>
+        </div>
+
+        <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+            <input type="checkbox" id="dialog-create-is-admin" name="is_admin"
+                   class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-gray-700">
+            <span class="text-sm text-gray-700 dark:text-gray-300">
+                <span class="font-medium block">{{$L.T "admin_create.admin_label"}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400 block mt-0.5">{{$L.T "admin_create.admin_hint"}}</span>
+            </span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-200 dark:border-gray-700">
+            <button type="button" data-dialog-close
+                    class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer">
+                {{$L.T "common.cancel"}}
+            </button>
+            <button type="submit"
+                    class="px-4 py-2 text-sm font-semibold rounded-md bg-success text-white hover:opacity-90 transition-opacity cursor-pointer">
+                {{$L.T "admin_create.submit"}}
+            </button>
+        </div>
+    </form>
+</dialog>
+{{end}}
+
+{{define "admin_scripts"}}
+<div id="admin-live-status" class="visually-hidden" role="status" aria-live="polite"></div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var lang = document.documentElement.lang || 'pl';
+    var announcer = document.getElementById('admin-live-status');
+    var hasCommandAPI = 'commandForElement' in HTMLButtonElement.prototype;
+
+    // Close buttons inside native dialogs
+    document.querySelectorAll('[data-dialog-close]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var dlg = btn.closest('dialog');
+            if (dlg && dlg.open) dlg.close();
+        });
+    });
+
+    // Reset returnValue on close so stale button values never leak
+    document.querySelectorAll('dialog').forEach(function(dlg) {
+        dlg.addEventListener('close', function() {
+            dlg.returnValue = '';
+        });
+    });
+
+    // Fallback for browsers without invoker commands (`command` / `commandfor`)
+    if (!hasCommandAPI) {
+        document.querySelectorAll('button[command="show-modal"][commandfor]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var target = document.getElementById(btn.getAttribute('commandfor'));
+                if (target && typeof target.showModal === 'function') target.showModal();
+            });
+        });
+        document.querySelectorAll('button[command="close"][commandfor]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var target = document.getElementById(btn.getAttribute('commandfor'));
+                if (target && typeof target.close === 'function') target.close();
+            });
+        });
+    }
+
+    // Fallback for browsers without <dialog closedby="any">
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        var isOutside = function(e, dialog) {
+            var r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        document.querySelectorAll('dialog[closedby="any"]').forEach(function(dialog) {
+            var pressedOutside = false;
+            dialog.addEventListener('pointerdown', function(e) {
+                pressedOutside = isOutside(e, dialog);
+            });
+            dialog.addEventListener('pointerup', function(e) {
+                if (pressedOutside && isOutside(e, dialog)) {
+                    dialog.close();
+                }
+                pressedOutside = false;
+            });
+        });
+    }
+
+    // Transfer / Copy quote modal
+    var assignDialog = document.getElementById('quote-assign-dialog');
+    if (assignDialog) {
+        var assignForm = document.getElementById('quote-assign-form');
+        var assignQuoteId = document.getElementById('assign-quote-id');
+        var assignQuoteName = document.getElementById('assign-quote-name');
+        var assignQuoteMeta = document.getElementById('assign-quote-meta');
+        var assignOwnerEmail = document.getElementById('assign-owner-email');
+        var assignTargetSelect = document.getElementById('assign-target-user');
+        var assignSelectMeBtn = document.getElementById('assign-select-me-btn');
+        var assignClearGroup = document.getElementById('assign-clear-shares-group');
+        var assignClearCheckbox = document.getElementById('assign-clear-shares');
+        var assignSubmitBtn = document.getElementById('assign-submit-btn');
+        var meID = assignSelectMeBtn ? assignSelectMeBtn.dataset.meId : '';
+        var currentOwnerID = '';
+
+        var modeRadios = assignForm.querySelectorAll('input[name="assign_mode"]');
+        var getSelectedMode = function() {
+            var checked = assignForm.querySelector('input[name="assign_mode"]:checked');
+            return checked ? checked.value : 'transfer';
+        };
+
+        var syncAssignMode = function() {
+            var mode = getSelectedMode();
+            var isTransfer = mode === 'transfer';
+            assignForm.action = isTransfer ? '/admin/quotes/transfer' : '/admin/quotes/copy';
+            assignClearGroup.hidden = !isTransfer;
+            if (!isTransfer) assignClearCheckbox.checked = false;
+            assignSubmitBtn.textContent = isTransfer
+                ? assignDialog.dataset.submitTransfer
+                : assignDialog.dataset.submitCopy;
+
+            var suffix = assignDialog.dataset.ownerOptionSuffix || '(current owner)';
+            Array.from(assignTargetSelect.options).forEach(function(opt) {
+                var base = opt.dataset.baseLabel || opt.textContent;
+                if (opt.value === currentOwnerID) {
+                    opt.disabled = isTransfer;
+                    opt.textContent = isTransfer ? (base + ' ' + suffix) : base;
+                } else {
+                    opt.disabled = false;
+                    opt.textContent = base;
+                }
+            });
+
+            if (assignSelectMeBtn) {
+                assignSelectMeBtn.disabled = isTransfer && currentOwnerID === meID;
+                assignSelectMeBtn.classList.toggle('opacity-40', assignSelectMeBtn.disabled);
+                assignSelectMeBtn.classList.toggle('cursor-not-allowed', assignSelectMeBtn.disabled);
+            }
+
+            if (isTransfer && assignTargetSelect.selectedOptions[0] && assignTargetSelect.selectedOptions[0].disabled) {
+                var fallbackOpt = Array.from(assignTargetSelect.options).find(function(o) { return !o.disabled; });
+                if (fallbackOpt) assignTargetSelect.value = fallbackOpt.value;
+            }
+        };
+
+        modeRadios.forEach(function(radio) {
+            radio.addEventListener('change', syncAssignMode);
+        });
+
+        if (assignSelectMeBtn) {
+            assignSelectMeBtn.addEventListener('click', function() {
+                if (assignSelectMeBtn.disabled) return;
+                assignTargetSelect.value = meID;
+            });
+        }
+
+        document.querySelectorAll('[data-open-assign]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                currentOwnerID = btn.dataset.ownerId || '';
+                assignQuoteId.value = btn.dataset.quoteId || '';
+                assignQuoteName.textContent = btn.dataset.quoteName || '';
+                var metaTpl = assignDialog.dataset.metaTemplate || 'Quote #%s · %s';
+                var secondary = btn.dataset.quoteNumber || btn.dataset.quoteClient || '';
+                assignQuoteMeta.textContent = metaTpl.replace('%s', btn.dataset.quoteId || '').replace('%s', secondary).replace(/\s*·\s*$/, '');
+                assignOwnerEmail.textContent = btn.dataset.ownerEmail || '';
+                assignClearCheckbox.checked = false;
+
+                var initialMode = btn.dataset.initialMode === 'copy' ? 'copy' : 'transfer';
+                modeRadios.forEach(function(r) {
+                    r.checked = (r.value === initialMode);
+                });
+
+                // Pick sensible default recipient: current admin if someone else owns it, else first other user.
+                if (initialMode === 'transfer' && currentOwnerID !== meID && meID) {
+                    assignTargetSelect.value = meID;
+                } else {
+                    var other = Array.from(assignTargetSelect.options).find(function(o) {
+                        return o.value !== currentOwnerID;
+                    });
+                    if (other) assignTargetSelect.value = other.value;
+                }
+
+                syncAssignMode();
+                assignDialog.showModal();
+            });
+        });
+    }
+
+    // Reset password modal on /admin/users
+    var resetDialog = document.getElementById('reset-password-dialog');
+    if (resetDialog) {
+        var resetUserId = document.getElementById('reset-user-id');
+        var resetUserDesc = document.getElementById('reset-password-desc');
+        var resetPasswordInput = document.getElementById('reset-new-password');
+        document.querySelectorAll('[data-open-reset-password]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                resetUserId.value = btn.dataset.userId || '';
+                var tpl = resetDialog.dataset.descTemplate || '%s';
+                resetUserDesc.textContent = tpl.replace('%s', btn.dataset.userEmail || '');
+                resetPasswordInput.value = '';
+                resetPasswordInput.setAttribute('aria-invalid', 'false');
+                resetDialog.showModal();
+            });
+        });
+    }
+
+    // Bulk selection bar on /admin/quotes
+    var bulkBar = document.getElementById('admin-bulk-bar');
+    var selectAllBox = document.getElementById('select-all-quotes');
+    if (bulkBar) {
+        var bulkForm = document.getElementById('admin-bulk-form');
+        var bulkIdsContainer = document.getElementById('bulk-quote-ids');
+        var bulkCountEl = document.getElementById('bulk-selected-count');
+        var bulkTargetSelect = document.getElementById('bulk-target-user');
+        var bulkTakeBtn = document.getElementById('bulk-take-btn');
+        var bulkTransferBtn = document.getElementById('bulk-transfer-btn');
+        var bulkCopyBtn = document.getElementById('bulk-copy-btn');
+        var bulkClearBtn = document.getElementById('bulk-clear-btn');
+        var countTpl = bulkBar.dataset.selectedTemplate || 'Selected: %s';
+        var transferConfirmMsg = bulkBar.dataset.confirmTransfer || '';
+        var rowBoxes = function() {
+            return Array.from(document.querySelectorAll('.quote-row-checkbox'));
+        };
+
+        var syncBulkState = function() {
+            var boxes = rowBoxes();
+            var checked = boxes.filter(function(cb) { return cb.checked; });
+            var count = checked.length;
+            bulkBar.hidden = count === 0;
+            bulkCountEl.textContent = countTpl.replace('%s', String(count));
+            if (selectAllBox) {
+                selectAllBox.checked = boxes.length > 0 && count === boxes.length;
+                selectAllBox.indeterminate = count > 0 && count < boxes.length;
+            }
+            if (bulkTakeBtn) bulkTakeBtn.disabled = count === 0;
+            if (bulkTransferBtn) bulkTransferBtn.disabled = count === 0;
+            if (bulkCopyBtn) bulkCopyBtn.disabled = count === 0;
+        };
+
+        var populateBulkIDs = function() {
+            bulkIdsContainer.innerHTML = '';
+            rowBoxes().forEach(function(cb) {
+                if (!cb.checked) return;
+                var inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'quote_ids';
+                inp.value = cb.value;
+                bulkIdsContainer.appendChild(inp);
+            });
+        };
+
+        if (selectAllBox) {
+            selectAllBox.addEventListener('change', function() {
+                var next = selectAllBox.checked;
+                rowBoxes().forEach(function(cb) { cb.checked = next; });
+                syncBulkState();
+            });
+        }
+
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.classList && e.target.classList.contains('quote-row-checkbox')) {
+                syncBulkState();
+            }
+        });
+
+        if (bulkClearBtn) {
+            bulkClearBtn.addEventListener('click', function() {
+                rowBoxes().forEach(function(cb) { cb.checked = false; });
+                syncBulkState();
+            });
+        }
+
+        if (bulkTakeBtn) {
+            bulkTakeBtn.addEventListener('click', function() {
+                var checked = rowBoxes().filter(function(cb) { return cb.checked; });
+                if (checked.length === 0) return;
+                if (transferConfirmMsg && !window.confirm(transferConfirmMsg)) return;
+                bulkTargetSelect.value = bulkTakeBtn.dataset.meId || '';
+                bulkForm.action = '/admin/quotes/transfer';
+                populateBulkIDs();
+                bulkForm.submit();
+            });
+        }
+
+        if (bulkTransferBtn) {
+            bulkTransferBtn.addEventListener('click', function() {
+                var checked = rowBoxes().filter(function(cb) { return cb.checked; });
+                if (checked.length === 0) return;
+                if (transferConfirmMsg && !window.confirm(transferConfirmMsg)) return;
+                bulkForm.action = '/admin/quotes/transfer';
+                populateBulkIDs();
+                bulkForm.submit();
+            });
+        }
+
+        if (bulkCopyBtn) {
+            bulkCopyBtn.addEventListener('click', function() {
+                var checked = rowBoxes().filter(function(cb) { return cb.checked; });
+                if (checked.length === 0) return;
+                bulkForm.action = '/admin/quotes/copy';
+                populateBulkIDs();
+                bulkForm.submit();
+            });
+        }
+
+        syncBulkState();
+    }
+
+    // Accessible sortable tables using invoker command `--sort` with click fallback
+    var collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+    document.querySelectorAll('table[data-sortable]').forEach(function(table) {
+        var tbody = table.tBodies[0];
+        if (!tbody) return;
+        var sortedTpl = table.dataset.sortedTemplate || 'Sorted by %s, %s, %d rows';
+        var ascLabel = table.dataset.sortAsc || 'ascending';
+        var descLabel = table.dataset.sortDesc || 'descending';
+
+        var sortBy = function(button) {
+            var th = button.closest('th');
+            if (!th || !table.tHead) return;
+            var direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+            Array.from(table.tHead.rows[0].cells).forEach(function(cell) {
+                cell.removeAttribute('aria-sort');
+            });
+            th.setAttribute('aria-sort', direction);
+
+            var rows = Array.from(tbody.rows).filter(function(r) {
+                return r.cells.length > th.cellIndex && !r.dataset.emptyRow;
+            });
+            if (rows.length === 0) return;
+
+            var type = th.dataset.type || 'text';
+            var idx = th.cellIndex;
+            var factor = direction === 'ascending' ? 1 : -1;
+            rows.sort(function(a, b) {
+                var aCell = a.cells[idx];
+                var bCell = b.cells[idx];
+                var aVal = aCell.dataset.value !== undefined ? aCell.dataset.value : aCell.textContent.trim();
+                var bVal = bCell.dataset.value !== undefined ? bCell.dataset.value : bCell.textContent.trim();
+                if (type === 'number') {
+                    return factor * (Number(aVal) - Number(bVal));
+                }
+                return factor * collator.compare(aVal, bVal);
+            });
+
+            rows.forEach(function(row) {
+                if (typeof tbody.moveBefore === 'function') {
+                    tbody.moveBefore(row, null);
+                } else {
+                    tbody.appendChild(row);
+                }
+            });
+
+            if (announcer) {
+                var dirText = direction === 'ascending' ? ascLabel : descLabel;
+                announcer.textContent = sortedTpl
+                    .replace('%s', button.textContent.trim())
+                    .replace('%s', dirText)
+                    .replace('%d', String(rows.length));
+            }
+        };
+
+        table.addEventListener('command', function(event) {
+            if (event.command === '--sort' && event.source) {
+                sortBy(event.source);
+            }
+        });
+
+        if (!hasCommandAPI && table.tHead) {
+            table.tHead.querySelectorAll('button[command="--sort"]').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    sortBy(btn);
+                });
+            });
+        }
+    });
+
+    // Synchronize :user-invalid with aria-invalid and aria-describedby for .admin-field-input
+    var supportsUserInvalid = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('selector(:user-invalid)');
+    var flagged = new WeakSet();
+    var dirtyFallback = new WeakMap();
+
+    var linkError = function(el, shown) {
+        var errorId = el.dataset.error;
+        if (!errorId) return;
+        var ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function(id) {
+            return id && id !== errorId;
+        });
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+    };
+
+    var syncFieldAria = function(el) {
+        if (!el || !el.matches || !el.matches('.admin-field-input')) return;
+        var invalid = supportsUserInvalid
+            ? el.matches(':user-invalid')
+            : el.classList.contains('user-invalid-fallback');
+        if (invalid) {
+            el.setAttribute('aria-invalid', 'true');
+            linkError(el, true);
+            flagged.add(el);
+        } else if (flagged.has(el) || el.getAttribute('aria-invalid') !== 'true') {
+            el.setAttribute('aria-invalid', 'false');
+            linkError(el, false);
+            flagged.delete(el);
+        }
+    };
+
+    document.querySelectorAll('.admin-field-input').forEach(function(el) {
+        if (!el.hasAttribute('aria-invalid')) el.setAttribute('aria-invalid', 'false');
+    });
+
+    if (supportsUserInvalid) {
+        document.addEventListener('blur', function(e) { syncFieldAria(e.target); }, true);
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.hasAttribute && e.target.hasAttribute('aria-invalid')) syncFieldAria(e.target);
+        });
+        document.addEventListener('change', function(e) { syncFieldAria(e.target); }, true);
+        document.addEventListener('invalid', function(e) { syncFieldAria(e.target); }, true);
+    } else {
+        var updateFallback = function(input) {
+            var valid = input.validity.valid;
+            input.classList.toggle('user-invalid-fallback', !valid);
+            input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+            linkError(input, !valid);
+        };
+        document.addEventListener('invalid', function(e) {
+            if (!e.target || !e.target.matches || !e.target.matches('.admin-field-input')) return;
+            dirtyFallback.set(e.target, { interacted: true, blurred: true });
+            updateFallback(e.target);
+        }, true);
+        document.addEventListener('blur', function(e) {
+            if (!e.target || !e.target.matches || !e.target.matches('.admin-field-input')) return;
+            var st = dirtyFallback.get(e.target) || { interacted: false, blurred: false };
+            st.blurred = true;
+            dirtyFallback.set(e.target, st);
+            if (st.interacted) updateFallback(e.target);
+        }, true);
+        document.addEventListener('input', function(e) {
+            if (!e.target || !e.target.matches || !e.target.matches('.admin-field-input')) return;
+            var st = dirtyFallback.get(e.target) || { interacted: false, blurred: false };
+            st.interacted = true;
+            dirtyFallback.set(e.target, st);
+            if (st.blurred) updateFallback(e.target);
+        });
+    }
+});
+</script>
+{{end}}

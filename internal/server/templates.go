@@ -27,6 +27,9 @@ func templateFuncs() template.FuncMap {
 		"add": func(a, b int) int {
 			return a + b
 		},
+		"sub": func(a, b int) int {
+			return a - b
+		},
 		"mul": func(a, b float64) float64 {
 			return a * b
 		},

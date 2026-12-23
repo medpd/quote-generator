@@ -73,3 +73,118 @@ tr.drop-below > td {
 .item-link-input[aria-invalid="true"] + .item-link-error {
   display: block;
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.admin-table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.admin-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+th:has(> .admin-sort-btn) {
+  padding: 0;
+}
+
+.admin-sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.admin-sort-btn:hover {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+.dark .admin-sort-btn:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.admin-sort-btn:focus-visible {
+  outline: 2px solid #007bff;
+  outline-offset: -2px;
+}
+
+.admin-sort-icon {
+  display: inline-flex;
+  flex-direction: column;
+  width: 0.65rem;
+  height: 0.85rem;
+  opacity: 0.35;
+  flex-shrink: 0;
+}
+
+th[aria-sort="ascending"] .admin-sort-icon,
+th[aria-sort="descending"] .admin-sort-icon {
+  opacity: 1;
+  color: #4f46e5;
+}
+
+.dark th[aria-sort="ascending"] .admin-sort-icon,
+.dark th[aria-sort="descending"] .admin-sort-icon {
+  color: #818cf8;
+}
+
+th[aria-sort="ascending"] .admin-sort-icon .sort-down,
+th[aria-sort="descending"] .admin-sort-icon .sort-up {
+  opacity: 0.25;
+}
+
+.admin-field-input:is(:user-invalid, .user-invalid-fallback),
+.admin-field-input[aria-invalid="true"] {
+  border-color: #dc3545;
+  background-color: #fef2f2;
+}
+
+.dark .admin-field-input:is(:user-invalid, .user-invalid-fallback),
+.dark .admin-field-input[aria-invalid="true"] {
+  border-color: #f87171;
+  background-color: rgba(127, 29, 29, 0.25);
+}
+
+.admin-field-error {
+  display: none;
+}
+
+.admin-field-input:is(:user-invalid, .user-invalid-fallback) + .admin-field-error,
+.admin-field-input[aria-invalid="true"] + .admin-field-error {
+  display: block;
+}
+

@@ -71,6 +71,9 @@ func (app *Application) routes() http.Handler {
 	adminMux.HandleFunc("/users/toggle-registration", app.adminToggleRegistrationHandler)
 	adminMux.HandleFunc("/quotes", app.adminAllQuotesHandler)
 	adminMux.HandleFunc("/quotes/import", app.adminImportQuoteHandler)
+	adminMux.HandleFunc("/quotes/transfer", app.adminTransferQuoteHandler)
+	adminMux.HandleFunc("/quotes/copy", app.adminCopyQuoteHandler)
+	adminMux.HandleFunc("/quotes/delete", app.adminDeleteQuoteHandler)
 	adminMux.HandleFunc("/", app.adminHandler)
 
 	adminHandler := http.StripPrefix("/admin", adminMux)

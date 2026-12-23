@@ -217,3 +217,33 @@ const (
 	ActionUpdateClient = "update_client"
 	ActionDeleteClient = "delete_client"
 )
+
+// AdminQuote enriches Quote with owner metadata and item count for admin views.
+type AdminQuote struct {
+	Quote
+	OwnerEmail   string
+	OwnerIsAdmin bool
+	ItemCount    int
+}
+
+// AdminUser enriches User with resource counts for admin views.
+type AdminUser struct {
+	User
+	QuoteCount      int
+	ClientCount     int
+	SharedWithCount int
+}
+
+// AdminStats holds system-wide aggregate counts and won quote revenue totals for the admin overview.
+type AdminStats struct {
+	TotalUsers      int
+	AdminUsers      int
+	TotalQuotes     int
+	ActiveQuotes    int
+	WonQuotes       int
+	ArchivedQuotes  int
+	WonRevenueNet   float64
+	WonRevenueGross float64
+	TotalShares     int
+	TotalClients    int
+}
