@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0](https://github.com/medpd/quote-generator/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* **editor:** make draft editor top section more compact ([87a1cd4](https://github.com/medpd/quote-generator/commit/87a1cd465e9dfaa51fe709ae881c758a2a12b2a1))
+* **editor:** make draft editor top section more compact ([93cd75a](https://github.com/medpd/quote-generator/commit/93cd75a6673770f26be985999e34bca05b968d30))
+
 ## [1.4.0](https://github.com/medpd/quote-generator/compare/v1.3.0...v1.4.0) (2026-12-23)
 
 
