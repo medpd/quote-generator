@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/medpd/quote-generator/internal/model"
 )
 
 func TestAddHandler_Success(t *testing.T) {
@@ -274,6 +276,95 @@ func TestDashboardHandler_DraftTotalIsNet(t *testing.T) {
 	}
 	if strings.Contains(body, "270,60\u00a0PLN") {
 		t.Errorf("dashboard should not show gross total 270,60 PLN under Suma netto")
+	}
+}
+
+func TestDashboardHandler_SummaryCountsWonQuotesOnly(t *testing.T) {
+	app, store := newTestServer(t)
+	u := seedUser(t, store, "dashwon@test.com", "pass", false)
+	handler := app.routes()
+	ctx := context.Background()
+
+	// Seed active quote (must be excluded from financial summary).
+	if _, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Active Quote", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00, nil); err != nil {
+		t.Fatalf("create active quote: %v", err)
+	}
+
+	// Seed archived quote (must be excluded from financial summary).
+	archID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Archived Quote", "Client B", "Q-ARC-1", 2000.00, 2460.00, 200.00, nil)
+	if err != nil {
+		t.Fatalf("create archived quote: %v", err)
+	}
+	if err := store.UpdateQuoteStatus(ctx, int(archID), u.ID, model.QuoteStatusArchived); err != nil {
+		t.Fatalf("archive quote: %v", err)
+	}
+
+	// Seed two won quotes (must be included in financial summary).
+	won1ID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Won Quote 1", "Client C", "Q-WON-1", 300.00, 369.00, 30.00, nil)
+	if err != nil {
+		t.Fatalf("create won quote 1: %v", err)
+	}
+	if err := store.UpdateQuoteStatus(ctx, int(won1ID), u.ID, model.QuoteStatusWon); err != nil {
+		t.Fatalf("mark quote 1 won: %v", err)
+	}
+
+	won2ID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Won Quote 2", "Client D", "Q-WON-2", 500.00, 615.00, 50.00, nil)
+	if err != nil {
+		t.Fatalf("create won quote 2: %v", err)
+	}
+	if err := store.UpdateQuoteStatus(ctx, int(won2ID), u.ID, model.QuoteStatusWon); err != nil {
+		t.Fatalf("mark quote 2 won: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	attachSession(req, app, u)
+
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+
+	body := w.Body.String()
+	// Won totals: net = 800.00, gross = 984.00, avg = 400.00, markup = 80.00.
+	for _, want := range []string{"800,00", "984,00", "400,00", "80,00"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("dashboard should contain won-only KPI %q", want)
+		}
+	}
+	// Combined totals (including active/archived) must not appear: net = 3800, gross = 4674, avg = 950, markup = 380.
+	for _, unwanted := range []string{"3\u00a0800,00", "4\u00a0674,00", "950,00", "380,00"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("dashboard should not contain all-status KPI %q", unwanted)
+		}
+	}
+}
+
+func TestDashboardHandler_NoWonQuotesZeroSummary(t *testing.T) {
+	app, store := newTestServer(t)
+	u := seedUser(t, store, "dashnowon@test.com", "pass", false)
+	handler := app.routes()
+	ctx := context.Background()
+
+	if _, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Active Only", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00, nil); err != nil {
+		t.Fatalf("create active quote: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	attachSession(req, app, u)
+
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+
+	body := w.Body.String()
+	// Check that KPI cards show 0,00 (4 cards: net revenue, gross revenue, avg value, markup earned).
+	if got := strings.Count(body, "0,00"); got < 4 {
+		t.Errorf("expected at least 4 zero KPI values when no quotes are won, got %d", got)
 	}
 }
 
