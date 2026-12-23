@@ -16,7 +16,28 @@ import (
 
 const MaxQuoteNumberAttempts = 5
 
-var ErrQuoteArchived = errors.New("quote is archived")
+var (
+	ErrQuoteArchived  = errors.New("quote is archived")
+	ErrQuoteNotFound  = errors.New("quote not found")
+	ErrUserNotFound   = errors.New("user not found")
+	ErrSameQuoteOwner = errors.New("quote already belongs to target user")
+)
+
+func dedupePositiveIDs(ids []int) []int {
+	seen := make(map[int]struct{}, len(ids))
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
 
 // QuoteSaveInput carries the fields needed to create or version a quote atomically.
 type QuoteSaveInput struct {
@@ -600,13 +621,18 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	return &v, items, rows.Err()
 }
 
-func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserID int) (int64, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("error starting transaction: %w", err)
+func verifyUserExistsTx(ctx context.Context, tx *sql.Tx, userID int) error {
+	var exists int
+	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM users WHERE id = ?", userID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("user %d: %w", userID, ErrUserNotFound)
+		}
+		return fmt.Errorf("error verifying target user %d: %w", userID, err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	return nil
+}
 
+func (s *SQLiteRecordStore) copyQuoteTx(ctx context.Context, tx *sql.Tx, quoteID int, newUserID int) (int64, error) {
 	row := tx.QueryRowContext(ctx,
 		`SELECT user_id, name, client_id,
 		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
@@ -618,12 +644,15 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	var origClientID sql.NullInt64
 	var client model.ClientSnapshot
 	var vatRate, total, totalVAT, totalMarkup float64
-	err = row.Scan(
+	err := row.Scan(
 		&origOwnerID, &name, &origClientID,
 		&client.CompanyName, &client.Address, &client.VatID, &client.ContactName, &client.Email, &client.Phone,
 		&vatRate, &total, &totalVAT, &totalMarkup,
 	)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("original quote %d: %w", quoteID, ErrQuoteNotFound)
+		}
 		return 0, fmt.Errorf("original quote not found: %w", err)
 	}
 
@@ -695,11 +724,173 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 		return 0, err
 	}
 
+	return newQuoteID, nil
+}
+
+func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserID int) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("error starting transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := verifyUserExistsTx(ctx, tx, newUserID); err != nil {
+		return 0, err
+	}
+
+	newQuoteID, err := s.copyQuoteTx(ctx, tx, quoteID, newUserID)
+	if err != nil {
+		return 0, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("error committing transaction: %w", err)
 	}
 
 	return newQuoteID, nil
+}
+
+// CopyQuotesTx atomically copies the given quotes to targetUserID.
+func (s *SQLiteRecordStore) CopyQuotesTx(ctx context.Context, quoteIDs []int, targetUserID int) ([]int64, error) {
+	ids := dedupePositiveIDs(quoteIDs)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no valid quote IDs provided")
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error starting copy transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := verifyUserExistsTx(ctx, tx, targetUserID); err != nil {
+		return nil, err
+	}
+
+	created := make([]int64, 0, len(ids))
+	for _, qid := range ids {
+		newID, err := s.copyQuoteTx(ctx, tx, qid, targetUserID)
+		if err != nil {
+			return nil, err
+		}
+		created = append(created, newID)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("error committing copy transaction: %w", err)
+	}
+
+	return created, nil
+}
+
+// TransferQuotesTx atomically reassigns ownership of the given quotes to targetUserID.
+// Quotes already owned by targetUserID are skipped and counted in skippedSameOwner.
+func (s *SQLiteRecordStore) TransferQuotesTx(ctx context.Context, quoteIDs []int, targetUserID int, clearShares bool) (transferred int, skippedSameOwner int, err error) {
+	ids := dedupePositiveIDs(quoteIDs)
+	if len(ids) == 0 {
+		return 0, 0, fmt.Errorf("no valid quote IDs provided")
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("error starting transfer transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := verifyUserExistsTx(ctx, tx, targetUserID); err != nil {
+		return 0, 0, err
+	}
+
+	for _, qid := range ids {
+		var origOwnerID int
+		if err := tx.QueryRowContext(ctx, "SELECT user_id FROM quotes WHERE id = ?", qid).Scan(&origOwnerID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, 0, fmt.Errorf("quote %d: %w", qid, ErrQuoteNotFound)
+			}
+			return 0, 0, fmt.Errorf("error querying quote %d: %w", qid, err)
+		}
+
+		if origOwnerID == targetUserID {
+			skippedSameOwner++
+			continue
+		}
+
+		// Preserve denormalized client_* snapshots while clearing foreign client_id links.
+		if _, err := tx.ExecContext(ctx, "UPDATE quotes SET user_id = ?, client_id = NULL WHERE id = ?", targetUserID, qid); err != nil {
+			return 0, 0, fmt.Errorf("error transferring quote %d: %w", qid, err)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE quote_versions SET client_id = NULL WHERE quote_id = ?", qid); err != nil {
+			return 0, 0, fmt.Errorf("error clearing client_id on quote %d versions: %w", qid, err)
+		}
+
+		if clearShares {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM quote_shares WHERE quote_id = ?", qid); err != nil {
+				return 0, 0, fmt.Errorf("error clearing shares for quote %d: %w", qid, err)
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE draft_meta SET source_quote_id = 0 WHERE source_quote_id = ? AND user_id != ?", qid, targetUserID); err != nil {
+				return 0, 0, fmt.Errorf("error clearing draft linkage for quote %d: %w", qid, err)
+			}
+		} else {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM quote_shares WHERE quote_id = ? AND shared_with_user_id = ?", qid, targetUserID); err != nil {
+				return 0, 0, fmt.Errorf("error removing target user share for quote %d: %w", qid, err)
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE draft_meta SET source_quote_id = 0 WHERE user_id = ? AND source_quote_id = ?", origOwnerID, qid); err != nil {
+				return 0, 0, fmt.Errorf("error clearing previous owner draft linkage for quote %d: %w", qid, err)
+			}
+		}
+
+		transferred++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, 0, fmt.Errorf("error committing transfer transaction: %w", err)
+	}
+
+	return transferred, skippedSameOwner, nil
+}
+
+// TransferQuote transfers a single quote to targetUserID, returning ErrSameQuoteOwner if it already belongs to them.
+func (s *SQLiteRecordStore) TransferQuote(ctx context.Context, quoteID, targetUserID int, clearShares bool) error {
+	transferred, skippedSameOwner, err := s.TransferQuotesTx(ctx, []int{quoteID}, targetUserID, clearShares)
+	if err != nil {
+		return err
+	}
+	if transferred == 0 && skippedSameOwner > 0 {
+		return fmt.Errorf("quote %d: %w", quoteID, ErrSameQuoteOwner)
+	}
+	return nil
+}
+
+// AdminDeleteQuote deletes any user's quote and clears stale draft_meta source linkages.
+func (s *SQLiteRecordStore) AdminDeleteQuote(ctx context.Context, quoteID int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("error starting delete transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, "UPDATE draft_meta SET source_quote_id = 0 WHERE source_quote_id = ?", quoteID); err != nil {
+		return fmt.Errorf("error clearing draft linkage for quote %d: %w", quoteID, err)
+	}
+
+	res, err := tx.ExecContext(ctx, "DELETE FROM quotes WHERE id = ?", quoteID)
+	if err != nil {
+		return fmt.Errorf("error deleting quote %d: %w", quoteID, err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("error checking rows affected deleting quote %d: %w", quoteID, err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("quote %d: %w", quoteID, ErrQuoteNotFound)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error committing delete transaction: %w", err)
+	}
+
+	s.logger.InfoContext(ctx, "Admin deleted quote", slog.Int("quoteID", quoteID))
+	return nil
 }
 
 func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]model.Quote, error) {
@@ -892,4 +1083,79 @@ func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]model.Quot
 		quotes = append(quotes, q)
 	}
 	return quotes, rows.Err()
+}
+
+// GetAdminQuotes returns all quotes enriched with owner email, admin flag, share count, and item count.
+func (s *SQLiteRecordStore) GetAdminQuotes(ctx context.Context) ([]model.AdminQuote, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT q.id, q.user_id, q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''), COALESCE(q.client_address, ''), COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''), COALESCE(q.client_email, ''), COALESCE(q.client_phone, ''),
+		        q.quote_number, COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
+		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id),
+		        u.email, u.is_admin,
+		        (SELECT COUNT(*) FROM quote_items qi WHERE qi.quote_id = q.id)
+		FROM quotes q
+		INNER JOIN users u ON u.id = q.user_id
+		ORDER BY q.created_at DESC, q.id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("error querying admin quotes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var quotes []model.AdminQuote
+	for rows.Next() {
+		var aq model.AdminQuote
+		var cid sql.NullInt64
+		var qn sql.NullString
+		if err := rows.Scan(
+			&aq.ID, &aq.UserID, &aq.Name, &cid,
+			&aq.ClientCompanyName, &aq.ClientAddress, &aq.ClientVatID, &aq.ClientContactName, &aq.ClientEmail, &aq.ClientPhone,
+			&qn, &aq.Status, &aq.Version, &aq.VATRate, &aq.CreatedAt, &aq.TotalValue, &aq.TotalValueWithVAT, &aq.TotalMarkup,
+			&aq.ShareCount, &aq.OwnerEmail, &aq.OwnerIsAdmin, &aq.ItemCount,
+		); err != nil {
+			return nil, fmt.Errorf("error scanning admin quote row: %w", err)
+		}
+		aq.ClientID = nullInt64Ptr(cid)
+		aq.QuoteNumber = qn.String
+		quotes = append(quotes, aq)
+	}
+	return quotes, rows.Err()
+}
+
+// GetAdminStats returns aggregate counts and won-quote revenue across the entire system.
+func (s *SQLiteRecordStore) GetAdminStats(ctx context.Context) (model.AdminStats, error) {
+	var stats model.AdminStats
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(CASE WHEN is_admin != 0 THEN 1 ELSE 0 END), 0) FROM users`,
+	).Scan(&stats.TotalUsers, &stats.AdminUsers); err != nil {
+		return stats, fmt.Errorf("error querying user stats: %w", err)
+	}
+
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT
+			COUNT(*),
+			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(status, ''), 'active') = 'active' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(status, ''), 'active') = 'won' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(status, ''), 'active') = 'archived' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(status, ''), 'active') = 'won' THEN COALESCE(total_value, 0) ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(status, ''), 'active') = 'won' THEN COALESCE(total_value_with_vat, 0) ELSE 0 END), 0)
+		FROM quotes`,
+	).Scan(
+		&stats.TotalQuotes, &stats.ActiveQuotes, &stats.WonQuotes, &stats.ArchivedQuotes,
+		&stats.WonRevenueNet, &stats.WonRevenueGross,
+	); err != nil {
+		return stats, fmt.Errorf("error querying quote stats: %w", err)
+	}
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM quote_shares").Scan(&stats.TotalShares); err != nil {
+		return stats, fmt.Errorf("error querying share count: %w", err)
+	}
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM clients").Scan(&stats.TotalClients); err != nil {
+		return stats, fmt.Errorf("error querying client count: %w", err)
+	}
+
+	return stats, nil
 }

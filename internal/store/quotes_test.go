@@ -483,3 +483,336 @@ func TestQuoteItemDescriptionAndLinkLifecycle(t *testing.T) {
 		t.Errorf("GetAllQuoteItemsByUser mismatch: %+v err=%v", byUser[int(copyID)], err)
 	}
 }
+
+func TestTransferQuote_Success(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	owner := seedUser(t, store, "owner@test.com", "pass", false)
+	target := seedUser(t, store, "target@test.com", "pass", false)
+	third := seedUser(t, store, "third@test.com", "pass", false)
+
+	clientID, err := store.CreateClient(ctx, owner.ID, model.Client{
+		CompanyName: "Acme Corp",
+		VatID:       "PL1234567890",
+		Email:       "billing@acme.test",
+	})
+	if err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+	cid := int(clientID)
+
+	qid64, err := store.CreateQuoteTx(ctx, QuoteSaveInput{
+		UserID:      owner.ID,
+		Name:        "Transferable Quote",
+		QuoteNumber: "QN-TR-001",
+		Client: model.ClientSnapshot{
+			ClientID:    &cid,
+			CompanyName: "Acme Corp",
+			VatID:       "PL1234567890",
+			Email:       "billing@acme.test",
+		},
+		VATRate:     23,
+		TotalValue:  1000,
+		TotalVAT:    1230,
+		TotalMarkup: 100,
+		Items: []model.DBRecord{
+			{Name: "Server", Value: "1000", Quantity: 1, Markup: "10"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateQuoteTx: %v", err)
+	}
+	qid := int(qid64)
+
+	// Share with both target and third party, and load into drafts of owner & third party.
+	if _, err := store.ShareQuote(ctx, qid, owner.ID, target.ID, model.SharePermissionView); err != nil {
+		t.Fatalf("ShareQuote target: %v", err)
+	}
+	if _, err := store.ShareQuote(ctx, qid, owner.ID, third.ID, model.SharePermissionEdit); err != nil {
+		t.Fatalf("ShareQuote third: %v", err)
+	}
+	if _, err := store.LoadQuoteToDraftTx(ctx, qid, owner.ID); err != nil {
+		t.Fatalf("LoadQuoteToDraftTx owner: %v", err)
+	}
+	if _, err := store.LoadQuoteToDraftTx(ctx, qid, third.ID); err != nil {
+		t.Fatalf("LoadQuoteToDraftTx third: %v", err)
+	}
+
+	// Transfer keeping third-party shares (clearShares = false).
+	if err := store.TransferQuote(ctx, qid, target.ID, false); err != nil {
+		t.Fatalf("TransferQuote(clearShares=false): %v", err)
+	}
+
+	got, err := store.GetOwnedQuote(ctx, qid, target.ID)
+	if err != nil {
+		t.Fatalf("GetOwnedQuote target: %v", err)
+	}
+	if got.UserID != target.ID {
+		t.Errorf("UserID = %d, want %d", got.UserID, target.ID)
+	}
+	if got.QuoteNumber != "QN-TR-001" {
+		t.Errorf("QuoteNumber = %q, want QN-TR-001", got.QuoteNumber)
+	}
+	if got.ClientID != nil {
+		t.Errorf("ClientID = %v, want nil after cross-user transfer", got.ClientID)
+	}
+	if got.ClientCompanyName != "Acme Corp" || got.ClientVatID != "PL1234567890" {
+		t.Errorf("client snapshot lost: %+v", got.ClientSnapshot())
+	}
+
+	// Version snapshot client_id should also be cleared.
+	versions, err := store.GetQuoteVersions(ctx, qid, target.ID)
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("GetQuoteVersions: len=%d err=%v", len(versions), err)
+	}
+	if versions[0].ClientID != nil {
+		t.Errorf("version ClientID = %v, want nil", versions[0].ClientID)
+	}
+
+	// Target must not appear in quote_shares, while third party remains shared.
+	shares, err := store.GetQuoteShares(ctx, qid, target.ID)
+	if err != nil {
+		t.Fatalf("GetQuoteShares: %v", err)
+	}
+	if len(shares) != 1 || shares[0].SharedWithUserID != third.ID {
+		t.Errorf("shares after transfer(clearShares=false) = %+v, want only third(%d)", shares, third.ID)
+	}
+
+	// Old owner's draft linkage should be cleared.
+	ownerDraft, err := store.GetDraftMeta(ctx, owner.ID)
+	if err != nil || ownerDraft == nil || ownerDraft.SourceQuoteID != 0 {
+		t.Errorf("owner draft source_quote_id should be cleared, got %+v err=%v", ownerDraft, err)
+	}
+	// Third party's draft linkage stays intact when clearShares=false.
+	thirdDraft, err := store.GetDraftMeta(ctx, third.ID)
+	if err != nil || thirdDraft == nil || thirdDraft.SourceQuoteID != qid {
+		t.Errorf("third draft source_quote_id should remain %d, got %+v err=%v", qid, thirdDraft, err)
+	}
+
+	// Transfer again to owner with clearShares=true: all shares & third-party draft linkage cleared.
+	if err := store.TransferQuote(ctx, qid, owner.ID, true); err != nil {
+		t.Fatalf("TransferQuote(clearShares=true): %v", err)
+	}
+	sharesAfter, err := store.GetQuoteShares(ctx, qid, owner.ID)
+	if err != nil || len(sharesAfter) != 0 {
+		t.Errorf("expected 0 shares after clearShares=true, got %+v err=%v", sharesAfter, err)
+	}
+	thirdDraftAfter, err := store.GetDraftMeta(ctx, third.ID)
+	if err != nil || thirdDraftAfter == nil || thirdDraftAfter.SourceQuoteID != 0 {
+		t.Errorf("third draft source_quote_id should be cleared after clearShares=true, got %+v err=%v", thirdDraftAfter, err)
+	}
+}
+
+func TestTransferQuote_Errors(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	owner := seedUser(t, store, "te_owner@test.com", "pass", false)
+	qid := int(seedQuote(t, store, owner.ID, "My Quote", nil))
+
+	if err := store.TransferQuote(ctx, qid, owner.ID, false); !errors.Is(err, ErrSameQuoteOwner) {
+		t.Errorf("same owner err = %v, want ErrSameQuoteOwner", err)
+	}
+	if err := store.TransferQuote(ctx, 99999, owner.ID, false); !errors.Is(err, ErrQuoteNotFound) {
+		t.Errorf("missing quote err = %v, want ErrQuoteNotFound", err)
+	}
+	if err := store.TransferQuote(ctx, qid, 99999, false); !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("missing user err = %v, want ErrUserNotFound", err)
+	}
+}
+
+func TestTransferQuotesTx_Bulk(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	u1 := seedUser(t, store, "bulk1@test.com", "pass", false)
+	u2 := seedUser(t, store, "bulk2@test.com", "pass", false)
+	target := seedUser(t, store, "bulk_target@test.com", "pass", true)
+
+	q1 := int(seedQuote(t, store, u1.ID, "Q1", nil))
+	q2 := int(seedQuote(t, store, u2.ID, "Q2", nil))
+	qOwned := int(seedQuote(t, store, target.ID, "QOwned", nil))
+
+	// Atomicity check: nonexistent quote rolls back the entire transaction.
+	if _, _, err := store.TransferQuotesTx(ctx, []int{q1, 99999}, target.ID, false); !errors.Is(err, ErrQuoteNotFound) {
+		t.Fatalf("expected ErrQuoteNotFound on rollback test, got %v", err)
+	}
+	if _, err := store.GetOwnedQuote(ctx, q1, u1.ID); err != nil {
+		t.Fatalf("q1 should remain owned by u1 after rolled-back bulk transfer: %v", err)
+	}
+
+	transferred, skipped, err := store.TransferQuotesTx(ctx, []int{q1, q2, qOwned, q1}, target.ID, false)
+	if err != nil {
+		t.Fatalf("TransferQuotesTx: %v", err)
+	}
+	if transferred != 2 || skipped != 1 {
+		t.Errorf("transferred=%d skipped=%d, want 2 and 1", transferred, skipped)
+	}
+
+	for _, id := range []int{q1, q2, qOwned} {
+		if _, err := store.GetOwnedQuote(ctx, id, target.ID); err != nil {
+			t.Errorf("quote %d should now be owned by target: %v", id, err)
+		}
+	}
+}
+
+func TestCopyQuotesTx(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	src := seedUser(t, store, "cp_src@test.com", "pass", false)
+	dst := seedUser(t, store, "cp_dst@test.com", "pass", false)
+
+	cid64, err := store.CreateClient(ctx, src.ID, model.Client{CompanyName: "Snap Client"})
+	if err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+	cid := int(cid64)
+	items := []model.DBRecord{{Name: "Widget", Value: "50", Quantity: 2, Markup: "10"}}
+
+	q1, err := store.CreateQuoteTx(ctx, QuoteSaveInput{
+		UserID:      src.ID,
+		Name:        "Copy One",
+		QuoteNumber: "QN-CP-1",
+		Client:      model.ClientSnapshot{ClientID: &cid, CompanyName: "Snap Client"},
+		VATRate:     23,
+		TotalValue:  110,
+		TotalVAT:    135.3,
+		TotalMarkup: 10,
+		Items:       items,
+	})
+	if err != nil {
+		t.Fatalf("CreateQuoteTx q1: %v", err)
+	}
+	q2 := seedQuote(t, store, src.ID, "Copy Two", items)
+
+	newIDs, err := store.CopyQuotesTx(ctx, []int{int(q1), int(q2), int(q1)}, dst.ID)
+	if err != nil {
+		t.Fatalf("CopyQuotesTx: %v", err)
+	}
+	if len(newIDs) != 2 {
+		t.Fatalf("expected 2 copied quotes, got %d", len(newIDs))
+	}
+
+	copied1, err := store.GetOwnedQuote(ctx, int(newIDs[0]), dst.ID)
+	if err != nil {
+		t.Fatalf("GetOwnedQuote copied1: %v", err)
+	}
+	if copied1.ClientID != nil {
+		t.Errorf("copied quote ClientID = %v, want nil across users", copied1.ClientID)
+	}
+	if copied1.ClientCompanyName != "Snap Client" {
+		t.Errorf("copied quote ClientCompanyName = %q, want Snap Client", copied1.ClientCompanyName)
+	}
+	if copied1.QuoteNumber == "QN-CP-1" || copied1.QuoteNumber == "" {
+		t.Errorf("copied quote should get a fresh quote number, got %q", copied1.QuoteNumber)
+	}
+	// Originals remain owned by src.
+	if _, err := store.GetOwnedQuote(ctx, int(q1), src.ID); err != nil {
+		t.Errorf("original q1 should still belong to src: %v", err)
+	}
+	copiedItems, err := store.GetQuoteItems(ctx, int(newIDs[0]), dst.ID)
+	if err != nil || len(copiedItems) != 1 || copiedItems[0].Name != "Widget" {
+		t.Errorf("copied items mismatch: %+v err=%v", copiedItems, err)
+	}
+}
+
+func TestAdminDeleteQuote(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	u := seedUser(t, store, "ad_del@test.com", "pass", false)
+	qid := int(seedQuote(t, store, u.ID, "To Delete", nil))
+	if _, err := store.LoadQuoteToDraftTx(ctx, qid, u.ID); err != nil {
+		t.Fatalf("LoadQuoteToDraftTx: %v", err)
+	}
+
+	if err := store.AdminDeleteQuote(ctx, qid); err != nil {
+		t.Fatalf("AdminDeleteQuote: %v", err)
+	}
+	if _, err := store.GetQuote(ctx, qid, u.ID); err == nil {
+		t.Error("expected quote to be deleted")
+	}
+	dm, err := store.GetDraftMeta(ctx, u.ID)
+	if err != nil || dm == nil || dm.SourceQuoteID != 0 {
+		t.Errorf("draft_meta source_quote_id should be cleared, got %+v err=%v", dm, err)
+	}
+	if err := store.AdminDeleteQuote(ctx, qid); !errors.Is(err, ErrQuoteNotFound) {
+		t.Errorf("second AdminDeleteQuote err = %v, want ErrQuoteNotFound", err)
+	}
+}
+
+func TestGetAdminQuotesAndStats(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	admin := seedUser(t, store, "stats_adm@test.com", "pass", true)
+	member := seedUser(t, store, "stats_mem@test.com", "pass", false)
+	if _, err := store.CreateClient(ctx, member.ID, model.Client{CompanyName: "Client A"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+
+	qWonID, err := store.CreateQuoteTx(ctx, QuoteSaveInput{
+		UserID:      member.ID,
+		Name:        "Won Quote",
+		VATRate:     23,
+		TotalValue:  1000,
+		TotalVAT:    1230,
+		TotalMarkup: 100,
+		Items:       []model.DBRecord{{Name: "Item A", Value: "500", Quantity: 2, Markup: "0"}, {Name: "Item B", Value: "100", Quantity: 1, Markup: "0"}},
+	})
+	if err != nil {
+		t.Fatalf("CreateQuoteTx won: %v", err)
+	}
+	if err := store.UpdateQuoteStatus(ctx, int(qWonID), member.ID, model.QuoteStatusWon); err != nil {
+		t.Fatalf("UpdateQuoteStatus won: %v", err)
+	}
+	qActID := int(seedQuote(t, store, admin.ID, "Active Quote", nil))
+	if _, err := store.ShareQuote(ctx, int(qWonID), member.ID, admin.ID, model.SharePermissionView); err != nil {
+		t.Fatalf("ShareQuote: %v", err)
+	}
+
+	quotes, err := store.GetAdminQuotes(ctx)
+	if err != nil {
+		t.Fatalf("GetAdminQuotes: %v", err)
+	}
+	if len(quotes) != 2 {
+		t.Fatalf("expected 2 quotes, got %d", len(quotes))
+	}
+	var foundWon bool
+	for _, aq := range quotes {
+		if aq.ID == int(qWonID) {
+			foundWon = true
+			if aq.OwnerEmail != "stats_mem@test.com" || aq.OwnerIsAdmin {
+				t.Errorf("unexpected owner metadata: %+v", aq)
+			}
+			if aq.ItemCount != 2 || aq.ShareCount != 1 {
+				t.Errorf("ItemCount=%d ShareCount=%d, want 2 and 1", aq.ItemCount, aq.ShareCount)
+			}
+		}
+		if aq.ID == qActID && (!aq.OwnerIsAdmin || aq.OwnerEmail != "stats_adm@test.com") {
+			t.Errorf("unexpected admin quote metadata: %+v", aq)
+		}
+	}
+	if !foundWon {
+		t.Error("won quote missing from GetAdminQuotes")
+	}
+
+	stats, err := store.GetAdminStats(ctx)
+	if err != nil {
+		t.Fatalf("GetAdminStats: %v", err)
+	}
+	if stats.TotalUsers != 2 || stats.AdminUsers != 1 {
+		t.Errorf("user stats mismatch: %+v", stats)
+	}
+	if stats.TotalQuotes != 2 || stats.WonQuotes != 1 || stats.ActiveQuotes != 1 || stats.ArchivedQuotes != 0 {
+		t.Errorf("quote stats mismatch: %+v", stats)
+	}
+	if stats.WonRevenueNet != 1000 || stats.WonRevenueGross != 1230 {
+		t.Errorf("won revenue mismatch: net=%v gross=%v", stats.WonRevenueNet, stats.WonRevenueGross)
+	}
+	if stats.TotalShares != 1 || stats.TotalClients != 1 {
+		t.Errorf("shares/clients mismatch: %+v", stats)
+	}
+}

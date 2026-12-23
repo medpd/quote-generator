@@ -6,36 +6,203 @@
 <body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
     {{template "navbar" .}}
     {{$L := .L}}
+    {{$fmt := .L.Format}}
+    {{$meID := .CurrentUserID}}
+    {{$curPath := .CurrentPath}}
+    {{$memberCount := sub .Stats.TotalUsers .Stats.AdminUsers}}
 
-    <div class="max-w-7xl mx-auto px-6 py-8">
-        <h1 class="text-3xl font-bold mb-2 text-gray-800 dark:text-gray-200">{{$L.T "admin.heading"}}</h1>
-        <p class="text-gray-600 dark:text-gray-400 mb-8">{{$L.T "admin.intro"}}</p>
-
-        {{if .Error}}
-        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
-            {{.Error}}
-        </div>
-        {{end}}
-        {{if .Message}}
-        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
-            {{.Message}}
-        </div>
-        {{end}}
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm p-6">
-                <h5 class="text-xl font-semibold mb-2 text-gray-800 dark:text-gray-200">{{$L.T "admin.users_card_title"}}</h5>
-                <p class="text-gray-600 dark:text-gray-400 mb-4">{{$L.T "admin.users_card_desc"}}</p>
-                <a href="/admin/users" class="inline-block px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-opacity">{{$L.T "admin.users_card_btn"}}</a>
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100">{{$L.T "admin.heading"}}</h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">{{$L.T "admin.subtitle"}}</p>
             </div>
-            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm p-6">
-                <h5 class="text-xl font-semibold mb-2 text-gray-800 dark:text-gray-200">{{$L.T "admin.quotes_card_title"}}</h5>
-                <p class="text-gray-600 dark:text-gray-400 mb-4">{{$L.T "admin.quotes_card_desc"}}</p>
-                <a href="/admin/quotes" class="inline-block px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-opacity">{{$L.T "admin.quotes_card_btn"}}</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button"
+                        command="show-modal"
+                        commandfor="create-user-dialog"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-success text-white rounded-md hover:opacity-90 transition-opacity cursor-pointer">
+                    <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    {{$L.T "admin.quick_create_user"}}
+                </button>
+                <a href="/admin/quotes"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors">
+                    {{$L.T "admin.view_all_quotes"}}
+                </a>
             </div>
         </div>
-    </div>
 
+        {{template "admin_tabs" .}}
+        {{template "admin_flash" .}}
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin.kpi_users"}}</p>
+                <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-gray-100">{{$L.Int .Stats.TotalUsers}}</p>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    {{$L.Tf "admin.kpi_users_breakdown" ($L.Int .Stats.AdminUsers) ($L.Int $memberCount)}}
+                </p>
+            </div>
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin.kpi_quotes"}}</p>
+                <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-gray-100">{{$L.Int .Stats.TotalQuotes}}</p>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span class="text-blue-600 dark:text-blue-400 font-medium">{{$L.Int .Stats.ActiveQuotes}} {{$L.T "dashboard.kpi_active_short"}}</span> &middot;
+                    <span class="text-green-600 dark:text-green-400 font-medium">{{$L.Int .Stats.WonQuotes}} {{$L.T "dashboard.kpi_won_short"}}</span> &middot;
+                    <span>{{$L.Int .Stats.ArchivedQuotes}} {{$L.T "dashboard.kpi_archived_short"}}</span>
+                </p>
+            </div>
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin.kpi_won_revenue"}}</p>
+                <p class="mt-2 text-3xl font-bold text-success">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .Stats.WonRevenueNet}}{{else}}{{$L.Number .Stats.WonRevenueNet}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    {{$L.Tf "admin.kpi_won_gross_sub" ($L.Money .Stats.WonRevenueGross)}}
+                </p>
+            </div>
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin.kpi_shares_clients"}}</p>
+                <p class="mt-2 text-3xl font-bold text-indigo-600 dark:text-indigo-400">{{$L.Int .Stats.TotalShares}}</p>
+                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    {{$L.Tf "admin.kpi_clients_sub" ($L.Int .Stats.TotalClients)}}
+                </p>
+            </div>
+        </div>
+
+        <section class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full {{if .RegistrationOpen}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{end}}">
+                    {{$L.T "admin.manage_registration"}}: {{if .RegistrationOpen}}{{$L.T "admin.registration_status_open"}}{{else}}{{$L.T "admin.registration_status_closed"}}{{end}}
+                </span>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                    {{if .RegistrationOpen}}{{$L.T "admin_users.registration_open_desc"}}{{else}}{{$L.T "admin_users.registration_closed_desc"}}{{end}}
+                </p>
+            </div>
+            <form action="/admin/users/toggle-registration" method="POST">
+                <input type="hidden" name="return_to" value="{{$curPath}}">
+                <input type="hidden" name="registration_open" value="{{if .RegistrationOpen}}off{{else}}on{{end}}">
+                <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-md transition-opacity hover:opacity-90 cursor-pointer {{if .RegistrationOpen}}bg-danger text-white{{else}}bg-success text-white{{end}}">
+                    {{if .RegistrationOpen}}{{$L.T "admin_users.registration_disable"}}{{else}}{{$L.T "admin_users.registration_enable"}}{{end}}
+                </button>
+            </form>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <section class="lg:col-span-8 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin.recent_quotes_heading"}}</h2>
+                    <a href="/admin/quotes" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">{{$L.T "admin.view_all_quotes"}} &rarr;</a>
+                </div>
+                <div tabindex="0" role="region" aria-label="{{$L.T "admin.recent_quotes_heading"}}" class="admin-table-wrapper">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <thead class="bg-gray-50 dark:bg-gray-700/60">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin_quotes.col_quote"}}</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "admin_quotes.col_owner"}}</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_status"}}</th>
+                                <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_gross"}}</th>
+                                <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "common.actions"}}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            {{range .RecentQuotes}}
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors">
+                                <td class="px-4 py-3 text-sm">
+                                    <div class="font-medium text-gray-900 dark:text-gray-100">
+                                        {{.Name}}
+                                        <span class="ml-1 inline-block px-1.5 py-0.5 text-xs font-mono rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">v{{.Version}}</span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                        #{{.ID}}{{if .QuoteNumber}} &middot; {{.QuoteNumber}}{{end}}{{if .ClientCompanyName}} &middot; {{.ClientCompanyName}}{{end}}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                    <a href="/admin/quotes?owner={{.UserID}}" class="text-gray-800 dark:text-gray-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline">{{.OwnerEmail}}</a>
+                                    {{if eq .UserID $meID}}
+                                    <span class="ml-1 inline-block px-1.5 py-0.5 text-xs font-semibold rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200">{{$L.T "admin_quotes.you_badge"}}</span>
+                                    {{end}}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                    <span class="px-2 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full {{if eq .Status "won"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else if eq .Status "archived"}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
+                                        {{$L.StatusLabel .Status}}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-medium text-gray-900 dark:text-gray-100">
+                                    {{$L.Number .TotalValueWithVAT}}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        {{if ne .UserID $meID}}
+                                        <form method="POST" action="/admin/quotes/transfer" class="inline" data-confirm="{{$L.Tf "admin_quotes.take_confirm" .ID .OwnerEmail}}">
+                                            <input type="hidden" name="quote_id" value="{{.ID}}">
+                                            <input type="hidden" name="target_user_id" value="{{$meID}}">
+                                            <input type="hidden" name="return_to" value="{{$curPath}}">
+                                            <button type="submit" title="{{$L.T "admin_quotes.take_tooltip"}}"
+                                                    class="px-2.5 py-1 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors cursor-pointer">
+                                                {{$L.T "admin_quotes.take_btn"}}
+                                            </button>
+                                        </form>
+                                        {{end}}
+                                        <button type="button"
+                                                data-open-assign
+                                                data-quote-id="{{.ID}}"
+                                                data-quote-name="{{.Name}}"
+                                                data-quote-number="{{.QuoteNumber}}"
+                                                data-quote-client="{{.ClientCompanyName}}"
+                                                data-owner-id="{{.UserID}}"
+                                                data-owner-email="{{.OwnerEmail}}"
+                                                data-initial-mode="transfer"
+                                                title="{{$L.T "admin_quotes.assign_tooltip"}}"
+                                                class="px-2.5 py-1 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer">
+                                            {{$L.T "admin_quotes.assign_btn"}}
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {{else}}
+                            <tr>
+                                <td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    {{$L.T "admin.no_quotes_yet"}}
+                                </td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="lg:col-span-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{$L.T "admin.users_summary_heading"}}</h2>
+                    <a href="/admin/users" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">{{$L.T "admin.view_all_users"}} &rarr;</a>
+                </div>
+                <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {{range .Users}}
+                    <li class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{{.Email}}</span>
+                                {{if eq .ID $meID}}
+                                <span class="shrink-0 px-1.5 py-0.5 text-xs font-semibold rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200">{{$L.T "admin_users.you_badge"}}</span>
+                                {{end}}
+                            </div>
+                            <span class="text-xs {{if .IsAdmin}}text-emerald-700 dark:text-emerald-400 font-medium{{else}}text-gray-500 dark:text-gray-400{{end}}">
+                                {{if .IsAdmin}}{{$L.T "admin_users.role_admin"}}{{else}}{{$L.T "admin_users.role_user"}}{{end}}
+                            </span>
+                        </div>
+                        <a href="/admin/quotes?owner={{.ID}}"
+                           title="{{$L.T "admin_users.view_quotes"}}"
+                           class="shrink-0 inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:bg-indigo-100 hover:text-indigo-800 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-200 transition-colors">
+                            {{$L.Int .QuoteCount}}
+                        </a>
+                    </li>
+                    {{end}}
+                </ul>
+            </section>
+        </div>
+    </main>
+
+    {{template "admin_assign_dialog" .}}
+    {{template "admin_create_user_dialog" .}}
+    {{template "admin_scripts" .}}
 </body>
 </html>
