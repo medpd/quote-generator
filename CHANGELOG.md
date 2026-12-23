@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1](https://github.com/medpd/quote-generator/compare/v1.7.0...v1.7.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* apply security, middleware, build, and CI hardening quick wins ([2049abb](https://github.com/medpd/quote-generator/commit/2049abbc4a818ab36ea13c551fc3b755064b8281))
+* apply security, middleware, build, and CI hardening quick wins ([6e9237b](https://github.com/medpd/quote-generator/commit/6e9237b01d62f5345d679ec328794e4c822088ec))
+
 ## [1.7.0](https://github.com/medpd/quote-generator/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 
