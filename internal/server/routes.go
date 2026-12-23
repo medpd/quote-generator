@@ -31,6 +31,12 @@ func (app *Application) routes() http.Handler {
 		app.requireLogin(http.HandlerFunc(app.settingsChangePasswordHandler)),
 	)
 	mux.Handle("/save-quote", app.requireLogin(http.HandlerFunc(app.saveQuoteHandler)))
+	mux.Handle("/clients", app.requireLogin(http.HandlerFunc(app.clientsHandler)))
+	mux.Handle("/clients/create", app.requireLogin(http.HandlerFunc(app.createClientHandler)))
+	mux.Handle("/clients/update", app.requireLogin(http.HandlerFunc(app.updateClientHandler)))
+	mux.Handle("/clients/delete", app.requireLogin(http.HandlerFunc(app.deleteClientHandler)))
+	mux.Handle("/clients/start-quote", app.requireLogin(http.HandlerFunc(app.startQuoteForClientHandler)))
+	mux.Handle("/clients/import-legacy", app.requireLogin(http.HandlerFunc(app.importLegacyClientsHandler)))
 	mux.Handle("/quotes", app.requireLogin(http.HandlerFunc(app.quotesHandler)))
 	mux.Handle("/load-quote", app.requireLogin(http.HandlerFunc(app.loadQuoteHandler)))
 	mux.Handle("/delete-quote", app.requireLogin(http.HandlerFunc(app.deleteQuoteHandler)))

@@ -18,6 +18,19 @@ const MaxQuoteNumberAttempts = 5
 
 var ErrQuoteArchived = errors.New("quote is archived")
 
+// QuoteSaveInput carries the fields needed to create or version a quote atomically.
+type QuoteSaveInput struct {
+	UserID      int
+	Name        string
+	QuoteNumber string
+	Client      model.ClientSnapshot
+	VATRate     float64
+	TotalValue  float64
+	TotalVAT    float64
+	TotalMarkup float64
+	Items       []model.DBRecord
+}
+
 func IsUniqueConstraintErr(err error) bool {
 	if err == nil {
 		return false
@@ -29,76 +42,70 @@ func IsUniqueConstraintErr(err error) bool {
 	return strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
 
-func (s *SQLiteRecordStore) CreateQuote(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64) (int64, error) {
-	stmt, err := s.db.PrepareContext(ctx,
-		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote insert: %w", err)
+func nullInt64Ptr(v sql.NullInt64) *int {
+	if !v.Valid {
+		return nil
 	}
-	defer func() { _ = stmt.Close() }()
-
-	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, total, totalVAT, totalMarkup)
-	if err != nil {
-		return 0, fmt.Errorf("error executing quote insert: %w", err)
-	}
-	return res.LastInsertId()
+	id := int(v.Int64)
+	return &id
 }
 
-func (s *SQLiteRecordStore) CreateQuoteWithItemsTx(ctx context.Context, userID int, name, clientName, quoteNumber string, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("error starting transaction: %w", err)
+func ptrToNullInt64(p *int) sql.NullInt64 {
+	if p == nil || *p <= 0 {
+		return sql.NullInt64{}
 	}
-	defer func() { _ = tx.Rollback() }()
+	return sql.NullInt64{Int64: int64(*p), Valid: true}
+}
 
-	stmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote insert: %w", err)
+func resolveOwnedClientIDTx(ctx context.Context, tx *sql.Tx, ownerID int, clientID *int) sql.NullInt64 {
+	if clientID == nil || *clientID <= 0 {
+		return sql.NullInt64{}
 	}
-	defer func() { _ = stmt.Close() }()
-
-	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, total, totalVAT, totalMarkup)
-	if err != nil {
-		return 0, fmt.Errorf("error executing quote insert: %w", err)
+	var exists int
+	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM clients WHERE id = ? AND user_id = ?", *clientID, ownerID).Scan(&exists); err != nil {
+		return sql.NullInt64{}
 	}
+	return sql.NullInt64{Int64: int64(*clientID), Valid: true}
+}
 
-	quoteID, err := res.LastInsertId()
-	if err != nil {
-		return 0, fmt.Errorf("error getting quote ID: %w", err)
+func insertQuoteItemsTx(ctx context.Context, tx *sql.Tx, quoteID int64, items []model.DBRecord) error {
+	if len(items) == 0 {
+		return nil
 	}
-
 	itemStmt, err := tx.PrepareContext(ctx,
 		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
 	if err != nil {
-		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
+		return fmt.Errorf("error preparing quote item insert: %w", err)
 	}
 	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
 		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
-			return 0, fmt.Errorf("error inserting quote item: %w", err)
+			return fmt.Errorf("error inserting quote item: %w", err)
 		}
 	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("error committing transaction: %w", err)
-	}
-
-	return quoteID, nil
+	return nil
 }
 
-func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64, version int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, createdAt *time.Time, items []model.DBRecord) error {
+func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64, version int, name string, clientID sql.NullInt64, client model.ClientSnapshot, vatRate, total, totalVAT, totalMarkup float64, createdAt *time.Time, items []model.DBRecord) error {
 	var res sql.Result
 	var err error
 	if createdAt != nil {
 		res, err = tx.ExecContext(ctx,
-			"INSERT INTO quote_versions(quote_id, version, name, client_company_name, vat_rate, total_value, total_value_with_vat, total_markup, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			quoteID, version, name, clientName, vatRate, total, totalVAT, totalMarkup, *createdAt)
+			`INSERT INTO quote_versions(
+				quote_id, version, name, client_id, client_company_name, client_address, client_vat_id, client_contact_name, client_email, client_phone,
+				vat_rate, total_value, total_value_with_vat, total_markup, created_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			quoteID, version, name, clientID, client.CompanyName, client.Address, client.VatID, client.ContactName, client.Email, client.Phone,
+			vatRate, total, totalVAT, totalMarkup, *createdAt)
 	} else {
 		res, err = tx.ExecContext(ctx,
-			"INSERT INTO quote_versions(quote_id, version, name, client_company_name, vat_rate, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			quoteID, version, name, clientName, vatRate, total, totalVAT, totalMarkup)
+			`INSERT INTO quote_versions(
+				quote_id, version, name, client_id, client_company_name, client_address, client_vat_id, client_contact_name, client_email, client_phone,
+				vat_rate, total_value, total_value_with_vat, total_markup
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			quoteID, version, name, clientID, client.CompanyName, client.Address, client.VatID, client.ContactName, client.Email, client.Phone,
+			vatRate, total, totalVAT, totalMarkup)
 	}
 	if err != nil {
 		return fmt.Errorf("error inserting quote version %d: %w", version, err)
@@ -106,6 +113,10 @@ func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64
 	versionID, err := res.LastInsertId()
 	if err != nil {
 		return fmt.Errorf("error getting quote version ID: %w", err)
+	}
+
+	if len(items) == 0 {
+		return nil
 	}
 
 	itemStmt, err := tx.PrepareContext(ctx,
@@ -123,21 +134,16 @@ func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64
 	return nil
 }
 
-func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int, name, clientName, quoteNumber string, vatRate, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int64, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("error starting transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	stmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, version, vat_rate, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote insert: %w", err)
-	}
-	defer func() { _ = stmt.Close() }()
-
-	res, err := stmt.ExecContext(ctx, userID, name, clientName, quoteNumber, vatRate, total, totalVAT, totalMarkup)
+func insertQuoteWithVersionTx(ctx context.Context, tx *sql.Tx, in QuoteSaveInput, clearDraft bool) (int64, error) {
+	effectiveClientID := resolveOwnedClientIDTx(ctx, tx, in.UserID, in.Client.ClientID)
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO quotes(
+			user_id, name, client_id, client_company_name, client_address, client_vat_id, client_contact_name, client_email, client_phone,
+			quote_number, version, vat_rate, total_value, total_value_with_vat, total_markup
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+		in.UserID, in.Name, effectiveClientID,
+		in.Client.CompanyName, in.Client.Address, in.Client.VatID, in.Client.ContactName, in.Client.Email, in.Client.Phone,
+		in.QuoteNumber, in.VATRate, in.TotalValue, in.TotalVAT, in.TotalMarkup)
 	if err != nil {
 		return 0, fmt.Errorf("error executing quote insert: %w", err)
 	}
@@ -147,39 +153,65 @@ func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, userID int
 		return 0, fmt.Errorf("error getting quote ID: %w", err)
 	}
 
-	itemStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
-	}
-	defer func() { _ = itemStmt.Close() }()
-
-	for _, item := range items {
-		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
-			return 0, fmt.Errorf("error inserting quote item: %w", err)
-		}
-	}
-
-	if err := insertQuoteVersionSnapshotTx(ctx, tx, quoteID, 1, name, clientName, vatRate, total, totalVAT, totalMarkup, nil, items); err != nil {
+	if err := insertQuoteItemsTx(ctx, tx, quoteID, in.Items); err != nil {
 		return 0, err
 	}
 
-	if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", userID); err != nil {
-		return 0, fmt.Errorf("error clearing draft records: %w", err)
+	if err := insertQuoteVersionSnapshotTx(ctx, tx, quoteID, 1, in.Name, effectiveClientID, in.Client, in.VATRate, in.TotalValue, in.TotalVAT, in.TotalMarkup, nil, in.Items); err != nil {
+		return 0, err
 	}
 
-	if _, err := tx.ExecContext(ctx, "DELETE FROM draft_meta WHERE user_id = ?", userID); err != nil {
-		return 0, fmt.Errorf("error clearing draft metadata: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("error committing transaction: %w", err)
+	if clearDraft {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", in.UserID); err != nil {
+			return 0, fmt.Errorf("error clearing draft records: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM draft_meta WHERE user_id = ?", in.UserID); err != nil {
+			return 0, fmt.Errorf("error clearing draft metadata: %w", err)
+		}
 	}
 
 	return quoteID, nil
 }
 
-func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID int, userID int, name, clientName string, vatRate, total, totalVAT, totalMarkup float64, items []model.DBRecord) (int, error) {
+// CreateQuoteTx atomically creates a v1 quote along with its items and initial version snapshot.
+func (s *SQLiteRecordStore) CreateQuoteTx(ctx context.Context, in QuoteSaveInput) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("error starting transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	quoteID, err := insertQuoteWithVersionTx(ctx, tx, in, false)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("error committing transaction: %w", err)
+	}
+	return quoteID, nil
+}
+
+// SaveQuoteFromDraftTx atomically creates a v1 quote from the user's draft and clears the draft.
+func (s *SQLiteRecordStore) SaveQuoteFromDraftTx(ctx context.Context, in QuoteSaveInput) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("error starting transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	quoteID, err := insertQuoteWithVersionTx(ctx, tx, in, true)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("error committing transaction: %w", err)
+	}
+	return quoteID, nil
+}
+
+func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID int, in QuoteSaveInput) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error starting transaction: %w", err)
@@ -188,20 +220,30 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 
 	var ownerID int
 	var access string
-	var origName, origClient, status string
+	var status string
 	var curVersion int
-	var origVATRate, origTotal, origTotalVAT, origMarkup float64
-	var origCreatedAt time.Time
+	var origClientID sql.NullInt64
+	var origClient model.ClientSnapshot
 	err = tx.QueryRowContext(ctx,
 		`SELECT q.user_id,
 		        CASE WHEN q.user_id = ? THEN 'owner' ELSE COALESCE(qs.permission, '') END,
-		        q.name, COALESCE(q.client_company_name, ''), COALESCE(NULLIF(q.status, ''), 'active'),
-		        COALESCE(q.version, 1), COALESCE(q.vat_rate, 23), q.total_value, q.total_value_with_vat,
-		        q.total_markup, q.created_at
+		        COALESCE(NULLIF(q.status, ''), 'active'),
+		        COALESCE(q.version, 1),
+		        q.client_id,
+		        COALESCE(q.client_company_name, ''),
+		        COALESCE(q.client_address, ''),
+		        COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''),
+		        COALESCE(q.client_email, ''),
+		        COALESCE(q.client_phone, '')
 		FROM quotes q
 		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = ?
 		WHERE q.id = ? AND (q.user_id = ? OR qs.id IS NOT NULL)`,
-		userID, userID, quoteID, userID).Scan(&ownerID, &access, &origName, &origClient, &status, &curVersion, &origVATRate, &origTotal, &origTotalVAT, &origMarkup, &origCreatedAt)
+		in.UserID, in.UserID, quoteID, in.UserID).Scan(
+		&ownerID, &access, &status, &curVersion,
+		&origClientID, &origClient.CompanyName, &origClient.Address, &origClient.VatID,
+		&origClient.ContactName, &origClient.Email, &origClient.Phone,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, fmt.Errorf("quote with ID %d not found: %w", quoteID, err)
@@ -216,40 +258,24 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		return 0, fmt.Errorf("quote %d: %w", quoteID, ErrQuoteArchived)
 	}
 
-	// Ensure the current version is captured in quote_versions before overwriting (for legacy v1 quotes).
-	var existingSnapCount int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM quote_versions WHERE quote_id = ? AND version = ?", quoteID, curVersion).Scan(&existingSnapCount); err != nil {
-		return 0, fmt.Errorf("error checking quote version history: %w", err)
-	}
-	if existingSnapCount == 0 {
-		origRows, err := tx.QueryContext(ctx,
-			"SELECT name, value, quantity, markup, comments, gwarancja FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
-		if err != nil {
-			return 0, fmt.Errorf("error querying original quote items: %w", err)
-		}
-		var origItems []model.DBRecord
-		for origRows.Next() {
-			var rec model.DBRecord
-			if err := origRows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
-				_ = origRows.Close()
-				return 0, fmt.Errorf("error scanning original quote item: %w", err)
-			}
-			origItems = append(origItems, rec)
-		}
-		_ = origRows.Close()
-		if err := origRows.Err(); err != nil {
-			return 0, fmt.Errorf("error iterating original quote items: %w", err)
-		}
-		if err := insertQuoteVersionSnapshotTx(ctx, tx, int64(quoteID), curVersion, origName, origClient, origVATRate, origTotal, origTotalVAT, origMarkup, &origCreatedAt, origItems); err != nil {
-			return 0, err
-		}
+	var effectiveClientID sql.NullInt64
+	if in.UserID == ownerID {
+		effectiveClientID = resolveOwnedClientIDTx(ctx, tx, ownerID, in.Client.ClientID)
+	} else if in.Client.SameDetails(origClient) {
+		// Preserve owner's directory link when a shared editor leaves client details unchanged.
+		effectiveClientID = origClientID
 	}
 
 	newVersion := curVersion + 1
 
 	if _, err := tx.ExecContext(ctx,
-		"UPDATE quotes SET name = ?, client_company_name = ?, version = ?, vat_rate = ?, total_value = ?, total_value_with_vat = ?, total_markup = ?, created_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
-		name, clientName, newVersion, vatRate, total, totalVAT, totalMarkup, quoteID, ownerID); err != nil {
+		`UPDATE quotes
+		SET name = ?, client_id = ?, client_company_name = ?, client_address = ?, client_vat_id = ?, client_contact_name = ?, client_email = ?, client_phone = ?,
+		    version = ?, vat_rate = ?, total_value = ?, total_value_with_vat = ?, total_markup = ?, created_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND user_id = ?`,
+		in.Name, effectiveClientID,
+		in.Client.CompanyName, in.Client.Address, in.Client.VatID, in.Client.ContactName, in.Client.Email, in.Client.Phone,
+		newVersion, in.VATRate, in.TotalValue, in.TotalVAT, in.TotalMarkup, quoteID, ownerID); err != nil {
 		return 0, fmt.Errorf("error updating quote to version %d: %w", newVersion, err)
 	}
 
@@ -257,28 +283,19 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		return 0, fmt.Errorf("error clearing old quote items: %w", err)
 	}
 
-	itemStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
-	}
-	defer func() { _ = itemStmt.Close() }()
-
-	for _, item := range items {
-		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
-			return 0, fmt.Errorf("error inserting updated quote item: %w", err)
-		}
-	}
-
-	if err := insertQuoteVersionSnapshotTx(ctx, tx, int64(quoteID), newVersion, name, clientName, vatRate, total, totalVAT, totalMarkup, nil, items); err != nil {
+	if err := insertQuoteItemsTx(ctx, tx, int64(quoteID), in.Items); err != nil {
 		return 0, err
 	}
 
-	if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", userID); err != nil {
+	if err := insertQuoteVersionSnapshotTx(ctx, tx, int64(quoteID), newVersion, in.Name, effectiveClientID, in.Client, in.VATRate, in.TotalValue, in.TotalVAT, in.TotalMarkup, nil, in.Items); err != nil {
+		return 0, err
+	}
+
+	if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", in.UserID); err != nil {
 		return 0, fmt.Errorf("error clearing draft records: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, "DELETE FROM draft_meta WHERE user_id = ?", userID); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM draft_meta WHERE user_id = ?", in.UserID); err != nil {
 		return 0, fmt.Errorf("error clearing draft metadata: %w", err)
 	}
 
@@ -296,16 +313,31 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var ownerID int
 	var access string
-	var quoteName, clientName, status string
+	var quoteName, status string
+	var clientID sql.NullInt64
+	var client model.ClientSnapshot
 	var vatRate float64
 	err = tx.QueryRowContext(ctx,
-		`SELECT CASE WHEN q.user_id = ? THEN 'owner' ELSE COALESCE(qs.permission, '') END,
-		        q.name, COALESCE(q.client_company_name, ''), COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.vat_rate, 23)
+		`SELECT q.user_id,
+		        CASE WHEN q.user_id = ? THEN 'owner' ELSE COALESCE(qs.permission, '') END,
+		        q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''),
+		        COALESCE(q.client_address, ''),
+		        COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''),
+		        COALESCE(q.client_email, ''),
+		        COALESCE(q.client_phone, ''),
+		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.vat_rate, 23)
 		FROM quotes q
 		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = ?
 		WHERE q.id = ? AND (q.user_id = ? OR qs.id IS NOT NULL)`,
-		userID, userID, quoteID, userID).Scan(&access, &quoteName, &clientName, &status, &vatRate)
+		userID, userID, quoteID, userID).Scan(
+		&ownerID, &access, &quoteName, &clientID,
+		&client.CompanyName, &client.Address, &client.VatID, &client.ContactName, &client.Email, &client.Phone,
+		&status, &vatRate,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", fmt.Errorf("quote with ID %d not found: %w", quoteID, err)
@@ -327,40 +359,53 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	if err != nil {
 		return "", fmt.Errorf("error querying quote items: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	var items []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
 		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+			_ = rows.Close()
 			return "", fmt.Errorf("error scanning quote item: %w", err)
 		}
 		items = append(items, rec)
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return "", fmt.Errorf("error iterating quote items: %w", err)
 	}
+	_ = rows.Close()
 
 	if _, err := tx.ExecContext(ctx, "DELETE FROM records WHERE user_id = ?", userID); err != nil {
 		return "", fmt.Errorf("error clearing draft records: %w", err)
 	}
 
-	insertStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return "", fmt.Errorf("error preparing draft insert: %w", err)
-	}
-	defer func() { _ = insertStmt.Close() }()
-
-	for idx, item := range items {
-		if _, err := insertStmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, idx+1); err != nil {
-			return "", fmt.Errorf("error inserting draft record: %w", err)
+	if len(items) > 0 {
+		insertStmt, err := tx.PrepareContext(ctx,
+			"INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+		if err != nil {
+			return "", fmt.Errorf("error preparing draft insert: %w", err)
 		}
+		for idx, item := range items {
+			if _, err := insertStmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, idx+1); err != nil {
+				_ = insertStmt.Close()
+				return "", fmt.Errorf("error inserting draft record: %w", err)
+			}
+		}
+		_ = insertStmt.Close()
+	}
+
+	// Only keep client_id when loading the user's own quote.
+	draftClientID := sql.NullInt64{}
+	if ownerID == userID {
+		draftClientID = clientID
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		"INSERT OR REPLACE INTO draft_meta(user_id, source_quote_id, quote_name, client_company_name, vat_rate) VALUES (?, ?, ?, ?, ?)",
-		userID, quoteID, quoteName, clientName, vatRate); err != nil {
+		`INSERT OR REPLACE INTO draft_meta(
+			user_id, source_quote_id, quote_name, client_id, client_company_name, client_address, client_vat_id, client_contact_name, client_email, client_phone, vat_rate
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		userID, quoteID, quoteName, draftClientID,
+		client.CompanyName, client.Address, client.VatID, client.ContactName, client.Email, client.Phone, vatRate); err != nil {
 		return "", fmt.Errorf("error saving draft metadata: %w", err)
 	}
 
@@ -399,6 +444,7 @@ func (s *SQLiteRecordStore) ClearEmptyDraftVATRate(ctx context.Context, userID i
 func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*model.DraftMeta, error) {
 	var dm model.DraftMeta
 	var isShared int
+	var clientID sql.NullInt64
 	var vatRate sql.NullFloat64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT dm.source_quote_id,
@@ -414,12 +460,24 @@ func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*mode
 		            WHEN q.id IS NOT NULL AND q.user_id != dm.user_id THEN 1
 		            ELSE 0
 		        END,
-		        dm.quote_name, dm.client_company_name, dm.vat_rate
+		        dm.quote_name,
+		        dm.client_id,
+		        COALESCE(dm.client_company_name, ''),
+		        COALESCE(dm.client_address, ''),
+		        COALESCE(dm.client_vat_id, ''),
+		        COALESCE(dm.client_contact_name, ''),
+		        COALESCE(dm.client_email, ''),
+		        COALESCE(dm.client_phone, ''),
+		        dm.vat_rate
 		FROM draft_meta dm
 		LEFT JOIN quotes q ON q.id = dm.source_quote_id
 		LEFT JOIN users u ON u.id = q.user_id
 		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = dm.user_id
-		WHERE dm.user_id = ?`, userID).Scan(&dm.SourceQuoteID, &dm.SourceVersion, &dm.SourceOwnerEmail, &isShared, &dm.QuoteName, &dm.ClientCompanyName, &vatRate)
+		WHERE dm.user_id = ?`, userID).Scan(
+		&dm.SourceQuoteID, &dm.SourceVersion, &dm.SourceOwnerEmail, &isShared, &dm.QuoteName,
+		&clientID, &dm.ClientCompanyName, &dm.ClientAddress, &dm.ClientVatID,
+		&dm.ClientContactName, &dm.ClientEmail, &dm.ClientPhone, &vatRate,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -427,6 +485,7 @@ func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*mode
 		return nil, fmt.Errorf("error getting draft metadata: %w", err)
 	}
 	dm.IsSharedSource = isShared != 0
+	dm.ClientID = nullInt64Ptr(clientID)
 	if vatRate.Valid {
 		v := vatRate.Float64
 		dm.VATRate = &v
@@ -436,11 +495,22 @@ func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*mode
 
 func (s *SQLiteRecordStore) FindQuoteByName(ctx context.Context, userID int, name string) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
-		"SELECT id, user_id, name, COALESCE(client_company_name, ''), quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE user_id = ? AND name = ? ORDER BY id DESC LIMIT 1",
+		`SELECT id, user_id, name, client_id,
+		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
+		        COALESCE(client_contact_name, ''), COALESCE(client_email, ''), COALESCE(client_phone, ''),
+		        quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23),
+		        created_at, total_value, total_value_with_vat, total_markup
+		FROM quotes WHERE user_id = ? AND name = ? ORDER BY id DESC LIMIT 1`,
 		userID, name)
 	var q model.Quote
+	var cid sql.NullInt64
 	var qn sql.NullString
-	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup)
+	err := row.Scan(
+		&q.ID, &q.UserID, &q.Name, &cid,
+		&q.ClientCompanyName, &q.ClientAddress, &q.ClientVatID, &q.ClientContactName, &q.ClientEmail, &q.ClientPhone,
+		&qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup,
+	)
+	q.ClientID = nullInt64Ptr(cid)
 	q.QuoteNumber = qn.String
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -452,13 +522,16 @@ func (s *SQLiteRecordStore) FindQuoteByName(ctx context.Context, userID int, nam
 }
 
 func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, userID int) ([]model.QuoteVersion, error) {
-	q, err := s.GetQuote(ctx, quoteID, userID)
-	if err != nil {
+	if _, err := s.GetQuote(ctx, quoteID, userID); err != nil {
 		return nil, err
 	}
 
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, quote_id, version, name, COALESCE(client_company_name, ''), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at FROM quote_versions WHERE quote_id = ? ORDER BY version DESC",
+		`SELECT id, quote_id, version, name, client_id,
+		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
+		        COALESCE(client_contact_name, ''), COALESCE(client_email, ''), COALESCE(client_phone, ''),
+		        COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at
+		FROM quote_versions WHERE quote_id = ? ORDER BY version DESC`,
 		quoteID)
 	if err != nil {
 		return nil, fmt.Errorf("error querying quote versions: %w", err)
@@ -468,66 +541,45 @@ func (s *SQLiteRecordStore) GetQuoteVersions(ctx context.Context, quoteID int, u
 	var versions []model.QuoteVersion
 	for rows.Next() {
 		var v model.QuoteVersion
-		if err := rows.Scan(&v.ID, &v.QuoteID, &v.Version, &v.Name, &v.ClientCompanyName, &v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt); err != nil {
+		var cid sql.NullInt64
+		if err := rows.Scan(
+			&v.ID, &v.QuoteID, &v.Version, &v.Name, &cid,
+			&v.ClientCompanyName, &v.ClientAddress, &v.ClientVatID, &v.ClientContactName, &v.ClientEmail, &v.ClientPhone,
+			&v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt,
+		); err != nil {
 			return nil, fmt.Errorf("error scanning quote version: %w", err)
 		}
+		v.ClientID = nullInt64Ptr(cid)
 		versions = append(versions, v)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	// Fallback for legacy quotes created before quote_versions existed.
-	if len(versions) == 0 {
-		versions = append(versions, model.QuoteVersion{
-			QuoteID:           q.ID,
-			Version:           q.Version,
-			Name:              q.Name,
-			ClientCompanyName: q.ClientCompanyName,
-			VATRate:           q.VATRate,
-			TotalValue:        q.TotalValue,
-			TotalValueWithVAT: q.TotalValueWithVAT,
-			TotalMarkup:       q.TotalMarkup,
-			CreatedAt:         q.CreatedAt,
-		})
-	}
-	return versions, nil
+	return versions, rows.Err()
 }
 
 func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID int, version int, userID int) (*model.QuoteVersion, []model.DBRecord, error) {
-	q, err := s.GetQuote(ctx, quoteID, userID)
-	if err != nil {
+	if _, err := s.GetQuote(ctx, quoteID, userID); err != nil {
 		return nil, nil, err
 	}
 
 	var v model.QuoteVersion
-	err = s.db.QueryRowContext(ctx,
-		"SELECT id, quote_id, version, name, COALESCE(client_company_name, ''), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at FROM quote_versions WHERE quote_id = ? AND version = ?",
-		quoteID, version).Scan(&v.ID, &v.QuoteID, &v.Version, &v.Name, &v.ClientCompanyName, &v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt)
+	var cid sql.NullInt64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, quote_id, version, name, client_id,
+		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
+		        COALESCE(client_contact_name, ''), COALESCE(client_email, ''), COALESCE(client_phone, ''),
+		        COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at
+		FROM quote_versions WHERE quote_id = ? AND version = ?`,
+		quoteID, version).Scan(
+		&v.ID, &v.QuoteID, &v.Version, &v.Name, &cid,
+		&v.ClientCompanyName, &v.ClientAddress, &v.ClientVatID, &v.ClientContactName, &v.ClientEmail, &v.ClientPhone,
+		&v.VATRate, &v.TotalValue, &v.TotalValueWithVAT, &v.TotalMarkup, &v.CreatedAt,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			// Legacy quote fallback if requesting its current version.
-			if version == q.Version {
-				items, itemErr := s.GetQuoteItems(ctx, quoteID, userID)
-				if itemErr != nil {
-					return nil, nil, itemErr
-				}
-				return &model.QuoteVersion{
-					QuoteID:           q.ID,
-					Version:           q.Version,
-					Name:              q.Name,
-					ClientCompanyName: q.ClientCompanyName,
-					VATRate:           q.VATRate,
-					TotalValue:        q.TotalValue,
-					TotalValueWithVAT: q.TotalValueWithVAT,
-					TotalMarkup:       q.TotalMarkup,
-					CreatedAt:         q.CreatedAt,
-				}, items, nil
-			}
 			return nil, nil, fmt.Errorf("quote version %d not found: %w", version, err)
 		}
 		return nil, nil, fmt.Errorf("error querying quote version: %w", err)
 	}
+	v.ClientID = nullInt64Ptr(cid)
 
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT id, name, value, quantity, markup, comments, gwarancja FROM quote_version_items WHERE quote_version_id = ? ORDER BY id ASC",
@@ -548,21 +600,6 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	return &v, items, rows.Err()
 }
 
-func (s *SQLiteRecordStore) SaveQuoteItem(ctx context.Context, quoteID int64, item model.DBRecord) error {
-	stmt, err := s.db.PrepareContext(ctx,
-		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return fmt.Errorf("error preparing quote item insert: %w", err)
-	}
-	defer func() { _ = stmt.Close() }()
-
-	_, err = stmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja)
-	if err != nil {
-		return fmt.Errorf("error executing quote item insert: %w", err)
-	}
-	return nil
-}
-
 func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserID int) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -571,10 +608,21 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	defer func() { _ = tx.Rollback() }()
 
 	row := tx.QueryRowContext(ctx,
-		"SELECT name, COALESCE(client_company_name, ''), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ?", quoteID)
-	var name, clientName string
+		`SELECT user_id, name, client_id,
+		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
+		        COALESCE(client_contact_name, ''), COALESCE(client_email, ''), COALESCE(client_phone, ''),
+		        COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup
+		FROM quotes WHERE id = ?`, quoteID)
+	var origOwnerID int
+	var name string
+	var origClientID sql.NullInt64
+	var client model.ClientSnapshot
 	var vatRate, total, totalVAT, totalMarkup float64
-	err = row.Scan(&name, &clientName, &vatRate, &total, &totalVAT, &totalMarkup)
+	err = row.Scan(
+		&origOwnerID, &name, &origClientID,
+		&client.CompanyName, &client.Address, &client.VatID, &client.ContactName, &client.Email, &client.Phone,
+		&vatRate, &total, &totalVAT, &totalMarkup,
+	)
 	if err != nil {
 		return 0, fmt.Errorf("original quote not found: %w", err)
 	}
@@ -584,7 +632,6 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	if err != nil {
 		return 0, fmt.Errorf("error querying quote items: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	var items []model.DBRecord
 	for rows.Next() {
@@ -596,11 +643,22 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 		items = append(items, rec)
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return 0, fmt.Errorf("error iterating quote items: %w", err)
+	}
+	_ = rows.Close()
+
+	// Preserve client_id only when duplicating within the same user's account.
+	effectiveClientID := sql.NullInt64{}
+	if origOwnerID == newUserID {
+		effectiveClientID = origClientID
 	}
 
 	stmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quotes(user_id, name, client_company_name, quote_number, vat_rate, total_value, total_value_with_vat, total_markup) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+		`INSERT INTO quotes(
+			user_id, name, client_id, client_company_name, client_address, client_vat_id, client_contact_name, client_email, client_phone,
+			quote_number, vat_rate, total_value, total_value_with_vat, total_markup
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, fmt.Errorf("error preparing quote insert: %w", err)
 	}
@@ -609,7 +667,10 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	var res sql.Result
 	for attempt := 0; attempt < MaxQuoteNumberAttempts; attempt++ {
 		quoteNumber := model.GenerateQuoteNumber(newUserID, s.loc)
-		res, err = stmt.ExecContext(ctx, newUserID, name, clientName, quoteNumber, vatRate, total, totalVAT, totalMarkup)
+		res, err = stmt.ExecContext(ctx,
+			newUserID, name, effectiveClientID,
+			client.CompanyName, client.Address, client.VatID, client.ContactName, client.Email, client.Phone,
+			quoteNumber, vatRate, total, totalVAT, totalMarkup)
 		if err == nil {
 			break
 		}
@@ -626,20 +687,11 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 		return 0, fmt.Errorf("error getting new quote ID: %w", err)
 	}
 
-	itemStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
-	if err != nil {
-		return 0, fmt.Errorf("error preparing quote item insert: %w", err)
-	}
-	defer func() { _ = itemStmt.Close() }()
-
-	for _, item := range items {
-		if _, err := itemStmt.ExecContext(ctx, newQuoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
-			return 0, fmt.Errorf("error inserting copied quote item: %w", err)
-		}
+	if err := insertQuoteItemsTx(ctx, tx, newQuoteID, items); err != nil {
+		return 0, err
 	}
 
-	if err := insertQuoteVersionSnapshotTx(ctx, tx, newQuoteID, 1, name, clientName, vatRate, total, totalVAT, totalMarkup, nil, items); err != nil {
+	if err := insertQuoteVersionSnapshotTx(ctx, tx, newQuoteID, 1, name, effectiveClientID, client, vatRate, total, totalVAT, totalMarkup, nil, items); err != nil {
 		return 0, err
 	}
 
@@ -652,8 +704,10 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 
 func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]model.Quote, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
-		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		`SELECT q.id, q.user_id, q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''), COALESCE(q.client_address, ''), COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''), COALESCE(q.client_email, ''), COALESCE(q.client_phone, ''),
+		        q.quote_number, COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
 		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
 		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id)
 		FROM quotes q
@@ -667,11 +721,17 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]mod
 	var quotes []model.Quote
 	for rows.Next() {
 		var q model.Quote
+		var cid sql.NullInt64
 		var qn sql.NullString
-		if err := rows.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount); err != nil {
+		if err := rows.Scan(
+			&q.ID, &q.UserID, &q.Name, &cid,
+			&q.ClientCompanyName, &q.ClientAddress, &q.ClientVatID, &q.ClientContactName, &q.ClientEmail, &q.ClientPhone,
+			&qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount,
+		); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote row", slog.Any("error", err))
 			continue
 		}
+		q.ClientID = nullInt64Ptr(cid)
 		q.QuoteNumber = qn.String
 		quotes = append(quotes, q)
 	}
@@ -773,16 +833,24 @@ func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, 
 
 func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID int) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
-		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		`SELECT q.id, q.user_id, q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''), COALESCE(q.client_address, ''), COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''), COALESCE(q.client_email, ''), COALESCE(q.client_phone, ''),
+		        q.quote_number, COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
 		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
 		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id)
 		FROM quotes q
 		WHERE q.id = ? AND (q.user_id = ? OR EXISTS (SELECT 1 FROM quote_shares qs WHERE qs.quote_id = q.id AND qs.shared_with_user_id = ?))`,
 		quoteID, userID, userID)
 	var q model.Quote
+	var cid sql.NullInt64
 	var qn sql.NullString
-	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount)
+	err := row.Scan(
+		&q.ID, &q.UserID, &q.Name, &cid,
+		&q.ClientCompanyName, &q.ClientAddress, &q.ClientVatID, &q.ClientContactName, &q.ClientEmail, &q.ClientPhone,
+		&qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount,
+	)
+	q.ClientID = nullInt64Ptr(cid)
 	q.QuoteNumber = qn.String
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -795,7 +863,12 @@ func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID in
 
 func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]model.Quote, error) {
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, user_id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes ORDER BY created_at DESC")
+		`SELECT id, user_id, name, client_id,
+		        COALESCE(client_company_name, ''), COALESCE(client_address, ''), COALESCE(client_vat_id, ''),
+		        COALESCE(client_contact_name, ''), COALESCE(client_email, ''), COALESCE(client_phone, ''),
+		        quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23),
+		        created_at, total_value, total_value_with_vat, total_markup
+		FROM quotes ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("error querying all quotes: %w", err)
 	}
@@ -804,11 +877,17 @@ func (s *SQLiteRecordStore) GetAllQuotesAdmin(ctx context.Context) ([]model.Quot
 	var quotes []model.Quote
 	for rows.Next() {
 		var q model.Quote
+		var cid sql.NullInt64
 		var qn sql.NullString
-		if err := rows.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup); err != nil {
+		if err := rows.Scan(
+			&q.ID, &q.UserID, &q.Name, &cid,
+			&q.ClientCompanyName, &q.ClientAddress, &q.ClientVatID, &q.ClientContactName, &q.ClientEmail, &q.ClientPhone,
+			&qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup,
+		); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning an admin quote row", slog.Any("error", err))
 			continue
 		}
+		q.ClientID = nullInt64Ptr(cid)
 		q.QuoteNumber = qn.String
 		quotes = append(quotes, q)
 	}

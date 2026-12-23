@@ -47,11 +47,17 @@ type PageData struct {
 	SumTotalMarkup          float64
 	SumTotalValueWithMarkup float64
 	SumTotalValueWithVAT    float64
-	SavedQuotes             []model.Quote
 	VatRate                 float64
 	VATRatePercent          float64
 	Activity                []model.ActivityLogEntry
+	Clients                 []model.Client
+	ClientID                int
 	ClientCompanyName       string
+	ClientAddress           string
+	ClientVatID             string
+	ClientContactName       string
+	ClientEmail             string
+	ClientPhone             string
 	QuoteName               string
 	EditingQuoteID          int
 	EditingQuoteVersion     int
@@ -63,7 +69,6 @@ type SettingsData struct {
 	BasePageData
 	Language            string
 	YourCompanyName     string
-	ClientCompanyName   string
 	YourCompanyAddress  string
 	YourCompanyEmail    string
 	YourCompanyPhone    string
@@ -81,6 +86,7 @@ type QuotesPageData struct {
 	Scope         string
 	Quotes        []model.Quote
 	SharedQuotes  []model.SharedQuote
+	ClientFilter  *model.Client
 	StatusFilter  string
 	CountAll      int
 	CountActive   int
@@ -90,6 +96,17 @@ type QuotesPageData struct {
 	CountShared   int
 	Error         string
 	Message       string
+}
+
+type ClientsPageData struct {
+	BasePageData
+	Clients             []model.Client
+	EditClient          *model.Client
+	ShowNewForm         bool
+	SearchQuery         string
+	UnlinkedLegacyCount int
+	Error               string
+	Message             string
 }
 
 type QuotePrintData struct {

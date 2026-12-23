@@ -8,8 +8,13 @@ import (
 	"os"
 	"testing"
 
+	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
 )
+
+func testDefaultLoc() *i18n.Localizer {
+	return i18n.Default().Localizer(i18n.DefaultLang, testLocation())
+}
 
 func TestParseAndCalculateNetValue_FromNet(t *testing.T) {
 	tests := []struct {
@@ -28,7 +33,7 @@ func TestParseAndCalculateNetValue_FromNet(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Form = map[string][]string{"value_net": {tt.netStr}}
-			got, err := parseAndCalculateNetValue(req, model.DefaultVATRate/100.0)
+			got, err := parseAndCalculateNetValue(req, model.DefaultVATRate/100.0, testDefaultLoc())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -57,7 +62,7 @@ func TestParseAndCalculateNetValue_FromGross(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Form = map[string][]string{"value_gross": {tt.grossStr}}
-			got, err := parseAndCalculateNetValue(req, vatFrac)
+			got, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -72,7 +77,7 @@ func TestParseAndCalculateNetValue_FromGross(t *testing.T) {
 func TestParseAndCalculateNetValue_NeitherProvided(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", nil)
 	req.Form = map[string][]string{}
-	_, err := parseAndCalculateNetValue(req, model.DefaultVATRate/100.0)
+	_, err := parseAndCalculateNetValue(req, model.DefaultVATRate/100.0, testDefaultLoc())
 	if err == nil {
 		t.Error("expected error when neither net nor gross provided")
 	}
@@ -88,7 +93,7 @@ func TestParseAndCalculateNetValue_ValueSourceGrossOverridesStaleNet(t *testing.
 			"value_gross":  {"246.00"},
 			"value_source": {"gross"},
 		}
-		got, err := parseAndCalculateNetValue(req, vatFrac)
+		got, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -105,7 +110,7 @@ func TestParseAndCalculateNetValue_ValueSourceGrossOverridesStaleNet(t *testing.
 				"value_gross":  {badGross},
 				"value_source": {"gross"},
 			}
-			if _, err := parseAndCalculateNetValue(req, vatFrac); err == nil {
+			if _, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc()); err == nil {
 				t.Errorf("value_gross=%q with value_source=gross should error instead of using stale net", badGross)
 			}
 		}
@@ -118,7 +123,7 @@ func TestParseAndCalculateNetValue_ValueSourceGrossOverridesStaleNet(t *testing.
 			"value_gross":  {"123.00"},
 			"value_source": {"net"},
 		}
-		got, err := parseAndCalculateNetValue(req, vatFrac)
+		got, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -132,7 +137,7 @@ func TestParseAndCalculateNetValue_ValueSourceGrossOverridesStaleNet(t *testing.
 		req.Form = map[string][]string{
 			"value_gross": {"123,00"},
 		}
-		got, err := parseAndCalculateNetValue(req, vatFrac)
+		got, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -161,7 +166,7 @@ func TestParseAndCalculateNetValue_RejectsSubGroszAndSpecialFloats(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Form = tt.form
-			_, err := parseAndCalculateNetValue(req, vatFrac)
+			_, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("err = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -222,7 +227,7 @@ func TestParseAndCalculateNetValue_FormattedPrices(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Form = tt.form
-			got, err := parseAndCalculateNetValue(req, vatFrac)
+			got, err := parseAndCalculateNetValue(req, vatFrac, testDefaultLoc())
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -250,7 +255,7 @@ func TestParseMarkupValue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
 			req.Form = map[string][]string{"markup": {tt.markup}}
-			got, err := parseMarkupValue(req)
+			got, err := parseMarkupValue(req, testDefaultLoc())
 			if (err != nil) != tt.wantErr {
 				t.Errorf("error = %v, wantErr %v", err, tt.wantErr)
 				return

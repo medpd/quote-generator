@@ -144,13 +144,8 @@ func (app *Application) requireLogin(next http.Handler) http.Handler {
 			return
 		}
 
-		var userID int
-		if id, ok := session.Values["user_id"].(int); ok && id > 0 {
-			userID = id
-		} else if sessionUser, ok := session.Values["user"].(*model.User); ok && sessionUser != nil && sessionUser.ID > 0 {
-			// Backwards-compatible fallback for legacy session cookies.
-			userID = sessionUser.ID
-		} else {
+		userID, ok := session.Values["user_id"].(int)
+		if !ok || userID <= 0 {
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}

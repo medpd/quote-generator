@@ -65,7 +65,17 @@ func seedRecord(t *testing.T, s *SQLiteRecordStore, userID int, name, value stri
 
 func seedQuote(t *testing.T, s *SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
 	t.Helper()
-	id, err := s.CreateQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, time.UTC), 100.0, 123.0, 20.0, items)
+	id, err := s.CreateQuoteTx(context.Background(), QuoteSaveInput{
+		UserID:      userID,
+		Name:        name,
+		Client:      model.ClientSnapshot{CompanyName: "TestClient"},
+		QuoteNumber: model.GenerateQuoteNumber(userID, time.UTC),
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  100.0,
+		TotalVAT:    123.0,
+		TotalMarkup: 20.0,
+		Items:       items,
+	})
 	if err != nil {
 		t.Fatalf("seed quote: %v", err)
 	}

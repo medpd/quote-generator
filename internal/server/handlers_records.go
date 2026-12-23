@@ -131,14 +131,35 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 
 	activity, _ := app.store.GetRecentActivity(ctx, user.ID, 10)
 
-	clientCompanyName, _ := app.store.GetSetting(ctx, "client_company_name", user.ID)
-	var quoteName, editingSharedOwnerEmail string
-	var editingQuoteID, editingQuoteVersion int
+	clients, err := app.store.ListClients(ctx, user.ID, "")
+	if err != nil {
+		app.logger.WarnContext(ctx, "Failed to list clients for draft editor", slog.Any("error", err))
+	}
+
+	var (
+		clientID                int
+		clientCompanyName       string
+		clientAddress           string
+		clientVatID             string
+		clientContactName       string
+		clientEmail             string
+		clientPhone             string
+		quoteName               string
+		editingSharedOwnerEmail string
+		editingQuoteID          int
+		editingQuoteVersion     int
+	)
 	if draftMeta, err := app.store.GetDraftMeta(ctx, user.ID); err == nil && draftMeta != nil {
 		quoteName = draftMeta.QuoteName
-		if draftMeta.ClientCompanyName != "" {
-			clientCompanyName = draftMeta.ClientCompanyName
+		if draftMeta.ClientID != nil {
+			clientID = *draftMeta.ClientID
 		}
+		clientCompanyName = draftMeta.ClientCompanyName
+		clientAddress = draftMeta.ClientAddress
+		clientVatID = draftMeta.ClientVatID
+		clientContactName = draftMeta.ClientContactName
+		clientEmail = draftMeta.ClientEmail
+		clientPhone = draftMeta.ClientPhone
 		if draftMeta.SourceQuoteID > 0 && draftMeta.SourceVersion > 0 {
 			editingQuoteID = draftMeta.SourceQuoteID
 			editingQuoteVersion = draftMeta.SourceVersion
@@ -161,7 +182,14 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 		VatRate:                 vatRatePct / 100.0,
 		VATRatePercent:          vatRatePct,
 		Activity:                activity,
+		Clients:                 clients,
+		ClientID:                clientID,
 		ClientCompanyName:       clientCompanyName,
+		ClientAddress:           clientAddress,
+		ClientVatID:             clientVatID,
+		ClientContactName:       clientContactName,
+		ClientEmail:             clientEmail,
+		ClientPhone:             clientPhone,
 		QuoteName:               quoteName,
 		EditingQuoteID:          editingQuoteID,
 		EditingQuoteVersion:     editingQuoteVersion,
@@ -191,13 +219,13 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	vatRateFrac := app.activeDraftVATRate(ctx, user.ID) / 100.0
-	valueFloat, err := parseAndCalculateNetValueForLocale(r, vatRateFrac, loc)
+	valueFloat, err := parseAndCalculateNetValue(r, vatRateFrac, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", "/new", err.Error())
 		return
 	}
 
-	markupFloat, err := parseMarkupValueForLocale(r, loc)
+	markupFloat, err := parseMarkupValue(r, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", "/new", err.Error())
 		return
@@ -278,13 +306,13 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	vatRateFrac := app.activeDraftVATRate(ctx, user.ID) / 100.0
-	valueFloat, err := parseAndCalculateNetValueForLocale(r, vatRateFrac, loc)
+	valueFloat, err := parseAndCalculateNetValue(r, vatRateFrac, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), err.Error())
 		return
 	}
 
-	markupFloat, err := parseMarkupValueForLocale(r, loc)
+	markupFloat, err := parseMarkupValue(r, loc)
 	if err != nil {
 		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), err.Error())
 		return

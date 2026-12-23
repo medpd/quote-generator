@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/medpd/quote-generator/internal/model"
+	storePkg "github.com/medpd/quote-generator/internal/store"
 )
 
 func TestAddHandler_Success(t *testing.T) {
@@ -279,6 +280,19 @@ func TestDashboardHandler_DraftTotalIsNet(t *testing.T) {
 	}
 }
 
+func newWonTestQuote(userID int, name, client, quoteNumber string, total, totalVAT, totalMarkup float64) storePkg.QuoteSaveInput {
+	return storePkg.QuoteSaveInput{
+		UserID:      userID,
+		Name:        name,
+		Client:      model.ClientSnapshot{CompanyName: client},
+		QuoteNumber: quoteNumber,
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  total,
+		TotalVAT:    totalVAT,
+		TotalMarkup: totalMarkup,
+	}
+}
+
 func TestDashboardHandler_SummaryCountsWonQuotesOnly(t *testing.T) {
 	app, store := newTestServer(t)
 	u := seedUser(t, store, "dashwon@test.com", "pass", false)
@@ -286,12 +300,12 @@ func TestDashboardHandler_SummaryCountsWonQuotesOnly(t *testing.T) {
 	ctx := context.Background()
 
 	// Seed active quote (must be excluded from financial summary).
-	if _, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Active Quote", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00, nil); err != nil {
+	if _, err := store.CreateQuoteTx(ctx, newWonTestQuote(u.ID, "Active Quote", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00)); err != nil {
 		t.Fatalf("create active quote: %v", err)
 	}
 
 	// Seed archived quote (must be excluded from financial summary).
-	archID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Archived Quote", "Client B", "Q-ARC-1", 2000.00, 2460.00, 200.00, nil)
+	archID, err := store.CreateQuoteTx(ctx, newWonTestQuote(u.ID, "Archived Quote", "Client B", "Q-ARC-1", 2000.00, 2460.00, 200.00))
 	if err != nil {
 		t.Fatalf("create archived quote: %v", err)
 	}
@@ -300,7 +314,7 @@ func TestDashboardHandler_SummaryCountsWonQuotesOnly(t *testing.T) {
 	}
 
 	// Seed two won quotes (must be included in financial summary).
-	won1ID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Won Quote 1", "Client C", "Q-WON-1", 300.00, 369.00, 30.00, nil)
+	won1ID, err := store.CreateQuoteTx(ctx, newWonTestQuote(u.ID, "Won Quote 1", "Client C", "Q-WON-1", 300.00, 369.00, 30.00))
 	if err != nil {
 		t.Fatalf("create won quote 1: %v", err)
 	}
@@ -308,7 +322,7 @@ func TestDashboardHandler_SummaryCountsWonQuotesOnly(t *testing.T) {
 		t.Fatalf("mark quote 1 won: %v", err)
 	}
 
-	won2ID, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Won Quote 2", "Client D", "Q-WON-2", 500.00, 615.00, 50.00, nil)
+	won2ID, err := store.CreateQuoteTx(ctx, newWonTestQuote(u.ID, "Won Quote 2", "Client D", "Q-WON-2", 500.00, 615.00, 50.00))
 	if err != nil {
 		t.Fatalf("create won quote 2: %v", err)
 	}
@@ -347,7 +361,7 @@ func TestDashboardHandler_NoWonQuotesZeroSummary(t *testing.T) {
 	handler := app.routes()
 	ctx := context.Background()
 
-	if _, err := store.CreateQuoteWithItemsTx(ctx, u.ID, "Active Only", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00, nil); err != nil {
+	if _, err := store.CreateQuoteTx(ctx, newWonTestQuote(u.ID, "Active Only", "Client A", "Q-ACT-1", 1000.00, 1230.00, 100.00)); err != nil {
 		t.Fatalf("create active quote: %v", err)
 	}
 

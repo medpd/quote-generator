@@ -42,12 +42,52 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	clientName := strings.TrimSpace(r.FormValue("client_company_name"))
-	if clientName == "" {
-		clientName, _ = app.store.GetSetting(ctx, "client_company_name", user.ID)
+	var selectedClient *model.Client
+	if rawClientID := strings.TrimSpace(r.FormValue("client_id")); rawClientID != "" {
+		if cid, convErr := strconv.Atoi(rawClientID); convErr == nil && cid > 0 {
+			if c, getErr := app.store.GetClient(ctx, user.ID, cid); getErr == nil {
+				selectedClient = c
+			}
+		}
 	}
-	if clientName == "" {
-		clientName = loc.T("common.na")
+
+	clientSnap := readQuoteClientSnapshotForm(r)
+	if selectedClient != nil {
+		if clientSnap.CompanyName == "" &&
+			clientSnap.Address == "" &&
+			clientSnap.VatID == "" &&
+			clientSnap.ContactName == "" &&
+			clientSnap.Email == "" &&
+			clientSnap.Phone == "" {
+			clientSnap = selectedClient.Snapshot()
+		} else {
+			cid := selectedClient.ID
+			clientSnap.ClientID = &cid
+			if clientSnap.CompanyName == "" {
+				clientSnap.CompanyName = selectedClient.CompanyName
+			}
+		}
+	} else if r.FormValue("save_client") == "on" && clientSnap.CompanyName != "" {
+		newClient := model.Client{
+			CompanyName: clientSnap.CompanyName,
+			Address:     clientSnap.Address,
+			VatID:       clientSnap.VatID,
+			ContactName: clientSnap.ContactName,
+			Email:       clientSnap.Email,
+			Phone:       clientSnap.Phone,
+		}
+		if newClientID, createErr := app.store.CreateClient(ctx, user.ID, newClient); createErr != nil {
+			app.logger.WarnContext(ctx, "Failed to save client from quote editor", slog.Any("error", createErr))
+		} else {
+			cid := int(newClientID)
+			clientSnap.ClientID = &cid
+			if err := app.store.LogActivity(ctx, user.ID, model.ActionCreateClient, newClient.CompanyName); err != nil {
+				app.logger.WarnContext(ctx, "activity log failed", "err", err)
+			}
+		}
+	}
+	if clientSnap.CompanyName == "" {
+		clientSnap.CompanyName = loc.T("common.na")
 	}
 
 	vatRatePct := app.activeDraftVATRate(ctx, user.ID)
@@ -84,11 +124,19 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	saveInput := store.QuoteSaveInput{
+		UserID:      user.ID,
+		Name:        quoteName,
+		Client:      clientSnap,
+		VATRate:     vatRatePct,
+		TotalValue:  totals.SumTotalValueWithMarkup,
+		TotalVAT:    totals.SumTotalValueWithVAT,
+		TotalMarkup: totals.SumTotalMarkup,
+		Items:       dbRecords,
+	}
+
 	if targetQuoteID > 0 {
-		newVersion, err := app.store.SaveNewQuoteVersionTx(
-			ctx, targetQuoteID, user.ID, quoteName, clientName, vatRatePct,
-			totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords,
-		)
+		newVersion, err := app.store.SaveNewQuoteVersionTx(ctx, targetQuoteID, saveInput)
 		if err == nil {
 			if err := app.store.LogActivity(ctx, user.ID, model.ActionSaveVersion, fmt.Sprintf("%s (v%d)", quoteName, newVersion)); err != nil {
 				app.logger.WarnContext(ctx, "activity log failed", "err", err)
@@ -119,8 +167,8 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 
 	var quoteID int64
 	for attempt := 0; attempt < store.MaxQuoteNumberAttempts; attempt++ {
-		quoteNumber := model.GenerateQuoteNumber(user.ID, app.loc)
-		quoteID, err = app.store.SaveQuoteFromDraftTx(ctx, user.ID, quoteName, clientName, quoteNumber, vatRatePct, totals.SumTotalValueWithMarkup, totals.SumTotalValueWithVAT, totals.SumTotalMarkup, dbRecords)
+		saveInput.QuoteNumber = model.GenerateQuoteNumber(user.ID, app.loc)
+		quoteID, err = app.store.SaveQuoteFromDraftTx(ctx, saveInput)
 		if err == nil {
 			break
 		}
@@ -171,6 +219,17 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 		statusFilter = ""
 	}
 
+	var clientFilter *model.Client
+	if scope != "shared" {
+		if rawClientID := strings.TrimSpace(r.URL.Query().Get("client_id")); rawClientID != "" {
+			if cid, convErr := strconv.Atoi(rawClientID); convErr == nil && cid > 0 {
+				if c, getErr := app.store.GetClient(ctx, user.ID, cid); getErr == nil {
+					clientFilter = c
+				}
+			}
+		}
+	}
+
 	var countAll, countActive, countWon, countArchived int
 	filteredOwned := make([]model.Quote, 0, len(ownedQuotes))
 	filteredShared := make([]model.SharedQuote, 0, len(sharedQuotes))
@@ -191,8 +250,11 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		countAll = len(ownedQuotes)
 		for _, q := range ownedQuotes {
+			if clientFilter != nil && (q.ClientID == nil || *q.ClientID != clientFilter.ID) {
+				continue
+			}
+			countAll++
 			switch q.Status {
 			case model.QuoteStatusWon:
 				countWon++
@@ -212,6 +274,7 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 		Scope:         scope,
 		Quotes:        filteredOwned,
 		SharedQuotes:  filteredShared,
+		ClientFilter:  clientFilter,
 		StatusFilter:  statusFilter,
 		CountAll:      countAll,
 		CountActive:   countActive,
@@ -241,6 +304,10 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 		q := url.Values{}
 		if r.FormValue("redirect_scope") == "shared" {
 			q.Set("scope", "shared")
+		} else if rawCID := strings.TrimSpace(r.FormValue("redirect_client_id")); rawCID != "" {
+			if cid, err := strconv.Atoi(rawCID); err == nil && cid > 0 {
+				q.Set("client_id", strconv.Itoa(cid))
+			}
 		}
 		if filter := r.FormValue("redirect_status"); model.IsValidQuoteStatus(filter) {
 			q.Set("status", filter)
@@ -428,6 +495,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 		loc.T("csv.id"), loc.T("csv.name"), loc.T("csv.quote_number"), loc.T("csv.client"), loc.T("csv.created_at"),
 		loc.T("csv.total_net"), loc.T("csv.total_gross"), loc.T("csv.total_markup"),
 		loc.T("csv.item_id"), loc.T("csv.item_name"), loc.T("csv.unit_net"), loc.T("csv.quantity"), loc.T("csv.markup_pct"), loc.T("csv.comments"), loc.T("csv.warranty"), loc.T("csv.status"), loc.T("csv.version"), loc.T("csv.vat_rate_pct"),
+		loc.T("csv.client_vat_id"), loc.T("csv.client_address"), loc.T("csv.client_contact_name"), loc.T("csv.client_email"), loc.T("csv.client_phone"),
 	}
 	if err := writer.Write(header); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to write CSV header", slog.Any("error", err))
@@ -455,6 +523,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 				loc.InputNumber(q.TotalValue), loc.InputNumber(q.TotalValueWithVAT),
 				loc.InputNumber(q.TotalMarkup),
 				"", "", "", "", "", "", "", statusStr, versionStr, vatRateStr,
+				sanitizeCSVCell(q.ClientVatID), sanitizeCSVCell(q.ClientAddress), sanitizeCSVCell(q.ClientContactName), sanitizeCSVCell(q.ClientEmail), sanitizeCSVCell(q.ClientPhone),
 			}
 			if err := writer.Write(row); err != nil {
 				app.logger.ErrorContext(ctx, "Failed to write CSV row", slog.Int("quoteID", q.ID), slog.Any("error", err))
@@ -470,6 +539,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 				loc.InputNumber(q.TotalMarkup),
 				strconv.Itoa(item.ID), sanitizeCSVCell(item.Name), formatStoredDecimal(item.Value),
 				strconv.Itoa(item.Quantity), formatStoredDecimal(item.Markup), sanitizeCSVCell(item.Comments), sanitizeCSVCell(item.Gwarancja), statusStr, versionStr, vatRateStr,
+				sanitizeCSVCell(q.ClientVatID), sanitizeCSVCell(q.ClientAddress), sanitizeCSVCell(q.ClientContactName), sanitizeCSVCell(q.ClientEmail), sanitizeCSVCell(q.ClientPhone),
 			}
 			if err := writer.Write(row); err != nil {
 				app.logger.ErrorContext(ctx, "Failed to write CSV row", slog.Int("quoteID", q.ID), slog.Any("error", err))
@@ -567,7 +637,13 @@ func (app *Application) loadQuoteForExport(ctx context.Context, userID int, quot
 		quoteCopy := *quote
 		quoteCopy.Version = qv.Version
 		quoteCopy.Name = qv.Name
+		quoteCopy.ClientID = qv.ClientID
 		quoteCopy.ClientCompanyName = qv.ClientCompanyName
+		quoteCopy.ClientAddress = qv.ClientAddress
+		quoteCopy.ClientVatID = qv.ClientVatID
+		quoteCopy.ClientContactName = qv.ClientContactName
+		quoteCopy.ClientEmail = qv.ClientEmail
+		quoteCopy.ClientPhone = qv.ClientPhone
 		quoteCopy.VATRate = qv.VATRate
 		quoteCopy.CreatedAt = qv.CreatedAt
 		quote = &quoteCopy

@@ -17,7 +17,6 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 	if r.Method == http.MethodPost {
 		langRaw := strings.ToLower(strings.TrimSpace(r.FormValue("language")))
 		yourCompanyName := r.FormValue("your_company_name")
-		clientCompanyName := r.FormValue("client_company_name")
 		yourCompanyAddress := r.FormValue("your_company_address")
 		yourCompanyEmail := r.FormValue("your_company_email")
 		yourCompanyPhone := r.FormValue("your_company_phone")
@@ -26,7 +25,7 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		quotePaymentDetails := r.FormValue("quote_payment_details")
 		defaultVATRaw := strings.TrimSpace(r.FormValue("default_vat_rate"))
 
-		if yourCompanyName == "" || clientCompanyName == "" {
+		if strings.TrimSpace(yourCompanyName) == "" {
 			redirectFlash(w, r, "error", "/settings", loc.T("settings.error_company_required"))
 			return
 		}
@@ -43,7 +42,6 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 
 		settings := map[string]string{
 			"your_company_name":     yourCompanyName,
-			"client_company_name":   clientCompanyName,
 			"your_company_address":  yourCompanyAddress,
 			"your_company_email":    yourCompanyEmail,
 			"your_company_phone":    yourCompanyPhone,
@@ -110,7 +108,6 @@ func (app *Application) settingsHandler(w http.ResponseWriter, r *http.Request) 
 		BasePageData:        app.basePageData(r, loc, user),
 		Language:            loc.Lang(),
 		YourCompanyName:     settings["your_company_name"],
-		ClientCompanyName:   settings["client_company_name"],
 		YourCompanyAddress:  settings["your_company_address"],
 		YourCompanyEmail:    settings["your_company_email"],
 		YourCompanyPhone:    settings["your_company_phone"],

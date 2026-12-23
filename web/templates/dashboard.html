@@ -101,7 +101,7 @@
                             {{.Name}}
                             <a href="/quote-versions?id={{.ID}}" title="{{$L.T "dashboard.version_tooltip"}}" class="ml-1 inline-block px-1.5 py-0.5 text-xs font-mono rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">v{{.Version}}</a>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{.ClientCompanyName}}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{if .ClientID}}<a href="/quotes?client_id={{.ClientID}}" class="text-primary hover:underline">{{.ClientCompanyName}}</a>{{else}}{{.ClientCompanyName}}{{end}}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm">
                             <form action="/quote-status" method="post" class="inline">
                                 <input type="hidden" name="quote_id" value="{{.ID}}">
