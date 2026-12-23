@@ -17,20 +17,25 @@ var (
 
 func (s *SQLiteRecordStore) GetOwnedQuote(ctx context.Context, quoteID int, ownerID int) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
-		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		`SELECT q.id, q.user_id, q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''), COALESCE(q.client_address, ''), COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''), COALESCE(q.client_email, ''), COALESCE(q.client_phone, ''),
+		        q.quote_number, COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
 		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
 		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id)
 		FROM quotes q
 		WHERE q.id = ? AND q.user_id = ?`,
 		quoteID, ownerID)
 	var q model.Quote
+	var cid sql.NullInt64
 	var qn sql.NullString
 	err := row.Scan(
-		&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn,
-		&q.Status, &q.Version, &q.VATRate, &q.CreatedAt,
+		&q.ID, &q.UserID, &q.Name, &cid,
+		&q.ClientCompanyName, &q.ClientAddress, &q.ClientVatID, &q.ClientContactName, &q.ClientEmail, &q.ClientPhone,
+		&qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt,
 		&q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount,
 	)
+	q.ClientID = nullInt64Ptr(cid)
 	q.QuoteNumber = qn.String
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -206,8 +211,10 @@ func (s *SQLiteRecordStore) GetQuoteShares(ctx context.Context, quoteID, ownerID
 
 func (s *SQLiteRecordStore) GetSharedQuotesWithUser(ctx context.Context, userID int) ([]model.SharedQuote, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
-		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		`SELECT q.id, q.user_id, q.name, q.client_id,
+		        COALESCE(q.client_company_name, ''), COALESCE(q.client_address, ''), COALESCE(q.client_vat_id, ''),
+		        COALESCE(q.client_contact_name, ''), COALESCE(q.client_email, ''), COALESCE(q.client_phone, ''),
+		        q.quote_number, COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
 		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
 		        u.email, qs.permission, qs.created_at
 		FROM quote_shares qs
@@ -224,15 +231,18 @@ func (s *SQLiteRecordStore) GetSharedQuotesWithUser(ctx context.Context, userID 
 	var quotes []model.SharedQuote
 	for rows.Next() {
 		var sq model.SharedQuote
+		var cid sql.NullInt64
 		var qn sql.NullString
 		if err := rows.Scan(
-			&sq.ID, &sq.UserID, &sq.Name, &sq.ClientCompanyName, &qn,
-			&sq.Status, &sq.Version, &sq.VATRate,
+			&sq.ID, &sq.UserID, &sq.Name, &cid,
+			&sq.ClientCompanyName, &sq.ClientAddress, &sq.ClientVatID, &sq.ClientContactName, &sq.ClientEmail, &sq.ClientPhone,
+			&qn, &sq.Status, &sq.Version, &sq.VATRate,
 			&sq.CreatedAt, &sq.TotalValue, &sq.TotalValueWithVAT, &sq.TotalMarkup,
 			&sq.OwnerEmail, &sq.Permission, &sq.SharedAt,
 		); err != nil {
 			return nil, fmt.Errorf("error scanning shared quote: %w", err)
 		}
+		sq.ClientID = nullInt64Ptr(cid)
 		sq.QuoteNumber = qn.String
 		quotes = append(quotes, sq)
 	}

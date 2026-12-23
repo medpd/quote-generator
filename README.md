@@ -15,6 +15,9 @@ A lightweight, self-hosted web application for creating, versioning, managing, a
   - Per-item quantity, percentage markup (`marża`), warranty (`gwarancja`), and notes.
   - Configurable default VAT rate in user settings plus per-quote VAT override (`0%–100%`).
   - Drag-and-drop line-item reordering and per-user activity log.
+- **Client Directory & Customer Profiles**
+  - Per-user searchable directory (`/clients`) storing company name, Tax/VAT ID (NIP), multi-line address, contact person, email, phone, and private internal notes (never printed on quotes or PDFs).
+  - Quick client picker and optional save-to-directory checkbox in the draft editor, immutable client snapshots on every quote and version, quote-list filtering (`/quotes?client_id=<id>`), extra CSV export columns, and opt-in one-click import from legacy quotes.
 - **Quote Lifecycle & Versioning**
   - Automatic unique quote numbers (`YYYYMMDD-<userID>-<random>`).
   - Status workflow: **Active** (`active`), **Won** (`won`), and **Archived** (`archived` — protected against accidental edits).
@@ -159,7 +162,6 @@ Locales are auto-discovered from embedded JSON files under `internal/i18n/locale
 ## Roadmap
 
 - Configurable currency symbol and formatting
-- Client directory / saved customer profiles
 
 ## Fonts & Third-Party Notices
 

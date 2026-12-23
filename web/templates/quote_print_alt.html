@@ -324,8 +324,14 @@
                 color: var(--ink-primary);
             }
 
+            .client-meta {
+                margin: 2px 0;
+                font-size: 12px;
+                color: var(--ink-secondary);
+            }
+
             .quote-subject {
-                margin: 0;
+                margin: 6px 0 0;
                 font-size: 12.5px;
                 color: var(--ink-secondary);
             }
@@ -569,6 +575,7 @@
                 }
 
                 .seller-meta,
+                .client-meta,
                 .meta-grid {
                     font-size: 10.5px;
                 }
@@ -725,6 +732,18 @@
                     <p class="client-name">
                         {{default ($L.T "print.default_client_name") .Quote.ClientCompanyName}}
                     </p>
+                    {{if .Quote.ClientAddress}}
+                    <p class="client-meta">{{nl2br .Quote.ClientAddress}}</p>
+                    {{end}}
+                    {{if .Quote.ClientVatID}}
+                    <p class="client-meta">{{$L.T "print.vat_id_prefix"}} {{.Quote.ClientVatID}}</p>
+                    {{end}}
+                    {{if .Quote.ClientContactName}}
+                    <p class="client-meta">{{$L.T "print.contact_prefix"}} {{.Quote.ClientContactName}}</p>
+                    {{end}}
+                    {{if or .Quote.ClientEmail .Quote.ClientPhone}}
+                    <p class="client-meta">{{.Quote.ClientEmail}}{{if and .Quote.ClientEmail .Quote.ClientPhone}} &middot; {{end}}{{if .Quote.ClientPhone}}{{$L.T "print.phone_prefix"}} {{.Quote.ClientPhone}}{{end}}</p>
+                    {{end}}
                     {{if .Quote.Name}}
                     <p class="quote-subject">{{$L.T "print.subject_prefix"}} {{.Quote.Name}}</p>
                     {{end}}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/medpd/quote-generator/internal/model"
+	storePkg "github.com/medpd/quote-generator/internal/store"
 )
 
 func TestSaveQuoteHandler_Success(t *testing.T) {
@@ -73,8 +74,16 @@ func TestQuotesHandler(t *testing.T) {
 	u := seedUser(t, store, "ql@test.com", "pass", false)
 	handler := app.routes()
 
-	if _, err := store.CreateQuote(context.Background(), u.ID, "Q1", "C1", "", 100, 123, 0); err != nil {
-		t.Fatalf("CreateQuote: %v", err)
+	if _, err := store.CreateQuoteTx(context.Background(), storePkg.QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Q1",
+		Client:      model.ClientSnapshot{CompanyName: "C1"},
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  100,
+		TotalVAT:    123,
+		TotalMarkup: 0,
+	}); err != nil {
+		t.Fatalf("CreateQuoteTx: %v", err)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/quotes", nil)

@@ -22,8 +22,8 @@ func TestDefaultSettings(t *testing.T) {
 	if ds["quote_footer"] != "Dziękujemy za zaufanie. Zapraszamy do współpracy." {
 		t.Errorf("unexpected quote_footer: %q", ds["quote_footer"])
 	}
-	if ds["client_company_name"] != "Nazwa Firmy Klienta" {
-		t.Errorf("unexpected client_company_name: %q", ds["client_company_name"])
+	if _, ok := ds["client_company_name"]; ok {
+		t.Errorf("legacy client_company_name should not be in DefaultSettings: %q", ds["client_company_name"])
 	}
 	if _, ok := ds["your_company_name"]; !ok {
 		t.Error("missing your_company_name key")

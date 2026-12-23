@@ -64,10 +64,6 @@ type WorkbookImportPreview struct {
 	Sheets        []SheetImportPreview `json:"sheets"`
 }
 
-func ParseWorkbook(data []byte, filename string, vatRatePct float64) (*WorkbookImportPreview, error) {
-	return ParseWorkbookForLocale(data, filename, vatRatePct, nil)
-}
-
 func ParseWorkbookForLocale(data []byte, filename string, vatRatePct float64, loc *i18n.Localizer) (*WorkbookImportPreview, error) {
 	loc = resolveLocalizer(loc)
 	if len(data) < 4 {
@@ -966,10 +962,6 @@ func extractTableItems(
 	}
 
 	return items, skipped
-}
-
-func GenerateTemplate() ([]byte, error) {
-	return GenerateTemplateForLocale(nil)
 }
 
 func GenerateTemplateForLocale(loc *i18n.Localizer) ([]byte, error) {

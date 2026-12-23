@@ -12,7 +12,6 @@ import (
 func DefaultSettings() map[string]string {
 	return map[string]string{
 		"your_company_name":     os.Getenv("DEFAULT_COMPANY_NAME"),
-		"client_company_name":   "Nazwa Firmy Klienta",
 		"your_company_address":  os.Getenv("DEFAULT_COMPANY_ADDRESS"),
 		"your_company_email":    os.Getenv("DEFAULT_COMPANY_EMAIL"),
 		"your_company_phone":    "",

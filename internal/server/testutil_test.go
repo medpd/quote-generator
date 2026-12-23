@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"database/sql"
-	"encoding/gob"
 	"html/template"
 	"log/slog"
 	"math"
@@ -21,10 +20,6 @@ import (
 	"github.com/medpd/quote-generator/internal/store"
 	"github.com/medpd/quote-generator/web"
 )
-
-func init() {
-	gob.Register(&model.User{})
-}
 
 func testLocation() *time.Location {
 	return config.LoadLocation("")
@@ -86,16 +81,26 @@ func seedRecord(t *testing.T, s *store.SQLiteRecordStore, userID int, name, valu
 
 func seedQuote(t *testing.T, s *store.SQLiteRecordStore, userID int, name string, items []model.DBRecord) int64 {
 	t.Helper()
-	id, err := s.CreateQuoteWithItemsTx(context.Background(), userID, name, "TestClient", model.GenerateQuoteNumber(userID, testLocation()), 100.0, 123.0, 20.0, items)
+	id, err := s.CreateQuoteTx(context.Background(), store.QuoteSaveInput{
+		UserID:      userID,
+		Name:        name,
+		Client:      model.ClientSnapshot{CompanyName: "TestClient"},
+		QuoteNumber: model.GenerateQuoteNumber(userID, testLocation()),
+		VATRate:     model.DefaultVATRate,
+		TotalValue:  100.0,
+		TotalVAT:    123.0,
+		TotalMarkup: 20.0,
+		Items:       items,
+	})
 	if err != nil {
 		t.Fatalf("seed quote: %v", err)
 	}
 	return id
 }
 
-func loadTestTemplates(t *testing.T, loc *time.Location) *template.Template {
+func loadTestTemplates(t *testing.T) *template.Template {
 	t.Helper()
-	tmpl, err := template.New("").Funcs(templateFuncs(loc)).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
+	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
 		t.Fatalf("parse templates: %v", err)
 	}
@@ -107,7 +112,7 @@ func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 	loc := testLocation()
 	s := newTestDB(t)
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	tmpl := loadTestTemplates(t, loc)
+	tmpl := loadTestTemplates(t)
 	cookieStore := newCookieStore(logger)
 
 	app := &Application{

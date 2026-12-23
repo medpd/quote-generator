@@ -87,6 +87,13 @@
             </a>
         </div>
 
+        {{if and (ne .Scope "shared") .ClientFilter}}
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 px-4 py-2.5 rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-sm text-blue-900 dark:text-blue-200">
+            <span>{{$L.Tf "quotes.filtered_by_client" .ClientFilter.CompanyName}}</span>
+            <a href="/quotes{{if .StatusFilter}}?status={{.StatusFilter}}{{end}}" class="font-medium underline hover:opacity-80">{{$L.T "quotes.clear_client_filter"}}</a>
+        </div>
+        {{end}}
+
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div class="flex flex-wrap items-center gap-2">
                 {{if eq .Scope "shared"}}
@@ -103,16 +110,17 @@
                     {{$L.Tf "quotes.filter_archived" ($L.Int .CountArchived)}}
                 </a>
                 {{else}}
-                <a href="/quotes" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter ""}}bg-primary text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                {{$cf := .ClientFilter}}
+                <a href="/quotes{{if $cf}}?client_id={{$cf.ID}}{{end}}" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter ""}}bg-primary text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
                     {{$L.Tf "quotes.filter_all" ($L.Int .CountAll)}}
                 </a>
-                <a href="/quotes?status=active" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "active"}}bg-blue-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                <a href="/quotes?status=active{{if $cf}}&amp;client_id={{$cf.ID}}{{end}}" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "active"}}bg-blue-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
                     {{$L.Tf "quotes.filter_active" ($L.Int .CountActive)}}
                 </a>
-                <a href="/quotes?status=won" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "won"}}bg-success text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                <a href="/quotes?status=won{{if $cf}}&amp;client_id={{$cf.ID}}{{end}}" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "won"}}bg-success text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
                     {{$L.Tf "quotes.filter_won" ($L.Int .CountWon)}}
                 </a>
-                <a href="/quotes?status=archived" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "archived"}}bg-gray-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
+                <a href="/quotes?status=archived{{if $cf}}&amp;client_id={{$cf.ID}}{{end}}" class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {{if eq .StatusFilter "archived"}}bg-gray-600 text-white{{else}}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700{{end}}">
                     {{$L.Tf "quotes.filter_archived" ($L.Int .CountArchived)}}
                 </a>
                 {{end}}
@@ -143,6 +151,7 @@
                 </thead>
                 <tbody>
                     {{$filter := .StatusFilter}}
+                    {{$clientFilter := .ClientFilter}}
                     {{range .Quotes}}
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors {{if eq .Status "archived"}}opacity-75{{end}}">
                         <td data-sort-value="{{.ID}}">{{.ID}}</td>
@@ -154,11 +163,12 @@
                             <a href="/share-quote?id={{.ID}}" title="{{$L.T "quotes.shared_badge_tooltip"}}" class="ml-1 inline-block px-1.5 py-0.5 text-xs font-medium rounded bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200 hover:bg-sky-200 dark:hover:bg-sky-900/60">{{$L.Tf "quotes.shared_badge" .ShareCount}}</a>
                             {{end}}
                         </td>
-                        <td>{{.ClientCompanyName}}</td>
+                        <td>{{if .ClientID}}<a href="/quotes?client_id={{.ClientID}}" class="text-primary hover:underline">{{.ClientCompanyName}}</a>{{else}}{{.ClientCompanyName}}{{end}}</td>
                         <td>
                             <form action="/quote-status" method="post" class="inline">
                                 <input type="hidden" name="quote_id" value="{{.ID}}">
                                 {{if $filter}}<input type="hidden" name="redirect_status" value="{{$filter}}">{{end}}
+                                {{if $clientFilter}}<input type="hidden" name="redirect_client_id" value="{{$clientFilter.ID}}">{{end}}
                                 <select name="status" onchange="this.form.submit()" aria-label="{{$L.Tf "dashboard.status_aria" .ID}}"
                                     class="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-primary {{if eq .Status "won"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else if eq .Status "archived"}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
                                     <option value="active" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "active"}}selected{{end}}>{{$L.T "status.active"}}</option>

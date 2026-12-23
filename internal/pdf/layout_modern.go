@@ -166,8 +166,20 @@ func renderModern(c *canvas, doc Document) error {
 	if err := c.setFont(true, 10.5); err != nil {
 		return err
 	}
-	clientNameLines := c.wrapLines(clientName, clientCardW-2*cardPadX)
+	clientTextW := clientCardW - 2*cardPadX
+	clientNameLines := c.wrapLines(clientName, clientTextW)
 	clientNameH := lineHeightMM(10.5, 1.28)
+
+	var detailWrapped []string
+	detailLineH := lineHeightMM(8.0, 1.36)
+	if details := clientDetailLines(doc); len(details) > 0 {
+		if err := c.setFont(false, 8.0); err != nil {
+			return err
+		}
+		for _, dl := range details {
+			detailWrapped = append(detailWrapped, c.wrapLines(dl, clientTextW)...)
+		}
+	}
 
 	var subjectLines []string
 	subjectLineH := lineHeightMM(8.2, 1.38)
@@ -175,10 +187,13 @@ func renderModern(c *canvas, doc Document) error {
 		if err := c.setFont(false, 8.2); err != nil {
 			return err
 		}
-		subjectLines = c.wrapLines(loc.T("print.subject_prefix")+" "+doc.Quote.Name, clientCardW-2*cardPadX)
+		subjectLines = c.wrapLines(loc.T("print.subject_prefix")+" "+doc.Quote.Name, clientTextW)
 	}
 
 	leftCardH := 2*cardPadY + eyebrowH + 1.5 + float64(len(clientNameLines))*clientNameH
+	if len(detailWrapped) > 0 {
+		leftCardH += 0.8 + float64(len(detailWrapped))*detailLineH
+	}
 	if len(subjectLines) > 0 {
 		leftCardH += 1.0 + float64(len(subjectLines))*subjectLineH
 	}
@@ -197,7 +212,7 @@ func renderModern(c *canvas, doc Document) error {
 		return err
 	}
 	c.setTextColor(modernInkMuted)
-	if err := c.drawText(pageMarginXMM+cardPadX, cy, clientCardW-2*cardPadX, eyebrowH, strings.ToUpper(loc.T("print.bill_to_modern")), gopdf.Left|gopdf.Top); err != nil {
+	if err := c.drawText(pageMarginXMM+cardPadX, cy, clientTextW, eyebrowH, strings.ToUpper(loc.T("print.bill_to_modern")), gopdf.Left|gopdf.Top); err != nil {
 		return err
 	}
 	cy += eyebrowH + 1.5
@@ -205,16 +220,28 @@ func renderModern(c *canvas, doc Document) error {
 		return err
 	}
 	c.setTextColor(modernInkPrimary)
-	if err := c.drawLines(pageMarginXMM+cardPadX, cy, clientCardW-2*cardPadX, clientNameH, clientNameLines, gopdf.Left|gopdf.Top); err != nil {
+	if err := c.drawLines(pageMarginXMM+cardPadX, cy, clientTextW, clientNameH, clientNameLines, gopdf.Left|gopdf.Top); err != nil {
 		return err
 	}
-	cy += float64(len(clientNameLines))*clientNameH + 1.0
+	cy += float64(len(clientNameLines)) * clientNameH
+	if len(detailWrapped) > 0 {
+		cy += 0.8
+		if err := c.setFont(false, 8.0); err != nil {
+			return err
+		}
+		c.setTextColor(modernInkSecondary)
+		if err := c.drawLines(pageMarginXMM+cardPadX, cy, clientTextW, detailLineH, detailWrapped, gopdf.Left|gopdf.Top); err != nil {
+			return err
+		}
+		cy += float64(len(detailWrapped)) * detailLineH
+	}
+	cy += 1.0
 	if len(subjectLines) > 0 {
 		if err := c.setFont(false, 8.2); err != nil {
 			return err
 		}
 		c.setTextColor(modernInkSecondary)
-		if err := c.drawLines(pageMarginXMM+cardPadX, cy, clientCardW-2*cardPadX, subjectLineH, subjectLines, gopdf.Left|gopdf.Top); err != nil {
+		if err := c.drawLines(pageMarginXMM+cardPadX, cy, clientTextW, subjectLineH, subjectLines, gopdf.Left|gopdf.Top); err != nil {
 			return err
 		}
 	}
@@ -501,6 +528,39 @@ func renderEmptyState(c *canvas, msg string, textCol, borderCol rgb) error {
 	}
 	c.y += boxH + 6.0
 	return nil
+}
+
+func clientDetailLines(doc Document) []string {
+	if doc.Quote == nil {
+		return nil
+	}
+	loc := doc.localizer()
+	var lines []string
+	if addr := strings.TrimSpace(doc.Quote.ClientAddress); addr != "" {
+		addr = strings.ReplaceAll(addr, "\r\n", "\n")
+		for _, part := range strings.Split(addr, "\n") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				lines = append(lines, trimmed)
+			}
+		}
+	}
+	if vatID := strings.TrimSpace(doc.Quote.ClientVatID); vatID != "" {
+		lines = append(lines, loc.T("print.vat_id_prefix")+" "+vatID)
+	}
+	if contact := strings.TrimSpace(doc.Quote.ClientContactName); contact != "" {
+		lines = append(lines, loc.T("print.contact_prefix")+" "+contact)
+	}
+	var contactParts []string
+	if email := strings.TrimSpace(doc.Quote.ClientEmail); email != "" {
+		contactParts = append(contactParts, email)
+	}
+	if phone := strings.TrimSpace(doc.Quote.ClientPhone); phone != "" {
+		contactParts = append(contactParts, loc.T("print.phone_prefix")+" "+phone)
+	}
+	if len(contactParts) > 0 {
+		lines = append(lines, strings.Join(contactParts, " · "))
+	}
+	return lines
 }
 
 func firstNonEmpty(val, fallback string) string {

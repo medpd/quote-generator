@@ -112,7 +112,15 @@ func TestQuoteShares_CRUDAndPermissionMatrix(t *testing.T) {
 	if _, err := s.LoadQuoteToDraftTx(ctx, qid, viewer.ID); !errors.Is(err, ErrQuoteReadOnly) {
 		t.Errorf("viewer LoadQuoteToDraftTx err = %v, want ErrQuoteReadOnly", err)
 	}
-	if _, err := s.SaveNewQuoteVersionTx(ctx, qid, viewer.ID, "Collab Offer", "TestClient", 23, 100, 123, 0, items); !errors.Is(err, ErrQuoteReadOnly) {
+	if _, err := s.SaveNewQuoteVersionTx(ctx, qid, QuoteSaveInput{
+		UserID:     viewer.ID,
+		Name:       "Collab Offer",
+		Client:     model.ClientSnapshot{CompanyName: "TestClient"},
+		VATRate:    23,
+		TotalValue: 100,
+		TotalVAT:   123,
+		Items:      items,
+	}); !errors.Is(err, ErrQuoteReadOnly) {
 		t.Errorf("viewer SaveNewQuoteVersionTx err = %v, want ErrQuoteReadOnly", err)
 	}
 	if err := s.UpdateQuoteStatus(ctx, qid, viewer.ID, model.QuoteStatusWon); !errors.Is(err, ErrQuoteReadOnly) {
@@ -143,7 +151,15 @@ func TestQuoteShares_CRUDAndPermissionMatrix(t *testing.T) {
 	v2Items := []model.DBRecord{
 		{Name: "Shared Item V2", Value: "150.00", Quantity: 1, Markup: "0.00"},
 	}
-	newVer, err := s.SaveNewQuoteVersionTx(ctx, qid, editor.ID, "Collab Offer", "Updated Client", model.DefaultVATRate, 150, 184.5, 0, v2Items)
+	newVer, err := s.SaveNewQuoteVersionTx(ctx, qid, QuoteSaveInput{
+		UserID:     editor.ID,
+		Name:       "Collab Offer",
+		Client:     model.ClientSnapshot{CompanyName: "Updated Client"},
+		VATRate:    model.DefaultVATRate,
+		TotalValue: 150,
+		TotalVAT:   184.5,
+		Items:      v2Items,
+	})
 	if err != nil || newVer != 2 {
 		t.Fatalf("editor SaveNewQuoteVersionTx = (%d, %v), want (2, nil)", newVer, err)
 	}

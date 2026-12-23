@@ -127,16 +127,29 @@ func renderClassic(c *canvas, doc Document) error {
 		billPadY = 3.5
 		accentW  = 1.4
 	)
+	billTextW := contentWidthMM - accentW - 2*billPadX
 	if err := c.setFont(true, 9.5); err != nil {
 		return err
 	}
 	billHeadLH := lineHeightMM(9.5, 1.3)
-	if err := c.setFont(true, 9.5); err != nil {
-		return err
-	}
-	clientLines := c.wrapLines(clientName, contentWidthMM-accentW-2*billPadX)
+	clientLines := c.wrapLines(clientName, billTextW)
 	clientLH := lineHeightMM(9.5, 1.35)
+
+	var detailWrapped []string
+	detailLH := lineHeightMM(8.6, 1.36)
+	if details := clientDetailLines(doc); len(details) > 0 {
+		if err := c.setFont(false, 8.6); err != nil {
+			return err
+		}
+		for _, dl := range details {
+			detailWrapped = append(detailWrapped, c.wrapLines(dl, billTextW)...)
+		}
+	}
+
 	billH := 2*billPadY + billHeadLH + 1.2 + float64(len(clientLines))*clientLH
+	if len(detailWrapped) > 0 {
+		billH += 0.8 + float64(len(detailWrapped))*detailLH
+	}
 
 	c.fillRect(pageMarginXMM, c.y, contentWidthMM, billH, classicBillBg)
 	c.fillRect(pageMarginXMM, c.y, accentW, billH, classicBlueAccent)
@@ -146,7 +159,7 @@ func renderClassic(c *canvas, doc Document) error {
 		return err
 	}
 	c.setTextColor(classicHeaderNavy)
-	if err := c.drawText(pageMarginXMM+accentW+billPadX, by, contentWidthMM-accentW-2*billPadX, billHeadLH, loc.T("print.bill_to_classic"), gopdf.Left|gopdf.Top); err != nil {
+	if err := c.drawText(pageMarginXMM+accentW+billPadX, by, billTextW, billHeadLH, loc.T("print.bill_to_classic"), gopdf.Left|gopdf.Top); err != nil {
 		return err
 	}
 	by += billHeadLH + 1.2
@@ -154,8 +167,19 @@ func renderClassic(c *canvas, doc Document) error {
 		return err
 	}
 	c.setTextColor(colorBlack)
-	if err := c.drawLines(pageMarginXMM+accentW+billPadX, by, contentWidthMM-accentW-2*billPadX, clientLH, clientLines, gopdf.Left|gopdf.Top); err != nil {
+	if err := c.drawLines(pageMarginXMM+accentW+billPadX, by, billTextW, clientLH, clientLines, gopdf.Left|gopdf.Top); err != nil {
 		return err
+	}
+	by += float64(len(clientLines)) * clientLH
+	if len(detailWrapped) > 0 {
+		by += 0.8
+		if err := c.setFont(false, 8.6); err != nil {
+			return err
+		}
+		c.setTextColor(classicTextMuted)
+		if err := c.drawLines(pageMarginXMM+accentW+billPadX, by, billTextW, detailLH, detailWrapped, gopdf.Left|gopdf.Top); err != nil {
+			return err
+		}
 	}
 	c.y += billH + 6.0
 
