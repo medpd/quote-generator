@@ -6,16 +6,41 @@
 <body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
     {{template "navbar" .}}
     {{$L := .L}}
-    <div class="container mx-auto px-6 py-8">
-        <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">{{$L.T "editor.heading"}}</h1>
+    <div class="container mx-auto px-4 sm:px-6 py-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-200">{{$L.T "editor.heading"}}</h1>
+            {{if not .EditRecord}}
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="file" id="excel-import-file" accept=".xlsx,.xlsm" class="hidden">
+                <label for="excel-import-file"
+                       title="{{$L.T "editor.import_heading"}} — {{$L.T "editor.import_desc"}}"
+                       class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 rounded-md hover:bg-blue-100 dark:bg-blue-900/30 dark:border-blue-700/60 dark:text-blue-300 dark:hover:bg-blue-900/50 transition-colors">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M9.25 13.25a.75.75 0 0 0 1.5 0V4.636l2.955 3.129a.75.75 0 0 0 1.09-1.03l-4.25-4.5a.75.75 0 0 0-1.09 0l-4.25 4.5a.75.75 0 1 0 1.09 1.03L9.25 4.636v8.614Z"/>
+                        <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/>
+                    </svg>
+                    <span id="excel-import-trigger">{{$L.T "editor.import_choose_file"}}</span>
+                </label>
+                <a href="/import/template.xlsx"
+                   title="{{$L.T "editor.import_desc"}}"
+                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z"/>
+                        <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/>
+                    </svg>
+                    <span>{{$L.T "editor.import_download_template"}}</span>
+                </a>
+            </div>
+            {{end}}
+        </div>
 
         {{if .Error}}
-            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-2.5 rounded-lg mb-4 text-sm dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
                 {{.Error}}
             </div>
         {{end}}
         {{if .Message}}
-            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-2.5 rounded-lg mb-4 text-sm dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
                 {{.Message}}
             </div>
         {{end}}
@@ -23,62 +48,12 @@
         {{$rawVAT := formatPercent .VATRatePercent}}
         {{$displayVAT := $L.Percent .VATRatePercent}}
         {{$inputVAT := $L.PercentValue .VATRatePercent}}
-        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-3.5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300 mr-1">{{$L.T "editor.vat_label"}}</span>
-                <form method="POST" action="/draft-vat" class="inline">
-                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                    <input type="hidden" name="vat_rate" value="23">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "23"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">23{{$L.Format.PercentSpace}}%</button>
-                </form>
-                <form method="POST" action="/draft-vat" class="inline">
-                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                    <input type="hidden" name="vat_rate" value="8">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "8"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">8{{$L.Format.PercentSpace}}%</button>
-                </form>
-                <form method="POST" action="/draft-vat" class="inline">
-                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                    <input type="hidden" name="vat_rate" value="5">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "5"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">5{{$L.Format.PercentSpace}}%</button>
-                </form>
-                <form method="POST" action="/draft-vat" class="inline">
-                    {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                    <input type="hidden" name="vat_rate" value="0">
-                    <button type="submit" class="px-3 py-1 text-xs font-semibold rounded-md transition-colors {{if eq $rawVAT "0"}}bg-primary text-white{{else}}bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600{{end}}">0{{$L.Format.PercentSpace}}%</button>
-                </form>
-            </div>
-            <form method="POST" action="/draft-vat" class="flex items-center gap-2">
-                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
-                <label for="draft-vat-rate" class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.vat_custom_label"}}</label>
-                <input type="text" inputmode="decimal" autocomplete="off" id="draft-vat-rate" name="vat_rate" value="{{$inputVAT}}" required
-                       class="w-24 px-2.5 py-1 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                <button type="submit" class="px-3 py-1 text-xs font-medium bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors">{{$L.T "common.apply"}}</button>
-            </form>
-        </div>
 
         {{if not .EditRecord}}
-        <div id="excel-import-section" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 mb-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-base font-semibold text-gray-800 dark:text-gray-200">{{$L.T "editor.import_heading"}}</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.import_desc"}}</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <input type="file" id="excel-import-file" accept=".xlsx,.xlsm" class="hidden">
-                    <label for="excel-import-file" id="excel-import-trigger"
-                           class="cursor-pointer px-4 py-2 text-sm font-medium bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
-                        {{$L.T "editor.import_choose_file"}}
-                    </label>
-                    <a href="/import/template.xlsx"
-                       class="px-3 py-2 text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                        {{$L.T "editor.import_download_template"}}
-                    </a>
-                </div>
-            </div>
+        <div id="excel-import-section">
+            <div id="excel-import-error" class="hidden mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-2.5 rounded-lg text-sm dark:bg-red-900/20 dark:border-red-700 dark:text-red-300" role="alert"></div>
 
-            <div id="excel-import-error" class="hidden mt-3 bg-red-100 border border-red-400 text-red-700 px-4 py-2.5 rounded text-sm dark:bg-red-900/20 dark:border-red-700 dark:text-red-300" role="alert"></div>
-
-            <div id="excel-import-preview" class="hidden mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 space-y-4">
+            <div id="excel-import-preview" class="hidden mb-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 shadow-sm space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-3">
                         <span id="excel-import-filename" class="text-sm font-semibold text-gray-800 dark:text-gray-200"></span>
@@ -135,121 +110,159 @@
         </div>
         {{end}}
 
-        {{if .EditRecord}}
-            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.edit_heading"}}</h3>
-                <form method="POST" action="/update" class="space-y-4">
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm mb-5 overflow-hidden">
+            <div class="px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{if .EditRecord}}{{$L.T "editor.edit_heading"}}{{else}}{{$L.T "editor.add_heading"}}{{end}}</h2>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{$L.T "editor.vat_label"}}</span>
+                        <div class="inline-flex items-center rounded-md bg-gray-100 dark:bg-gray-900/50 p-0.5 border border-gray-200 dark:border-gray-600/70">
+                            <form method="POST" action="/draft-vat" class="flex">
+                                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                                <input type="hidden" name="vat_rate" value="23">
+                                <button type="submit" class="px-2 py-0.5 text-xs font-semibold rounded transition-colors {{if eq $rawVAT "23"}}bg-primary text-white shadow-sm{{else}}text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-700/70{{end}}">23{{$L.Format.PercentSpace}}%</button>
+                            </form>
+                            <form method="POST" action="/draft-vat" class="flex">
+                                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                                <input type="hidden" name="vat_rate" value="8">
+                                <button type="submit" class="px-2 py-0.5 text-xs font-semibold rounded transition-colors {{if eq $rawVAT "8"}}bg-primary text-white shadow-sm{{else}}text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-700/70{{end}}">8{{$L.Format.PercentSpace}}%</button>
+                            </form>
+                            <form method="POST" action="/draft-vat" class="flex">
+                                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                                <input type="hidden" name="vat_rate" value="5">
+                                <button type="submit" class="px-2 py-0.5 text-xs font-semibold rounded transition-colors {{if eq $rawVAT "5"}}bg-primary text-white shadow-sm{{else}}text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-700/70{{end}}">5{{$L.Format.PercentSpace}}%</button>
+                            </form>
+                            <form method="POST" action="/draft-vat" class="flex">
+                                {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                                <input type="hidden" name="vat_rate" value="0">
+                                <button type="submit" class="px-2 py-0.5 text-xs font-semibold rounded transition-colors {{if eq $rawVAT "0"}}bg-primary text-white shadow-sm{{else}}text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-700/70{{end}}">0{{$L.Format.PercentSpace}}%</button>
+                            </form>
+                        </div>
+                    </div>
+                    <span class="hidden sm:inline-block h-4 w-px bg-gray-200 dark:bg-gray-700" aria-hidden="true"></span>
+                    <form method="POST" action="/draft-vat" class="inline-flex items-center gap-1.5">
+                        {{if .EditRecord}}<input type="hidden" name="edit_id" value="{{.EditRecord.ID}}">{{end}}
+                        <label for="draft-vat-rate" class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.vat_custom_label"}}</label>
+                        <input type="text" inputmode="decimal" autocomplete="off" id="draft-vat-rate" name="vat_rate" value="{{$inputVAT}}" required
+                               class="w-16 px-2 py-0.5 text-xs text-center border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        <button type="submit" class="px-2.5 py-0.5 text-xs font-medium bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors">{{$L.T "common.apply"}}</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="p-4">
+                {{if .EditRecord}}
+                <form method="POST" action="/update" class="space-y-3">
                     <input type="hidden" name="id" value="{{.EditRecord.ID}}">
                     <input type="hidden" name="value_source" value="">
-
-                    <div>
-                        <label for="name-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
-                        <input type="text" id="name-edit" name="name" value="{{.EditRecord.Name}}" required
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="value-net-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                        <div class="sm:col-span-2 lg:col-span-6">
+                            <label for="name-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
+                            <input type="text" id="name-edit" name="name" value="{{.EditRecord.Name}}" required
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="value-net-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-net-edit" name="value_net" value="{{$L.InputNumber .EditRecord.Value}}"
                                    placeholder="{{$L.T "editor.field_net_placeholder"}}"
-                                   class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                                   class="value-net w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                         </div>
-                        <div>
-                            <label for="value-gross-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="value-gross-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-edit" name="value_gross" value="{{$L.InputNumber .EditRecord.UnitBaseValueWithVAT}}"
                                    placeholder="{{$L.T "editor.field_gross_placeholder"}}"
-                                   class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                                   class="value-gross w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-2">
+                            <label for="quantity-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
+                            <input type="number" id="quantity-edit" name="quantity" value="{{.EditRecord.Quantity}}" required
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-2">
+                            <label for="markup-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="markup-edit" name="markup" value="{{$L.InputNumber .EditRecord.Markup}}"
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="gwarancja-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
+                            <input type="text" id="gwarancja-edit" name="gwarancja" list="gwarancja-options" value="{{.EditRecord.Gwarancja}}"
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
+                                   placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-5">
+                            <label for="comments-edit" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
+                            <textarea id="comments-edit" name="comments" rows="1"
+                                      class="block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
                         </div>
                     </div>
-                    <div>
-                        <label for="quantity-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
-                        <input type="number" id="quantity-edit" name="quantity" value="{{.EditRecord.Quantity}}" required
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                    </div>
-                    <div>
-                        <label for="markup-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
-                        <input type="text" inputmode="decimal" autocomplete="off" id="markup-edit" name="markup" value="{{$L.InputNumber .EditRecord.Markup}}"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                    </div>
-                    <div>
-                        <label for="gwarancja-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
-                        <input type="text" id="gwarancja-edit" name="gwarancja" list="gwarancja-options" value="{{.EditRecord.Gwarancja}}"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
-                               placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
-                    </div>
-                    <div>
-                        <label for="comments-edit" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
-                        <textarea id="comments-edit" name="comments" rows="2"
-                                  class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">{{.EditRecord.Comments}}</textarea>
-                    </div>
-                    <div class="flex gap-3">
-                        <button type="submit"
-                                class="px-4 py-2 bg-success text-white rounded-md hover:opacity-90 transition-opacity">
-                            {{$L.T "editor.submit_update"}}
-                        </button>
-                        <a href="/new"
-                           class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
-                            {{$L.T "common.cancel"}}
-                        </a>
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.field_net_hint"}} {{$L.T "editor.field_gross_hint"}}</p>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <a href="/new"
+                               class="px-3.5 py-1.5 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                                {{$L.T "common.cancel"}}
+                            </a>
+                            <button type="submit"
+                                    class="px-4 py-1.5 text-sm font-medium bg-success text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap">
+                                {{$L.T "editor.submit_update"}}
+                            </button>
+                        </div>
                     </div>
                 </form>
-            </div>
-        {{else}}
-            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-                <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.add_heading"}}</h3>
-                <form method="POST" action="/add" class="space-y-4">
+                {{else}}
+                <form method="POST" action="/add" class="space-y-3">
                     <input type="hidden" name="value_source" value="">
-                    <div>
-                        <label for="name-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
-                        <input type="text" id="name-add" name="name" required
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="value-net-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                        <div class="sm:col-span-2 lg:col-span-6">
+                            <label for="name-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_name"}}</label>
+                            <input type="text" id="name-add" name="name" required
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="value-net-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_net"}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-net-add" name="value_net"
                                    placeholder="{{$L.T "editor.field_net_placeholder"}}"
-                                   class="value-net w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.field_net_hint"}}</p>
+                                   class="value-net w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
                         </div>
-                        <div>
-                            <label for="value-gross-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="value-gross-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.Tf "editor.field_gross" $displayVAT}}</label>
                             <input type="text" inputmode="decimal" autocomplete="off" id="value-gross-add" name="value_gross"
                                    placeholder="{{$L.T "editor.field_gross_placeholder"}}"
-                                   class="value-gross w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{$L.T "editor.field_gross_hint"}}</p>
+                                   class="value-gross w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-2">
+                            <label for="quantity-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
+                            <input type="number" id="quantity-add" name="quantity" value="1" required
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-2">
+                            <label for="markup-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
+                            <input type="text" inputmode="decimal" autocomplete="off" id="markup-add" name="markup" value="{{$L.InputNumber 0}}"
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-3">
+                            <label for="gwarancja-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
+                            <input type="text" id="gwarancja-add" name="gwarancja" list="gwarancja-options"
+                                   class="w-full px-3 py-1.5 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
+                                   placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
+                        </div>
+                        <div class="sm:col-span-1 lg:col-span-5">
+                            <label for="comments-add" class="block text-xs font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
+                            <textarea id="comments-add" name="comments" rows="1"
+                                      class="block w-full px-3 py-1.5 text-sm border rounded-md resize-y focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
                         </div>
                     </div>
-                    <div>
-                        <label for="quantity-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_quantity"}}</label>
-                        <input type="number" id="quantity-add" name="quantity" value="1" required
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.field_net_hint"}} {{$L.T "editor.field_gross_hint"}}</p>
+                        <button type="submit"
+                                class="px-4 py-1.5 text-sm font-medium bg-primary text-white rounded-md hover:opacity-90 transition-opacity whitespace-nowrap ml-auto">
+                            {{$L.T "editor.submit_add"}}
+                        </button>
                     </div>
-                    <div>
-                        <label for="markup-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_markup"}}</label>
-                        <input type="text" inputmode="decimal" autocomplete="off" id="markup-add" name="markup" value="{{$L.InputNumber 0}}"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
-                    </div>
-                    <div>
-                        <label for="gwarancja-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_warranty"}}</label>
-                        <input type="text" id="gwarancja-add" name="gwarancja" list="gwarancja-options"
-                               class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
-                               placeholder="{{$L.T "editor.field_warranty_placeholder"}}">
-                    </div>
-                    <div>
-                        <label for="comments-add" class="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">{{$L.T "editor.field_comments"}}</label>
-                        <textarea id="comments-add" name="comments" rows="2"
-                                  class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"></textarea>
-                    </div>
-                    <button type="submit"
-                            class="px-4 py-2 bg-primary text-white rounded-md hover:opacity-90 transition-opacity">
-                        {{$L.T "editor.submit_add"}}
-                    </button>
                 </form>
+                {{end}}
             </div>
-        {{end}}
+        </div>
 
         <datalist id="gwarancja-options">
             <option value="{{$L.T "editor.warranty_opt_6"}}">
