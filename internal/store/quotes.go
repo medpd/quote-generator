@@ -73,14 +73,14 @@ func insertQuoteItemsTx(ctx context.Context, tx *sql.Tx, quoteID int64, items []
 		return nil
 	}
 	itemStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
+		"INSERT INTO quote_items(quote_id, name, value, quantity, markup, comments, gwarancja, description, link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
 	if err != nil {
 		return fmt.Errorf("error preparing quote item insert: %w", err)
 	}
 	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
-		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
+		if _, err := itemStmt.ExecContext(ctx, quoteID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, item.Description, item.Link); err != nil {
 			return fmt.Errorf("error inserting quote item: %w", err)
 		}
 	}
@@ -120,14 +120,14 @@ func insertQuoteVersionSnapshotTx(ctx context.Context, tx *sql.Tx, quoteID int64
 	}
 
 	itemStmt, err := tx.PrepareContext(ctx,
-		"INSERT INTO quote_version_items(quote_version_id, name, value, quantity, markup, comments, gwarancja) VALUES (?, ?, ?, ?, ?, ?, ?)")
+		"INSERT INTO quote_version_items(quote_version_id, name, value, quantity, markup, comments, gwarancja, description, link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
 	if err != nil {
 		return fmt.Errorf("error preparing quote version item insert: %w", err)
 	}
 	defer func() { _ = itemStmt.Close() }()
 
 	for _, item := range items {
-		if _, err := itemStmt.ExecContext(ctx, versionID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja); err != nil {
+		if _, err := itemStmt.ExecContext(ctx, versionID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, item.Description, item.Link); err != nil {
 			return fmt.Errorf("error inserting quote version item: %w", err)
 		}
 	}
@@ -355,7 +355,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		"SELECT name, value, quantity, markup, comments, gwarancja FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
+		"SELECT name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
 	if err != nil {
 		return "", fmt.Errorf("error querying quote items: %w", err)
 	}
@@ -363,7 +363,7 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	var items []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
-		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			_ = rows.Close()
 			return "", fmt.Errorf("error scanning quote item: %w", err)
 		}
@@ -381,12 +381,12 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 
 	if len(items) > 0 {
 		insertStmt, err := tx.PrepareContext(ctx,
-			"INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+			"INSERT INTO records(user_id, name, value, quantity, markup, comments, gwarancja, description, link, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
 		if err != nil {
 			return "", fmt.Errorf("error preparing draft insert: %w", err)
 		}
 		for idx, item := range items {
-			if _, err := insertStmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, idx+1); err != nil {
+			if _, err := insertStmt.ExecContext(ctx, userID, item.Name, item.Value, item.Quantity, item.Markup, item.Comments, item.Gwarancja, item.Description, item.Link, idx+1); err != nil {
 				_ = insertStmt.Close()
 				return "", fmt.Errorf("error inserting draft record: %w", err)
 			}
@@ -582,7 +582,7 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	v.ClientID = nullInt64Ptr(cid)
 
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, name, value, quantity, markup, comments, gwarancja FROM quote_version_items WHERE quote_version_id = ? ORDER BY id ASC",
+		"SELECT id, name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM quote_version_items WHERE quote_version_id = ? ORDER BY id ASC",
 		v.ID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error querying quote version items: %w", err)
@@ -592,7 +592,7 @@ func (s *SQLiteRecordStore) GetQuoteVersionItems(ctx context.Context, quoteID in
 	var items []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
-		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			return nil, nil, fmt.Errorf("error scanning quote version item: %w", err)
 		}
 		items = append(items, rec)
@@ -628,7 +628,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		"SELECT name, value, quantity, markup, comments, gwarancja FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
+		"SELECT name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
 	if err != nil {
 		return 0, fmt.Errorf("error querying quote items: %w", err)
 	}
@@ -636,7 +636,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	var items []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
-		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning quote item row", slog.Any("error", err))
 			continue
 		}
@@ -749,7 +749,7 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 	}
 
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, name, value, quantity, markup, comments, gwarancja FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
+		"SELECT id, name, value, quantity, markup, comments, gwarancja, COALESCE(description, ''), COALESCE(link, '') FROM quote_items WHERE quote_id = ? ORDER BY id ASC", quoteID)
 	if err != nil {
 		return nil, fmt.Errorf("error querying quote items: %w", err)
 	}
@@ -758,7 +758,7 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 	var records []model.DBRecord
 	for rows.Next() {
 		var rec model.DBRecord
-		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote item row", slog.Any("error", err))
 			continue
 		}
@@ -769,7 +769,7 @@ func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, user
 
 func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID int) (map[int][]model.DBRecord, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT qi.quote_id, qi.id, qi.name, qi.value, qi.quantity, qi.markup, qi.comments, qi.gwarancja
+		`SELECT qi.quote_id, qi.id, qi.name, qi.value, qi.quantity, qi.markup, qi.comments, qi.gwarancja, COALESCE(qi.description, ''), COALESCE(qi.link, '')
 		FROM quote_items qi
 		INNER JOIN quotes q ON q.id = qi.quote_id
 		WHERE q.user_id = ?
@@ -783,7 +783,7 @@ func (s *SQLiteRecordStore) GetAllQuoteItemsByUser(ctx context.Context, userID i
 	for rows.Next() {
 		var quoteID int
 		var rec model.DBRecord
-		if err := rows.Scan(&quoteID, &rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja); err != nil {
+		if err := rows.Scan(&quoteID, &rec.ID, &rec.Name, &rec.Value, &rec.Quantity, &rec.Markup, &rec.Comments, &rec.Gwarancja, &rec.Description, &rec.Link); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote item row", slog.Any("error", err))
 			continue
 		}

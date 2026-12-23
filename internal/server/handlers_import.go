@@ -103,12 +103,14 @@ type importConfirmPayload struct {
 	Sheet        string `json:"sheet"`
 	ReplaceDraft bool   `json:"replace_draft"`
 	Items        []struct {
-		Name      string  `json:"name"`
-		ValueNet  float64 `json:"value_net"`
-		Quantity  int     `json:"quantity"`
-		Markup    float64 `json:"markup"`
-		Gwarancja string  `json:"gwarancja"`
-		Comments  string  `json:"comments"`
+		Name        string  `json:"name"`
+		Description string  `json:"description"`
+		ValueNet    float64 `json:"value_net"`
+		Quantity    int     `json:"quantity"`
+		Markup      float64 `json:"markup"`
+		Gwarancja   string  `json:"gwarancja"`
+		Link        string  `json:"link"`
+		Comments    string  `json:"comments"`
 	} `json:"items"`
 }
 
@@ -167,16 +169,25 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 			})
 			return
 		}
+		link, err := model.NormalizeItemLink(it.Link)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": loc.Tf("import.error_invalid_item_link", name),
+			})
+			return
+		}
 
 		valueRounded := math.Round(it.ValueNet*100) / 100
 		markupRounded := math.Round(it.Markup*100) / 100
 		batch = append(batch, store.BatchRecordInput{
-			Name:      name,
-			Value:     fmt.Sprintf("%.2f", valueRounded),
-			Quantity:  it.Quantity,
-			Markup:    fmt.Sprintf("%.2f", markupRounded),
-			Gwarancja: importer.SanitizeField(it.Gwarancja, 120),
-			Comments:  importer.SanitizeField(it.Comments, 2000),
+			Name:        name,
+			Description: model.NormalizeItemDescription(it.Description),
+			Value:       fmt.Sprintf("%.2f", valueRounded),
+			Quantity:    it.Quantity,
+			Markup:      fmt.Sprintf("%.2f", markupRounded),
+			Gwarancja:   importer.SanitizeField(it.Gwarancja, 120),
+			Link:        link,
+			Comments:    importer.SanitizeField(it.Comments, 2000),
 		})
 	}
 

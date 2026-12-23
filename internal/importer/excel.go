@@ -32,10 +32,12 @@ func resolveLocalizer(loc *i18n.Localizer) *i18n.Localizer {
 type ImportedItem struct {
 	RowNumber         int     `json:"row_number"`
 	Name              string  `json:"name"`
+	Description       string  `json:"description"`
 	ValueNet          float64 `json:"value_net"`
 	Quantity          int     `json:"quantity"`
 	Markup            float64 `json:"markup"`
 	Gwarancja         string  `json:"gwarancja"`
+	Link              string  `json:"link"`
 	Comments          string  `json:"comments"`
 	UnitNetWithMarkup float64 `json:"unit_net_with_markup"`
 	LineTotalNet      float64 `json:"line_total_net"`
@@ -702,8 +704,9 @@ func extractKalkulatorItems(
 
 		condition := cleanExcelText(rowCell(fmtRows, r, cols.condition))
 		warranty := cleanExcelText(rowCell(fmtRows, r, cols.warranty))
-		link := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
-		comments := buildComments(loc, category, condition, link, "")
+		rawLink := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
+		link, commentLink := splitNormalizedLink(rawLink)
+		comments := buildComments(loc, category, condition, commentLink, "")
 
 		item := ImportedItem{
 			RowNumber: r + 1,
@@ -712,6 +715,7 @@ func extractKalkulatorItems(
 			Quantity:  qty,
 			Markup:    finalMarkup,
 			Gwarancja: warranty,
+			Link:      link,
 			Comments:  comments,
 		}
 		computePreviewTotals(&item, vatRatePct)
@@ -721,23 +725,34 @@ func extractKalkulatorItems(
 	return items, skipped
 }
 
+func splitNormalizedLink(raw string) (normalizedLink string, commentFallback string) {
+	if raw == "" {
+		return "", ""
+	}
+	if norm, err := model.NormalizeItemLink(raw); err == nil && norm != "" {
+		return norm, ""
+	}
+	return "", raw
+}
+
 type tableCols struct {
-	name       int
-	netPrice   int
-	grossPrice int
-	quantity   int
-	markup     int
-	discount   int
-	warranty   int
-	comments   int
-	category   int
-	condition  int
-	link       int
+	name        int
+	description int
+	netPrice    int
+	grossPrice  int
+	quantity    int
+	markup      int
+	discount    int
+	warranty    int
+	comments    int
+	category    int
+	condition   int
+	link        int
 }
 
 func newTableCols() tableCols {
 	return tableCols{
-		name: -1, netPrice: -1, grossPrice: -1, quantity: -1,
+		name: -1, description: -1, netPrice: -1, grossPrice: -1, quantity: -1,
 		markup: -1, discount: -1, warranty: -1, comments: -1,
 		category: -1, condition: -1, link: -1,
 	}
@@ -762,7 +777,15 @@ func detectTableLayout(rows [][]string) (tableCols, int, bool) {
 			}
 
 			switch {
-			case h == "nazwa" || strings.HasPrefix(h, "nazwa ") || h == "produkt" || h == "towar" || h == "usługa" || h == "usluga" || h == "opis" || h == "name" || h == "item" || strings.HasPrefix(h, "item ") || h == "product" || h == "product name" || h == "service" || h == "description":
+			case h == "nazwa" || strings.HasPrefix(h, "nazwa ") || h == "produkt" || h == "towar" || h == "usługa" || h == "usluga" || h == "name" || h == "item" || strings.HasPrefix(h, "item name") || h == "product" || h == "product name" || h == "service":
+				if cols.name == -1 {
+					cols.name = c
+				}
+			case h == "opis" || h == "opis pozycji" || h == "opis produktu" || h == "description" || h == "item description":
+				if cols.description == -1 {
+					cols.description = c
+				}
+			case strings.HasPrefix(h, "item "):
 				if cols.name == -1 {
 					cols.name = c
 				}
@@ -823,6 +846,10 @@ func detectTableLayout(rows [][]string) (tableCols, int, bool) {
 			}
 		}
 
+		if cols.name == -1 && cols.description >= 0 {
+			cols.name = cols.description
+			cols.description = -1
+		}
 		if cols.netPrice == -1 && genericPriceCol >= 0 {
 			cols.netPrice = genericPriceCol
 		}
@@ -942,20 +969,24 @@ func extractTableItems(
 			continue
 		}
 
+		description := model.NormalizeItemDescription(cleanExcelText(rowCell(fmtRows, r, cols.description)))
 		condition := cleanExcelText(rowCell(fmtRows, r, cols.condition))
 		warranty := cleanExcelText(rowCell(fmtRows, r, cols.warranty))
-		link := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
+		rawLink := cellHyperlinkOrText(f, sheetName, fmtRows, r, cols.link)
+		link, commentLink := splitNormalizedLink(rawLink)
 		commentText := cleanExcelText(rowCell(fmtRows, r, cols.comments))
-		comments := buildComments(loc, category, condition, link, commentText)
+		comments := buildComments(loc, category, condition, commentLink, commentText)
 
 		item := ImportedItem{
-			RowNumber: r + 1,
-			Name:      name,
-			ValueNet:  valueNet,
-			Quantity:  qty,
-			Markup:    markupPct,
-			Gwarancja: warranty,
-			Comments:  comments,
+			RowNumber:   r + 1,
+			Name:        name,
+			Description: description,
+			ValueNet:    valueNet,
+			Quantity:    qty,
+			Markup:      markupPct,
+			Gwarancja:   warranty,
+			Link:        link,
+			Comments:    comments,
 		}
 		computePreviewTotals(&item, vatRatePct)
 		items = append(items, item)
@@ -977,11 +1008,13 @@ func GenerateTemplateForLocale(loc *i18n.Localizer) ([]byte, error) {
 
 	headers := []string{
 		loc.T("import.template_col_name"),
+		loc.T("import.template_col_description"),
 		loc.T("import.template_col_net"),
 		loc.T("import.template_col_gross"),
 		loc.T("import.template_col_qty"),
 		loc.T("import.template_col_markup"),
 		loc.T("import.template_col_warranty"),
+		loc.T("import.template_col_link"),
 		loc.T("import.template_col_comments"),
 	}
 	for i, h := range headers {
@@ -994,20 +1027,22 @@ func GenerateTemplateForLocale(loc *i18n.Localizer) ([]byte, error) {
 		Fill: excelize.Fill{Type: "pattern", Color: []string{"#007BFF"}, Pattern: 1},
 	})
 	if err == nil {
-		_ = f.SetCellStyle(sheet, "A1", "G1", headerStyle)
+		_ = f.SetCellStyle(sheet, "A1", "I1", headerStyle)
 	}
 
 	// Example row
 	_ = f.SetCellValue(sheet, "A2", loc.T("import.template_sample_name"))
-	_ = f.SetCellValue(sheet, "B2", 12500.00)
-	_ = f.SetCellValue(sheet, "C2", "")
-	_ = f.SetCellValue(sheet, "D2", 1)
-	_ = f.SetCellValue(sheet, "E2", 10.0)
-	_ = f.SetCellValue(sheet, "F2", loc.T("import.template_sample_warranty"))
-	_ = f.SetCellValue(sheet, "G2", loc.T("import.template_sample_comments"))
+	_ = f.SetCellValue(sheet, "B2", loc.T("import.template_sample_description"))
+	_ = f.SetCellValue(sheet, "C2", 12500.00)
+	_ = f.SetCellValue(sheet, "D2", "")
+	_ = f.SetCellValue(sheet, "E2", 1)
+	_ = f.SetCellValue(sheet, "F2", 10.0)
+	_ = f.SetCellValue(sheet, "G2", loc.T("import.template_sample_warranty"))
+	_ = f.SetCellValue(sheet, "H2", loc.T("import.template_sample_link"))
+	_ = f.SetCellValue(sheet, "I2", loc.T("import.template_sample_comments"))
 
 	widths := map[string]float64{
-		"A": 32, "B": 15, "C": 15, "D": 10, "E": 12, "F": 14, "G": 30,
+		"A": 28, "B": 40, "C": 14, "D": 14, "E": 10, "F": 12, "G": 14, "H": 28, "I": 28,
 	}
 	for col, w := range widths {
 		_ = f.SetColWidth(sheet, col, col, w)

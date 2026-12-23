@@ -175,3 +175,111 @@ func TestIsValidSharePermission(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeItemLink(t *testing.T) {
+	valid := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"   ", ""},
+		{"https://www.x-kom.pl/p/123456-serwer.html?ref=abc", "https://www.x-kom.pl/p/123456-serwer.html?ref=abc"},
+		{"HTTP://Example.COM/item", "http://Example.COM/item"},
+		{"www.x-kom.pl/p/1", "https://www.x-kom.pl/p/1"},
+		{"allegro.pl/oferta/123", "https://allegro.pl/oferta/123"},
+		{"localhost:8080/items/1", "https://localhost:8080/items/1"},
+		{"shop.local:8443/item?a=1", "https://shop.local:8443/item?a=1"},
+		{"http://127.0.0.1:9000/catalog", "http://127.0.0.1:9000/catalog"},
+		{"https://example.com/path/with:colon", "https://example.com/path/with:colon"},
+	}
+	for _, tc := range valid {
+		got, err := NormalizeItemLink(tc.in)
+		if err != nil {
+			t.Errorf("NormalizeItemLink(%q) unexpected error: %v", tc.in, err)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("NormalizeItemLink(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	invalid := []string{
+		"javascript:alert(1)",
+		"JaVaScRiPt:alert(1)",
+		"data:text/html,<script>alert(1)</script>",
+		"vbscript:msgbox(1)",
+		"mailto:test@example.com",
+		"file:///etc/passwd",
+		"ftp://example.com/file",
+		"https://example.com/a b",
+		"https://example.com/\nfoo",
+		"https://example.com/\tfoo",
+		"not-a-host",
+		"https://.example.com",
+		"https://example..com",
+		"https://example.com.",
+		"https://",
+		"https://" + string(make([]byte, MaxItemLinkLength)),
+	}
+	for _, in := range invalid {
+		if got, err := NormalizeItemLink(in); err == nil {
+			t.Errorf("NormalizeItemLink(%q) = %q, want error", in, got)
+		}
+	}
+}
+
+func TestSafeItemLinkAndLabel(t *testing.T) {
+	if got := SafeItemLink("javascript:alert(1)"); got != "" {
+		t.Errorf("SafeItemLink(javascript) = %q, want empty", got)
+	}
+	if got := SafeItemLink("x-kom.pl/p/123"); got != "https://x-kom.pl/p/123" {
+		t.Errorf("SafeItemLink(bare) = %q", got)
+	}
+	if got := ItemLinkLabel("https://www.x-kom.pl/p/123456-serwer.html?ref=abc"); got != "x-kom.pl/p/123456-serwer.html" {
+		t.Errorf("ItemLinkLabel(with query) = %q", got)
+	}
+	if got := ItemLinkLabel("https://www.example.com/"); got != "example.com" {
+		t.Errorf("ItemLinkLabel(root) = %q, want example.com", got)
+	}
+	if got := ItemLinkLabel(""); got != "" {
+		t.Errorf("ItemLinkLabel(empty) = %q, want empty", got)
+	}
+	if got := ItemLinkLabel("not-a-url"); got != "not-a-url" {
+		t.Errorf("ItemLinkLabel(fallback) = %q", got)
+	}
+}
+
+func TestNormalizeItemDescription(t *testing.T) {
+	got := NormalizeItemDescription("  Linia 1\r\nLinia 2\rLinia 3  ")
+	want := "Linia 1\nLinia 2\nLinia 3"
+	if got != want {
+		t.Errorf("NormalizeItemDescription = %q, want %q", got, want)
+	}
+
+	long := make([]rune, MaxItemDescriptionLength+50)
+	for i := range long {
+		long[i] = 'ą'
+	}
+	clamped := NormalizeItemDescription(string(long))
+	if len([]rune(clamped)) != MaxItemDescriptionLength {
+		t.Errorf("clamped rune count = %d, want %d", len([]rune(clamped)), MaxItemDescriptionLength)
+	}
+}
+
+func TestDBRecordsToDisplayRecords_CopiesDescriptionAndLink(t *testing.T) {
+	in := []DBRecord{
+		{
+			ID:          1,
+			Name:        "Serwer",
+			Value:       "100.00",
+			Quantity:    1,
+			Markup:      "0.00",
+			Description: "Specyfikacja techniczna",
+			Link:        "https://x-kom.pl/p/1",
+		},
+	}
+	got, _ := DBRecordsToDisplayRecords(t.Context(), nil, in, 23.0)
+	if len(got) != 1 || got[0].Description != "Specyfikacja techniczna" || got[0].Link != "https://x-kom.pl/p/1" {
+		t.Errorf("unexpected DisplayRecord: %+v", got)
+	}
+}

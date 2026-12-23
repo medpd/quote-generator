@@ -403,3 +403,83 @@ func TestSaveNewQuoteVersionTx_PreservesIDAndHistory(t *testing.T) {
 		t.Errorf("v2 items mismatch: items=%+v err=%v", gotV2Items, err)
 	}
 }
+
+func TestQuoteItemDescriptionAndLinkLifecycle(t *testing.T) {
+	store := newTestDB(t)
+	ctx := context.Background()
+
+	u := seedUser(t, store, "dl@test.com", "pass", false)
+	if _, err := store.Create(ctx, u.ID, "Serwer", "1000.00", 1, "10.00", "wew", "36 mies.", "Opis v1\nLinia 2", "https://x-kom.pl/p/1"); err != nil {
+		t.Fatalf("Create draft: %v", err)
+	}
+	draftItems, err := store.GetAll(ctx, u.ID)
+	if err != nil || len(draftItems) != 1 {
+		t.Fatalf("GetAll draft: len=%d err=%v", len(draftItems), err)
+	}
+
+	qid, err := store.SaveQuoteFromDraftTx(ctx, QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Oferta Opis Link",
+		QuoteNumber: "QN-DL-1",
+		Client:      model.ClientSnapshot{CompanyName: "Klient"},
+		VATRate:     23,
+		TotalValue:  1100,
+		TotalVAT:    1353,
+		TotalMarkup: 100,
+		Items:       draftItems,
+	})
+	if err != nil {
+		t.Fatalf("SaveQuoteFromDraftTx: %v", err)
+	}
+
+	items, err := store.GetQuoteItems(ctx, int(qid), u.ID)
+	if err != nil || len(items) != 1 || items[0].Description != "Opis v1\nLinia 2" || items[0].Link != "https://x-kom.pl/p/1" {
+		t.Fatalf("GetQuoteItems mismatch: %+v err=%v", items, err)
+	}
+
+	if _, err := store.LoadQuoteToDraftTx(ctx, int(qid), u.ID); err != nil {
+		t.Fatalf("LoadQuoteToDraftTx: %v", err)
+	}
+	loaded, err := store.GetAll(ctx, u.ID)
+	if err != nil || len(loaded) != 1 || loaded[0].Description != "Opis v1\nLinia 2" || loaded[0].Link != "https://x-kom.pl/p/1" {
+		t.Fatalf("loaded draft mismatch: %+v err=%v", loaded, err)
+	}
+
+	loaded[0].Description = "Opis v2"
+	loaded[0].Link = "https://morele.net/p/2"
+	if ver, err := store.SaveNewQuoteVersionTx(ctx, int(qid), QuoteSaveInput{
+		UserID:      u.ID,
+		Name:        "Oferta Opis Link",
+		Client:      model.ClientSnapshot{CompanyName: "Klient"},
+		VATRate:     23,
+		TotalValue:  1100,
+		TotalVAT:    1353,
+		TotalMarkup: 100,
+		Items:       loaded,
+	}); err != nil || ver != 2 {
+		t.Fatalf("SaveNewQuoteVersionTx: ver=%d err=%v", ver, err)
+	}
+
+	_, v1Items, err := store.GetQuoteVersionItems(ctx, int(qid), 1, u.ID)
+	if err != nil || v1Items[0].Description != "Opis v1\nLinia 2" || v1Items[0].Link != "https://x-kom.pl/p/1" {
+		t.Errorf("v1 snapshot mismatch: %+v err=%v", v1Items, err)
+	}
+	_, v2Items, err := store.GetQuoteVersionItems(ctx, int(qid), 2, u.ID)
+	if err != nil || v2Items[0].Description != "Opis v2" || v2Items[0].Link != "https://morele.net/p/2" {
+		t.Errorf("v2 snapshot mismatch: %+v err=%v", v2Items, err)
+	}
+
+	copyID, err := store.CopyQuote(ctx, int(qid), u.ID)
+	if err != nil {
+		t.Fatalf("CopyQuote: %v", err)
+	}
+	copied, err := store.GetQuoteItems(ctx, int(copyID), u.ID)
+	if err != nil || len(copied) != 1 || copied[0].Description != "Opis v2" || copied[0].Link != "https://morele.net/p/2" {
+		t.Errorf("copied quote items mismatch: %+v err=%v", copied, err)
+	}
+
+	byUser, err := store.GetAllQuoteItemsByUser(ctx, u.ID)
+	if err != nil || len(byUser[int(copyID)]) != 1 || byUser[int(copyID)][0].Link != "https://morele.net/p/2" {
+		t.Errorf("GetAllQuoteItemsByUser mismatch: %+v err=%v", byUser[int(copyID)], err)
+	}
+}

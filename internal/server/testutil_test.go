@@ -72,7 +72,7 @@ func seedUser(t *testing.T, s *store.SQLiteRecordStore, email, password string, 
 
 func seedRecord(t *testing.T, s *store.SQLiteRecordStore, userID int, name, value string, quantity int, markup string) int64 {
 	t.Helper()
-	id, err := s.Create(context.Background(), userID, name, value, quantity, markup, "", "")
+	id, err := s.Create(context.Background(), userID, name, value, quantity, markup, "", "", "", "")
 	if err != nil {
 		t.Fatalf("seed record: %v", err)
 	}

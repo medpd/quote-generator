@@ -246,8 +246,14 @@ func TestParseExcelWorkbook_KalkulatorVariants(t *testing.T) {
 	if it1.Gwarancja != "60 mies." {
 		t.Errorf("item 1 Gwarancja = %q, want '60 mies.'", it1.Gwarancja)
 	}
-	if !strings.Contains(it1.Comments, "Rodzaj: Dysk SSD") || !strings.Contains(it1.Comments, "Stan: Nowy") || !strings.Contains(it1.Comments, "https://example.com/ssd") {
+	if !strings.Contains(it1.Comments, "Rodzaj: Dysk SSD") || !strings.Contains(it1.Comments, "Stan: Nowy") {
 		t.Errorf("item 1 Comments = %q, missing metadata", it1.Comments)
+	}
+	if strings.Contains(it1.Comments, "https://example.com/ssd") {
+		t.Errorf("item 1 Comments should not duplicate normalized link: %q", it1.Comments)
+	}
+	if it1.Link != "https://example.com/ssd" {
+		t.Errorf("item 1 Link = %q, want https://example.com/ssd", it1.Link)
 	}
 
 	// Check item 2 (fixed price + manual buy price -> 400 net, 25% markup)
@@ -278,6 +284,9 @@ func TestGenerateExcelTemplate_RoundTrip(t *testing.T) {
 	it := preview.Sheets[0].Items[0]
 	if !approxEqual(it.ValueNet, 12500.00) || !approxEqual(it.Markup, 10.00) || it.Quantity != 1 {
 		t.Errorf("unexpected template item: %+v", it)
+	}
+	if it.Description == "" || it.Link != "https://www.x-kom.pl/" {
+		t.Errorf("expected template Description and Link, got %+v", it)
 	}
 }
 
@@ -311,6 +320,9 @@ func TestGenerateExcelTemplateForLocale_EnglishRoundTrip(t *testing.T) {
 	it := preview.Sheets[0].Items[0]
 	if it.Name != "Sample 2U Server" || !approxEqual(it.ValueNet, 12500.00) || it.Gwarancja != "36 months" {
 		t.Errorf("unexpected English template item: %+v", it)
+	}
+	if it.Description == "" || it.Link != "https://example.com/" {
+		t.Errorf("unexpected English template description/link: %+v", it)
 	}
 
 	// Verify localized skipped reasons and that "Ethernet" does not falsely match "net".
@@ -347,5 +359,61 @@ func TestGenerateExcelTemplateForLocale_EnglishRoundTrip(t *testing.T) {
 	}
 	if len(sp.Skipped) != 1 || sp.Skipped[0].Reason != "missing positive price" {
 		t.Errorf("expected English skipped reason, got %+v", sp.Skipped)
+	}
+}
+
+func TestParseExcelWorkbook_TableDescriptionAndLink_AndOpisOnlyFallback(t *testing.T) {
+	f := excelize.NewFile()
+	defer func() { _ = f.Close() }()
+
+	// Sheet 1: Name + Description + Link + non-URL fallback
+	_ = f.SetSheetName(f.GetSheetName(0), "Tabela")
+	_ = f.SetCellValue("Tabela", "A1", "Nazwa")
+	_ = f.SetCellValue("Tabela", "B1", "Opis")
+	_ = f.SetCellValue("Tabela", "C1", "Cena netto")
+	_ = f.SetCellValue("Tabela", "D1", "Link")
+	_ = f.SetCellValue("Tabela", "A2", "Serwer Dell")
+	_ = f.SetCellValue("Tabela", "B2", "CPU Xeon\n64 GB RAM")
+	_ = f.SetCellValue("Tabela", "C2", 9000)
+	_ = f.SetCellValue("Tabela", "D2", "www.x-kom.pl/p/123")
+	_ = f.SetCellValue("Tabela", "A3", "Switch")
+	_ = f.SetCellValue("Tabela", "B3", "48 portów PoE+")
+	_ = f.SetCellValue("Tabela", "C3", 1200)
+	_ = f.SetCellValue("Tabela", "D3", "cennik PDF od dystrybutora")
+
+	// Sheet 2: Backward compatibility when only "Opis" column exists (acts as Name)
+	_, _ = f.NewSheet("TylkoOpis")
+	_ = f.SetCellValue("TylkoOpis", "A1", "Opis")
+	_ = f.SetCellValue("TylkoOpis", "B1", "Cena netto")
+	_ = f.SetCellValue("TylkoOpis", "A2", "Usługa wdrożenia")
+	_ = f.SetCellValue("TylkoOpis", "B2", 2500)
+
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		t.Fatalf("WriteToBuffer: %v", err)
+	}
+	preview, err := ParseWorkbookForLocale(buf.Bytes(), "tabela.xlsx", 23.0, nil)
+	if err != nil {
+		t.Fatalf("ParseWorkbookForLocale: %v", err)
+	}
+	byName := make(map[string]SheetImportPreview)
+	for _, s := range preview.Sheets {
+		byName[s.Name] = s
+	}
+
+	tab := byName["Tabela"]
+	if len(tab.Items) != 2 {
+		t.Fatalf("expected 2 items in Tabela, got %+v", tab.Items)
+	}
+	if tab.Items[0].Name != "Serwer Dell" || tab.Items[0].Description != "CPU Xeon\n64 GB RAM" || tab.Items[0].Link != "https://www.x-kom.pl/p/123" || tab.Items[0].Comments != "" {
+		t.Errorf("unexpected row 1: %+v", tab.Items[0])
+	}
+	if tab.Items[1].Link != "" || !strings.Contains(tab.Items[1].Comments, "cennik PDF od dystrybutora") {
+		t.Errorf("expected non-URL link text kept in Comments, got %+v", tab.Items[1])
+	}
+
+	only := byName["TylkoOpis"]
+	if len(only.Items) != 1 || only.Items[0].Name != "Usługa wdrożenia" || only.Items[0].Description != "" {
+		t.Errorf("expected Opis-only sheet to promote Opis to Name, got %+v", only.Items)
 	}
 }

@@ -45,3 +45,31 @@ tr.drop-above > td {
 tr.drop-below > td {
   box-shadow: inset 0 -2px 0 0 #007bff;
 }
+
+.auto-grow-textarea {
+  field-sizing: content;
+  height: auto;
+  min-block-size: 2.5lh;
+  max-block-size: 10lh;
+}
+
+.item-link-input:user-invalid,
+.item-link-input[aria-invalid="true"] {
+  border-color: #dc3545;
+  background-color: #fef2f2;
+}
+
+.dark .item-link-input:user-invalid,
+.dark .item-link-input[aria-invalid="true"] {
+  border-color: #f87171;
+  background-color: rgba(127, 29, 29, 0.25);
+}
+
+.item-link-error {
+  display: none;
+}
+
+.item-link-input:user-invalid + .item-link-error,
+.item-link-input[aria-invalid="true"] + .item-link-error {
+  display: block;
+}

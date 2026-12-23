@@ -28,6 +28,8 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
         "markup" TEXT NOT NULL DEFAULT '0.0',
         "comments" TEXT,
         "gwarancja" TEXT DEFAULT '',
+        "description" TEXT NOT NULL DEFAULT '',
+        "link" TEXT NOT NULL DEFAULT '',
         "position" INTEGER NOT NULL DEFAULT 0,
 		FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
     );`
@@ -65,6 +67,8 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
         "markup" TEXT NOT NULL DEFAULT '0.0',
         "comments" TEXT,
         "gwarancja" TEXT DEFAULT '',
+        "description" TEXT NOT NULL DEFAULT '',
+        "link" TEXT NOT NULL DEFAULT '',
         FOREIGN KEY (quote_id) REFERENCES quotes (id) ON DELETE CASCADE
     );`
 
@@ -92,6 +96,8 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		"markup" TEXT NOT NULL DEFAULT '0.0',
 		"comments" TEXT,
 		"gwarancja" TEXT DEFAULT '',
+		"description" TEXT NOT NULL DEFAULT '',
+		"link" TEXT NOT NULL DEFAULT '',
 		FOREIGN KEY (quote_version_id) REFERENCES quote_versions (id) ON DELETE CASCADE
 	);`
 

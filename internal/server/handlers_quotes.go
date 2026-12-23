@@ -496,6 +496,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 		loc.T("csv.total_net"), loc.T("csv.total_gross"), loc.T("csv.total_markup"),
 		loc.T("csv.item_id"), loc.T("csv.item_name"), loc.T("csv.unit_net"), loc.T("csv.quantity"), loc.T("csv.markup_pct"), loc.T("csv.comments"), loc.T("csv.warranty"), loc.T("csv.status"), loc.T("csv.version"), loc.T("csv.vat_rate_pct"),
 		loc.T("csv.client_vat_id"), loc.T("csv.client_address"), loc.T("csv.client_contact_name"), loc.T("csv.client_email"), loc.T("csv.client_phone"),
+		loc.T("csv.description"), loc.T("csv.link"),
 	}
 	if err := writer.Write(header); err != nil {
 		app.logger.ErrorContext(ctx, "Failed to write CSV header", slog.Any("error", err))
@@ -524,6 +525,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 				loc.InputNumber(q.TotalMarkup),
 				"", "", "", "", "", "", "", statusStr, versionStr, vatRateStr,
 				sanitizeCSVCell(q.ClientVatID), sanitizeCSVCell(q.ClientAddress), sanitizeCSVCell(q.ClientContactName), sanitizeCSVCell(q.ClientEmail), sanitizeCSVCell(q.ClientPhone),
+				"", "",
 			}
 			if err := writer.Write(row); err != nil {
 				app.logger.ErrorContext(ctx, "Failed to write CSV row", slog.Int("quoteID", q.ID), slog.Any("error", err))
@@ -540,6 +542,7 @@ func (app *Application) exportQuotesCSVHandler(w http.ResponseWriter, r *http.Re
 				strconv.Itoa(item.ID), sanitizeCSVCell(item.Name), formatStoredDecimal(item.Value),
 				strconv.Itoa(item.Quantity), formatStoredDecimal(item.Markup), sanitizeCSVCell(item.Comments), sanitizeCSVCell(item.Gwarancja), statusStr, versionStr, vatRateStr,
 				sanitizeCSVCell(q.ClientVatID), sanitizeCSVCell(q.ClientAddress), sanitizeCSVCell(q.ClientContactName), sanitizeCSVCell(q.ClientEmail), sanitizeCSVCell(q.ClientPhone),
+				sanitizeCSVCell(item.Description), sanitizeCSVCell(item.Link),
 			}
 			if err := writer.Write(row); err != nil {
 				app.logger.ErrorContext(ctx, "Failed to write CSV row", slog.Int("quoteID", q.ID), slog.Any("error", err))

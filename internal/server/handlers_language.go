@@ -93,6 +93,7 @@ func editorJSConfig(loc *i18n.Localizer) map[string]any {
 		"importSheetCount":       loc.T("js.import_sheet_count"),
 		"importSuccess":          loc.T("js.import_success"),
 		"importDefaultFile":      loc.T("js.import_default_file"),
+		"invalidLink":            loc.T("js.invalid_link"),
 	}
 	return cfg
 }

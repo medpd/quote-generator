@@ -822,3 +822,103 @@ func TestRender_HideSubject(t *testing.T) {
 		t.Errorf("expected Dotyczy line and quote name omitted when HideSubject=true:\n%s", hiddenText)
 	}
 }
+
+func TestRender_DescriptionShownAndInternalLinkCommentsHidden(t *testing.T) {
+	items := []model.DisplayRecord{
+		{
+			ID:          1,
+			Name:        "Serwer Dell PowerEdge R750",
+			Value:       14500.00,
+			Quantity:    1,
+			Markup:      10.0,
+			VATRate:     23.0,
+			Gwarancja:   "36 mies.",
+			Description: "2x Xeon Silver 4314, 64 GB DDR4 ECC\n2x 960 GB SSD NVMe w konfiguracji RAID 1",
+			Link:        "https://secret-supplier.example/internal-sku-9999",
+			Comments:    "TAJNA MARZA DOSTAWCY ABC",
+		},
+		{
+			ID:       2,
+			Name:     "Szafa rack 19 cali 24U",
+			Value:    2100.00,
+			Quantity: 1,
+			VATRate:  23.0,
+			Link:     "https://allegro.pl/oferta/tajny-link-123456",
+		},
+	}
+	totals := model.Totals{
+		SumTotalValue:           16600.00,
+		SumTotalMarkup:          1450.00,
+		SumTotalValueWithMarkup: 18050.00,
+		SumVAT:                  4151.50,
+		SumTotalValueWithVAT:    22201.50,
+	}
+
+	for _, layout := range []Layout{LayoutModern, LayoutClassic} {
+		for _, lang := range []string{"pl", "en"} {
+			t.Run(string(layout)+"_"+lang, func(t *testing.T) {
+				pdfBytes, err := Render(Document{
+					Layout:     layout,
+					Localizer:  i18n.Default().Localizer(lang, time.UTC),
+					Quote:      sampleQuote(55, 1, 23.0),
+					Items:      items,
+					Totals:     totals,
+					VATRatePct: 23.0,
+					Seller:     sampleSeller(),
+				})
+				if err != nil {
+					t.Fatalf("Render failed: %v", err)
+				}
+				assertValidPDF(t, pdfBytes)
+				text := extractPDFText(t, pdfBytes)
+				for _, want := range []string{"Serwer Dell PowerEdge R750", "2x Xeon Silver 4314", "RAID 1"} {
+					if !strings.Contains(text, want) {
+						t.Errorf("PDF missing expected description text %q\n--- text ---\n%s", want, text)
+					}
+				}
+				for _, secret := range []string{"secret-supplier.example", "internal-sku-9999", "allegro.pl", "tajny-link-123456", "TAJNA MARZA"} {
+					if strings.Contains(text, secret) {
+						t.Errorf("PDF leaked internal field %q in extracted text", secret)
+					}
+					if bytes.Contains(pdfBytes, []byte(secret)) {
+						t.Errorf("PDF leaked internal field %q in raw PDF bytes", secret)
+					}
+				}
+			})
+		}
+	}
+
+	// Verify multi-page pagination when descriptions are long.
+	many := make([]model.DisplayRecord, 0, 20)
+	for i := 1; i <= 20; i++ {
+		many = append(many, model.DisplayRecord{
+			ID:          i,
+			Name:        "Pozycja rozbudowana #" + strconv.Itoa(i),
+			Value:       1000.00,
+			Quantity:    1,
+			VATRate:     23.0,
+			Gwarancja:   "24 mies.",
+			Description: "Szczegółowa specyfikacja techniczna obejmująca konfigurację sprzętową, instalację w szafie RACK oraz testy odbiorowe.\nTermin realizacji: 14 dni roboczych od złożenia zamówienia.",
+			Link:        "https://hidden.example/item/" + strconv.Itoa(i),
+		})
+	}
+	pdfBytes, err := Render(Document{
+		Layout:     LayoutModern,
+		Localizer:  i18n.Default().Localizer("pl", time.UTC),
+		Quote:      sampleQuote(56, 1, 23.0),
+		Items:      many,
+		Totals:     totals,
+		VATRatePct: 23.0,
+		Seller:     sampleSeller(),
+	})
+	if err != nil {
+		t.Fatalf("Render multi-page descriptions: %v", err)
+	}
+	assertValidPDF(t, pdfBytes)
+	if pages := countPDFPages(pdfBytes); pages < 2 {
+		t.Errorf("expected >= 2 pages for 20 items with multi-line descriptions, got %d", pages)
+	}
+	if strings.Contains(extractPDFText(t, pdfBytes), "hidden.example") {
+		t.Errorf("multi-page PDF leaked hidden link")
+	}
+}

@@ -160,6 +160,21 @@
                 text-align: left;
                 border-bottom: 1px solid var(--border-color-light);
                 color: var(--text-color-primary);
+                vertical-align: top;
+            }
+
+            .item-title {
+                font-weight: 600;
+                color: var(--text-color-primary);
+            }
+
+            .item-description {
+                margin-top: 3px;
+                font-size: 12px;
+                font-weight: 400;
+                line-height: 1.4;
+                color: var(--text-color-secondary);
+                overflow-wrap: anywhere;
             }
 
             th {
@@ -457,6 +472,12 @@
                     color: #000000 !important;
                 }
 
+                .item-description {
+                    font-size: 9px;
+                    line-height: 1.36;
+                    color: #555555 !important;
+                }
+
                 th {
                     background: #34495e !important;
                     color: #ffffff !important;
@@ -638,7 +659,10 @@
                 {{range $index, $item := .Items}}
                 <tr>
                     <td class="text-center">{{add $index 1}}</td>
-                    <td>{{$item.Name}}</td>
+                    <td>
+                        <div class="item-title">{{$item.Name}}</div>
+                        {{if $item.Description}}<div class="item-description">{{nl2br $item.Description}}</div>{{end}}
+                    </td>
                     <td class="text-center col-gwarancja">
                         {{$item.Gwarancja}}
                     </td>

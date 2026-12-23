@@ -116,14 +116,16 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 				valueF, _ := strconv.ParseFloat(dbEditRec.Value, 64)
 				markupF, _ := strconv.ParseFloat(dbEditRec.Markup, 64)
 				editRecord = &model.DisplayRecord{
-					ID:        dbEditRec.ID,
-					Name:      dbEditRec.Name,
-					Value:     valueF,
-					Quantity:  dbEditRec.Quantity,
-					Markup:    markupF,
-					VATRate:   vatRatePct,
-					Comments:  dbEditRec.Comments,
-					Gwarancja: dbEditRec.Gwarancja,
+					ID:          dbEditRec.ID,
+					Name:        dbEditRec.Name,
+					Value:       valueF,
+					Quantity:    dbEditRec.Quantity,
+					Markup:      markupF,
+					VATRate:     vatRatePct,
+					Comments:    dbEditRec.Comments,
+					Gwarancja:   dbEditRec.Gwarancja,
+					Description: dbEditRec.Description,
+					Link:        dbEditRec.Link,
 				}
 			}
 		}
@@ -212,6 +214,12 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 	quantityStr := r.FormValue("quantity")
 	comments := r.FormValue("comments")
 	gwarancja := r.FormValue("gwarancja")
+	description := model.NormalizeItemDescription(r.FormValue("description"))
+	link, err := model.NormalizeItemLink(r.FormValue("link"))
+	if err != nil {
+		redirectFlash(w, r, "error", "/new", loc.T("error.link_invalid"))
+		return
+	}
 
 	if name == "" {
 		redirectFlash(w, r, "error", "/new", loc.T("error.name_empty"))
@@ -241,7 +249,7 @@ func (app *Application) addHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = app.store.Create(ctx, user.ID, name, valueStrToStore, quantity, markupStrToStore, comments, gwarancja)
+	_, err = app.store.Create(ctx, user.ID, name, valueStrToStore, quantity, markupStrToStore, comments, gwarancja, description, link)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Error creating record", slog.Any("error", err))
 		http.Error(w, "Error creating record", http.StatusInternalServerError)
@@ -293,10 +301,17 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 	quantityStr := r.FormValue("quantity")
 	comments := r.FormValue("comments")
 	gwarancja := r.FormValue("gwarancja")
+	description := model.NormalizeItemDescription(r.FormValue("description"))
 
 	id, err := parseFormID(r, "id")
 	if err != nil {
 		redirectFlash(w, r, "error", "/new", loc.T("error.record_update_id_invalid"))
+		return
+	}
+
+	link, err := model.NormalizeItemLink(r.FormValue("link"))
+	if err != nil {
+		redirectFlash(w, r, "error", fmt.Sprintf("/new?edit=%d", id), loc.T("error.link_invalid"))
 		return
 	}
 
@@ -328,7 +343,7 @@ func (app *Application) updateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rowsAffected, err := app.store.Update(ctx, id, user.ID, name, valueStrToStore, quantity, markupStrToStore, comments, gwarancja)
+	rowsAffected, err := app.store.Update(ctx, id, user.ID, name, valueStrToStore, quantity, markupStrToStore, comments, gwarancja, description, link)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Error updating record", slog.Int("id", id), slog.Any("error", err))
 		http.Error(w, "Error updating record", http.StatusInternalServerError)

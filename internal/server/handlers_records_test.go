@@ -769,3 +769,109 @@ func TestAddAndUpdateHandler_FormattedPrices(t *testing.T) {
 		t.Errorf("/new edit form should use text input with decimal inputmode for value_gross")
 	}
 }
+
+func TestAddAndUpdateHandlers_DescriptionAndLink(t *testing.T) {
+	app, store := newTestServer(t)
+	u := seedUser(t, store, "dl_srv@test.com", "pass1234", false)
+	handler := app.routes()
+
+	// Reject javascript: URL on /add
+	badForm := url.Values{
+		"name":        {"Evil"},
+		"value_net":   {"100"},
+		"quantity":    {"1"},
+		"description": {"Opis"},
+		"link":        {"javascript:alert(1)"},
+	}
+	reqBad := httptest.NewRequest(http.MethodPost, "/add", strings.NewReader(badForm.Encode()))
+	reqBad.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	attachSession(reqBad, app, u)
+	wBad := httptest.NewRecorder()
+	handler.ServeHTTP(wBad, reqBad)
+	if wBad.Code != http.StatusSeeOther || !strings.HasPrefix(wBad.Header().Get("Location"), "/new?error=") {
+		t.Fatalf("expected error redirect for javascript link, got %d %q", wBad.Code, wBad.Header().Get("Location"))
+	}
+	if recs, _ := store.GetAll(context.Background(), u.ID); len(recs) != 0 {
+		t.Fatalf("record should not be created with invalid link")
+	}
+
+	// Add with bare domain link (normalized to https://) and multi-line description
+	okForm := url.Values{
+		"name":        {"Serwer 2U"},
+		"value_net":   {"5000"},
+		"quantity":    {"1"},
+		"markup":      {"10"},
+		"description": {"2x Xeon Silver\r\n64 GB RAM"},
+		"link":        {"www.x-kom.pl/p/12345-serwer.html"},
+		"comments":    {"Dystrybutor ABC"},
+	}
+	reqOK := httptest.NewRequest(http.MethodPost, "/add", strings.NewReader(okForm.Encode()))
+	reqOK.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	attachSession(reqOK, app, u)
+	wOK := httptest.NewRecorder()
+	handler.ServeHTTP(wOK, reqOK)
+	if wOK.Code != http.StatusSeeOther || wOK.Header().Get("Location") != "/new" {
+		t.Fatalf("POST /add got %d %q, want 303 /new", wOK.Code, wOK.Header().Get("Location"))
+	}
+
+	recs, err := store.GetAll(context.Background(), u.ID)
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("GetAll: len=%d err=%v", len(recs), err)
+	}
+	if recs[0].Description != "2x Xeon Silver\n64 GB RAM" || recs[0].Link != "https://www.x-kom.pl/p/12345-serwer.html" {
+		t.Fatalf("unexpected persisted record: %+v", recs[0])
+	}
+
+	// Verify /new renders clickable safe link and description
+	reqIdx := httptest.NewRequest(http.MethodGet, "/new", nil)
+	attachSession(reqIdx, app, u)
+	wIdx := httptest.NewRecorder()
+	handler.ServeHTTP(wIdx, reqIdx)
+	body := wIdx.Body.String()
+	if !strings.Contains(body, `href="https://www.x-kom.pl/p/12345-serwer.html" target="_blank" rel="noopener noreferrer"`) {
+		t.Errorf("/new missing clickable safe link pill")
+	}
+	if !strings.Contains(body, "x-kom.pl/p/12345-serwer.html") || !strings.Contains(body, "2x Xeon Silver") {
+		t.Errorf("/new missing link label or description")
+	}
+
+	// Reject invalid link on /update
+	badUpd := url.Values{
+		"id":        {strconv.Itoa(recs[0].ID)},
+		"name":      {"Serwer 2U"},
+		"value_net": {"5000"},
+		"quantity":  {"1"},
+		"link":      {"data:text/html,boom"},
+	}
+	reqBadUpd := httptest.NewRequest(http.MethodPost, "/update", strings.NewReader(badUpd.Encode()))
+	reqBadUpd.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	attachSession(reqBadUpd, app, u)
+	wBadUpd := httptest.NewRecorder()
+	handler.ServeHTTP(wBadUpd, reqBadUpd)
+	if wBadUpd.Code != http.StatusSeeOther || !strings.Contains(wBadUpd.Header().Get("Location"), "error=") {
+		t.Fatalf("expected error redirect on /update invalid link, got %d %q", wBadUpd.Code, wBadUpd.Header().Get("Location"))
+	}
+
+	// Update description and link cleanly
+	okUpd := url.Values{
+		"id":          {strconv.Itoa(recs[0].ID)},
+		"name":        {"Serwer 2U v2"},
+		"value_net":   {"5100"},
+		"quantity":    {"1"},
+		"description": {"Zaktualizowany opis"},
+		"link":        {"morele.net/serwer-99"},
+	}
+	reqUpd := httptest.NewRequest(http.MethodPost, "/update", strings.NewReader(okUpd.Encode()))
+	reqUpd.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	attachSession(reqUpd, app, u)
+	wUpd := httptest.NewRecorder()
+	handler.ServeHTTP(wUpd, reqUpd)
+	if wUpd.Code != http.StatusSeeOther || wUpd.Header().Get("Location") != "/new" {
+		t.Fatalf("POST /update got %d %q, want 303 /new", wUpd.Code, wUpd.Header().Get("Location"))
+	}
+
+	updated, _ := store.GetByID(context.Background(), recs[0].ID, u.ID)
+	if updated.Description != "Zaktualizowany opis" || updated.Link != "https://morele.net/serwer-99" {
+		t.Errorf("unexpected updated record: %+v", updated)
+	}
+}
