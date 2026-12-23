@@ -40,12 +40,12 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 	var totalRevenueG, totalRevenueWithVATG, totalMarkupEarnedG int64
 	var activeQuotes, wonQuotes, archivedQuotes int
 	for _, q := range quotes {
-		totalRevenueG += model.ToGrosze(q.TotalValue)
-		totalRevenueWithVATG += model.ToGrosze(q.TotalValueWithVAT)
-		totalMarkupEarnedG += model.ToGrosze(q.TotalMarkup)
 		switch q.Status {
 		case model.QuoteStatusWon:
 			wonQuotes++
+			totalRevenueG += model.ToGrosze(q.TotalValue)
+			totalRevenueWithVATG += model.ToGrosze(q.TotalValueWithVAT)
+			totalMarkupEarnedG += model.ToGrosze(q.TotalMarkup)
 		case model.QuoteStatusArchived:
 			archivedQuotes++
 		default:
@@ -54,8 +54,8 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	avgQuote := 0.0
-	if len(quotes) > 0 {
-		avgQuote = model.FromGrosze(model.RoundDiv(totalRevenueG, int64(len(quotes))))
+	if wonQuotes > 0 {
+		avgQuote = model.FromGrosze(model.RoundDiv(totalRevenueG, int64(wonQuotes)))
 	}
 
 	quoteCount := 5
