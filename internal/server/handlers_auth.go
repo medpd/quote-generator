@@ -1,13 +1,14 @@
 package server
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 )
 
 func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +24,9 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 
 		user, err := app.store.GetUserByEmail(r.Context(), email)
 		if err != nil {
+			// Burn the same bcrypt cost as a real comparison so response timing
+			// does not reveal whether the email is registered.
+			_ = bcrypt.CompareHashAndPassword(dummyPasswordHash(), []byte(password))
 			app.render(w, r, "login.html", AuthPageData{
 				BasePageData: app.basePageData(r, loc, nil),
 				Error:        loc.T("auth.error_invalid_credentials"),
@@ -38,7 +42,7 @@ func (app *Application) loginHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		session, _ := app.sessions.Get(r, "session-name")
+		session, _ := app.sessions.Get(r, sessionName)
 		session.Values["user_id"] = user.ID
 		if err := session.Save(r, w); err != nil {
 			app.logger.Error("Failed to save session after login", slog.Any("error", err))
@@ -98,7 +102,7 @@ func (app *Application) signupHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err := app.store.CreateUser(r.Context(), email, password); err != nil {
-			if strings.Contains(err.Error(), "UNIQUE") {
+			if errors.Is(err, store.ErrEmailExists) {
 				app.render(w, r, "signup.html", AuthPageData{
 					BasePageData: app.basePageData(r, loc, nil),
 					Error:        loc.T("auth.error_email_exists"),
@@ -132,7 +136,7 @@ func (app *Application) logoutHandler(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r, "/") {
 		return
 	}
-	session, _ := app.sessions.Get(r, "session-name")
+	session, _ := app.sessions.Get(r, sessionName)
 	delete(session.Values, "user_id")
 	session.Options.MaxAge = -1
 	if err := session.Save(r, w); err != nil {

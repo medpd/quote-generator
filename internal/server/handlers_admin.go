@@ -1,11 +1,12 @@
 package server
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/internal/store"
 )
 
 func (app *Application) adminHandler(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +139,7 @@ func (app *Application) adminCreateUserHandler(w http.ResponseWriter, r *http.Re
 
 		if err := app.store.CreateUserAdmin(ctx, email, password, isAdmin); err != nil {
 			app.logger.ErrorContext(ctx, "Admin failed to create user", slog.Any("error", err))
-			if strings.Contains(err.Error(), "UNIQUE") {
+			if errors.Is(err, store.ErrEmailExists) {
 				redirectFlash(w, r, "error", "/admin/users/create", loc.T("auth.error_email_exists"))
 				return
 			}

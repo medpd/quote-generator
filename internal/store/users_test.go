@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -64,8 +65,13 @@ func TestCreateUserDuplicateEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := store.CreateUser(ctx, "dup@test.com", "pass2")
-	if err == nil {
-		t.Error("expected error for duplicate email")
+	if !errors.Is(err, ErrEmailExists) {
+		t.Errorf("CreateUser duplicate err = %v, want ErrEmailExists", err)
+	}
+
+	err = store.CreateUserAdmin(ctx, "dup@test.com", "pass3", false)
+	if !errors.Is(err, ErrEmailExists) {
+		t.Errorf("CreateUserAdmin duplicate err = %v, want ErrEmailExists", err)
 	}
 }
 

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -138,14 +139,23 @@ func faviconHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *Application) healthHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
 	if err := app.store.Ping(r.Context()); err != nil {
 		app.logger.ErrorContext(r.Context(), "Health check failed", slog.Any("error", err))
-		http.Error(w, `{"status":"error"}`, http.StatusServiceUnavailable)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(struct {
+			Status string `json:"status"`
+		}{Status: "error"})
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprint(w, `{"status":"ok"}`)
+	_ = json.NewEncoder(w).Encode(struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
+	}{
+		Status:  "ok",
+		Version: app.versionString(),
+	})
 }
 
 func (app *Application) render(

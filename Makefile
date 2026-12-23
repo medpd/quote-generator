@@ -1,6 +1,7 @@
 APP_NAME := quote-generator
 IMAGE_NAME := ghcr.io/medpd/quote-generator
 IMAGE_TAG ?= dev
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 DOCKER_BIN := docker
 
 .PHONY: all build run css lint fmt vet test cover docker docker-run clean help
@@ -11,7 +12,7 @@ css:
 	npx -y tailwindcss@3 -i web/static/input.css -o web/static/app.css --minify
 
 build:
-	CGO_ENABLED=1 go build -o $(APP_NAME) -ldflags="-s -w" ./cmd/quote-generator
+	CGO_ENABLED=1 go build -trimpath -o $(APP_NAME) -ldflags="-s -w -X main.version=$(VERSION)" ./cmd/quote-generator
 
 run: build
 	DB_PATH="$${DB_PATH:-./data.db}" ./$(APP_NAME)

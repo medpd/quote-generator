@@ -27,7 +27,7 @@ func (app *Application) languageHandler(w http.ResponseWriter, r *http.Request) 
 	if app.bundle().IsSupported(lang) {
 		app.setLangCookie(w, lang)
 
-		if session, err := app.sessions.Get(r, "session-name"); err == nil {
+		if session, err := app.sessions.Get(r, sessionName); err == nil {
 			if userID, ok := session.Values["user_id"].(int); ok && userID > 0 && app.store != nil {
 				if err := app.store.SetSetting(r.Context(), "language", lang, userID); err != nil {
 					app.logger.WarnContext(r.Context(), "Failed to persist user language preference", slog.Int("userID", userID), slog.String("lang", lang), slog.Any("error", err))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -202,6 +203,35 @@ func TestAdminCreateUserHandler_POST_Success(t *testing.T) {
 	footer, err := store.GetSetting(context.Background(), "quote_footer", u.ID)
 	if err != nil || footer == "" {
 		t.Errorf("admin-created user should have default settings seeded, got quote_footer=%q err=%v", footer, err)
+	}
+}
+
+func TestAdminCreateUserHandler_POST_DuplicateEmail(t *testing.T) {
+	app, store := newTestServer(t)
+	admin := seedUser(t, store, "adm_dup@test.com", "pass", true)
+	seedUser(t, store, "existing_user@test.com", "pass", false)
+	handler := app.routes()
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/users/create", strings.NewReader("email=existing_user@test.com&password=pass1234"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	attachSession(req, app, admin)
+
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	loc, err := url.Parse(w.Header().Get("Location"))
+	if err != nil {
+		t.Fatalf("parse Location: %v", err)
+	}
+	if loc.Path != "/admin/users/create" {
+		t.Errorf("redirect path = %q, want /admin/users/create", loc.Path)
+	}
+	wantErr := app.bundle().Localizer(app.fallbackLang(), app.loc).T("auth.error_email_exists")
+	if got := loc.Query().Get("error"); got != wantErr {
+		t.Errorf("error query = %q, want %q", got, wantErr)
 	}
 }
 

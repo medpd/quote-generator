@@ -15,9 +15,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 COPY . .
 
 # Templates, CSS, and favicon are embedded via //go:embed into the single binary
+ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=1 go build -trimpath -o quote-generator -ldflags="-s -w" ./cmd/quote-generator
+    CGO_ENABLED=1 go build -trimpath -o quote-generator -ldflags="-s -w -X main.version=${VERSION}" ./cmd/quote-generator
 
 # Minimal runtime stage
 FROM alpine:3.25

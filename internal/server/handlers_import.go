@@ -122,7 +122,7 @@ func (app *Application) importConfirmHandler(w http.ResponseWriter, r *http.Requ
 	ctx := r.Context()
 	user := currentUser(r)
 
-	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, importConfirmMaxBodyBytes)
 	var payload importConfirmPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": loc.T("import.error_invalid_data")})
