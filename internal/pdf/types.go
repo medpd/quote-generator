@@ -30,16 +30,17 @@ func ParseLayout(raw string) (Layout, bool) {
 	}
 }
 
-// ColumnVisibility toggles optional columns in the quote line-items table.
+// ColumnVisibility toggles optional columns and fields in the generated quote PDF.
 type ColumnVisibility struct {
 	HideUnitNet   bool
 	HideUnitGross bool
 	HideLineNet   bool
 	HideLineGross bool
 	HideWarranty  bool
+	HideSubject   bool
 }
 
-// ParseHiddenColumns parses a comma-separated allowlist of column keys to hide.
+// ParseHiddenColumns parses a comma-separated allowlist of column/field keys to hide.
 // Empty entries are ignored; any unrecognized token returns an error.
 func ParseHiddenColumns(raw string) (ColumnVisibility, error) {
 	var vis ColumnVisibility
@@ -62,11 +63,38 @@ func ParseHiddenColumns(raw string) (ColumnVisibility, error) {
 			vis.HideLineGross = true
 		case "warranty":
 			vis.HideWarranty = true
+		case "subject":
+			vis.HideSubject = true
 		default:
 			return ColumnVisibility{}, fmt.Errorf("unknown column key %q", part)
 		}
 	}
 	return vis, nil
+}
+
+// HiddenKeys returns the canonical comma-separated list of hidden column/field keys,
+// matching ParseHiddenColumns.
+func (v ColumnVisibility) HiddenKeys() string {
+	var keys []string
+	if v.HideUnitNet {
+		keys = append(keys, "unit_net")
+	}
+	if v.HideUnitGross {
+		keys = append(keys, "unit_gross")
+	}
+	if v.HideLineNet {
+		keys = append(keys, "line_net")
+	}
+	if v.HideLineGross {
+		keys = append(keys, "line_gross")
+	}
+	if v.HideWarranty {
+		keys = append(keys, "warranty")
+	}
+	if v.HideSubject {
+		keys = append(keys, "subject")
+	}
+	return strings.Join(keys, ",")
 }
 
 // SellerInfo holds the issuing company details and document terms rendered in the PDF.

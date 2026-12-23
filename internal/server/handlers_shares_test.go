@@ -186,6 +186,12 @@ func TestQuoteSharing_EndToEndViewAndEditFlows(t *testing.T) {
 	if wShared.Code != http.StatusOK || !strings.Contains(wShared.Body.String(), "Shared Proposal") || !strings.Contains(wShared.Body.String(), owner.Email) {
 		t.Fatalf("viewer /quotes?scope=shared missing shared quote")
 	}
+	if !strings.Contains(wShared.Body.String(), "/pdf-quote?id="+qidStr) {
+		t.Errorf("viewer /quotes?scope=shared missing /pdf-quote link")
+	}
+	if strings.Contains(wShared.Body.String(), "/print-quote?id=") || strings.Contains(wShared.Body.String(), "/print-quote-alt?id=") {
+		t.Errorf("viewer /quotes?scope=shared should not render legacy print buttons")
+	}
 	wSharedWon := getPage(t, handler, app, viewer, "/quotes?scope=shared&status=won")
 	if strings.Contains(wSharedWon.Body.String(), "Shared Proposal") {
 		t.Error("active shared quote should not appear under ?scope=shared&status=won")
@@ -323,7 +329,7 @@ func TestQuoteSharing_EndToEndViewAndEditFlows(t *testing.T) {
 	if wUnsh.Code != http.StatusSeeOther || !strings.HasPrefix(wUnsh.Header().Get("Location"), "/share-quote?id="+qidStr+"&message=") {
 		t.Fatalf("owner unshare viewer = (%d, %q)", wUnsh.Code, wUnsh.Header().Get("Location"))
 	}
-	for _, path := range []string{"/print-quote?id=" + qidStr, "/export-quote-pdf?id=" + qidStr, "/quote-versions?id=" + qidStr} {
+	for _, path := range []string{"/print-quote?id=" + qidStr, "/pdf-quote?id=" + qidStr, "/export-quote-pdf?id=" + qidStr, "/quote-versions?id=" + qidStr} {
 		if w := getPage(t, handler, app, viewer, path); w.Code != http.StatusNotFound {
 			t.Errorf("revoked viewer GET %s = %d, want 404", path, w.Code)
 		}

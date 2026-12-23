@@ -190,6 +190,7 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 		"/clients",
 		"/share-quote?id=" + qidStr,
 		"/quote-versions?id=" + qidStr,
+		"/pdf-quote?id=" + qidStr,
 		"/print-quote?id=" + qidStr,
 		"/print-quote-alt?id=" + qidStr,
 		"/settings",

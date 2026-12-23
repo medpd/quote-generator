@@ -107,7 +107,6 @@ func TestRender_ModernAndClassic_PLAndEN(t *testing.T) {
 				"22.12.2026",
 				"21.01.2027",
 				"Strona 1 z 1",
-				"v2",
 			},
 		},
 		{
@@ -123,7 +122,6 @@ func TestRender_ModernAndClassic_PLAndEN(t *testing.T) {
 				"22.12.2026",
 				"21.01.2027",
 				"Strona 1 z 1",
-				"(v2)",
 			},
 		},
 		{
@@ -185,6 +183,9 @@ func TestRender_ModernAndClassic_PLAndEN(t *testing.T) {
 				if !strings.Contains(text, want) {
 					t.Errorf("extracted PDF text missing %q\n--- text ---\n%s", want, text)
 				}
+			}
+			if strings.Contains(text, "v2") {
+				t.Errorf("extracted PDF text should not contain version marker \"v2\"\n--- text ---\n%s", text)
 			}
 		})
 	}
@@ -386,7 +387,7 @@ func TestFilenameAndContentDisposition(t *testing.T) {
 	if strings.ContainsAny(name, "\r\n\"/\\") {
 		t.Fatalf("unsafe filename: %q", name)
 	}
-	if !strings.HasSuffix(name, "_v3.pdf") || !strings.HasPrefix(name, "Oferta_") {
+	if !strings.HasPrefix(name, "Oferta_") || !strings.HasSuffix(name, ".pdf") || strings.Contains(name, "_v3") {
 		t.Errorf("unexpected filename: %q", name)
 	}
 
@@ -750,5 +751,74 @@ func TestRender_ClientSnapshotDetails_AndLegacyNameOnly(t *testing.T) {
 	}
 	if !strings.Contains(extractPDFText(t, pdfBytes), legacyQuote.ClientCompanyName) {
 		t.Errorf("legacy quote PDF missing client company name")
+	}
+}
+
+func TestColumnVisibility_HiddenKeysRoundTrip(t *testing.T) {
+	cases := []struct {
+		name string
+		vis  ColumnVisibility
+		want string
+	}{
+		{"none hidden", ColumnVisibility{}, ""},
+		{"subset hidden", ColumnVisibility{HideUnitGross: true, HideWarranty: true}, "unit_gross,warranty"},
+		{"all hidden", ColumnVisibility{
+			HideUnitNet:   true,
+			HideUnitGross: true,
+			HideLineNet:   true,
+			HideLineGross: true,
+			HideWarranty:  true,
+			HideSubject:   true,
+		}, "unit_net,unit_gross,line_net,line_gross,warranty,subject"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.vis.HiddenKeys()
+			if got != tc.want {
+				t.Fatalf("HiddenKeys() = %q, want %q", got, tc.want)
+			}
+			parsed, err := ParseHiddenColumns(got)
+			if err != nil {
+				t.Fatalf("ParseHiddenColumns(%q) failed: %v", got, err)
+			}
+			if parsed != tc.vis {
+				t.Fatalf("round-trip got %+v, want %+v", parsed, tc.vis)
+			}
+		})
+	}
+}
+
+func TestRender_HideSubject(t *testing.T) {
+	items, totals := sampleItems(23.0)
+	base := Document{
+		Layout:     LayoutModern,
+		Localizer:  i18n.Default().Localizer("pl", time.UTC),
+		Quote:      sampleQuote(7, 1, 23.0),
+		Items:      items,
+		Totals:     totals,
+		VATRatePct: 23.0,
+		Seller:     sampleSeller(),
+	}
+
+	shownBytes, err := Render(base)
+	if err != nil {
+		t.Fatalf("Render shown subject: %v", err)
+	}
+	shownText := extractPDFText(t, shownBytes)
+	if !strings.Contains(shownText, "Dotyczy:") || !strings.Contains(shownText, "Modernizacja serwerowni Łódź") {
+		t.Errorf("expected Dotyczy line and quote name when HideSubject=false:\n%s", shownText)
+	}
+
+	hidden := base
+	hidden.Columns = ColumnVisibility{HideSubject: true}
+	hiddenBytes, err := Render(hidden)
+	if err != nil {
+		t.Fatalf("Render hidden subject: %v", err)
+	}
+	assertValidPDF(t, hiddenBytes)
+	hiddenText := extractPDFText(t, hiddenBytes)
+	if strings.Contains(hiddenText, "Dotyczy:") || strings.Contains(hiddenText, "Modernizacja serwerowni Łódź") {
+		t.Errorf("expected Dotyczy line and quote name omitted when HideSubject=true:\n%s", hiddenText)
 	}
 }

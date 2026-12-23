@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}" class="light">
+<head>
+{{template "head" (.L.Tf "pdf_preview.title" .Quote.ID .Quote.Name)}}
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+    {{$L := .L}}
+    {{$pdfLang := .PDFLang}}
+    <div id="pdf-preview-app"
+         class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+         data-quote-id="{{.Quote.ID}}"
+         data-quote-version="{{.RequestedVersion}}"
+         data-default-layout="{{.DefaultLayout}}"
+         data-default-lang="{{.DefaultPDFLang}}"
+         data-default-issue-date="{{.DefaultIssueDate}}"
+         data-default-valid-until="{{.DefaultValidUntil}}"
+         data-status-live="{{$L.T "pdf_preview.status_live"}}"
+         data-status-loading="{{$L.T "pdf_preview.status_loading"}}">
+
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-100">{{$L.Tf "pdf_preview.heading" .Quote.Name}}</h1>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    {{$L.Tf "pdf_preview.meta" .Quote.ID .Quote.QuoteNumber .Quote.Version}}{{if .Quote.ClientCompanyName}} &middot; {{$L.Tf "pdf_preview.client_meta" .Quote.ClientCompanyName}}{{end}}{{if and (not .IsOwner) .OwnerEmail}} &middot; {{$L.Tf "versions.shared_by" .OwnerEmail}}{{end}}
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{.BackURL}}"
+                   class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-colors">
+                    &larr; {{.BackLabel}}
+                </a>
+                <a id="open-pdf-tab-link"
+                   href="{{.PreviewPDFURL}}"
+                   target="_blank"
+                   rel="noopener"
+                   title="{{$L.T "pdf_preview.open_new_tab_tooltip"}}"
+                   class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                    {{$L.T "pdf_preview.open_new_tab"}}
+                </a>
+                <a id="download-pdf-link"
+                   href="{{.DownloadPDFURL}}"
+                   class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors shadow-sm">
+                    {{$L.T "print.download_pdf"}}
+                </a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <aside class="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-6 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm p-5 space-y-6">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-200 dark:border-gray-700">
+                    <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{$L.T "pdf_preview.options_heading"}}</h2>
+                    <button type="button"
+                            id="reset-pdf-options"
+                            class="text-xs font-medium text-primary hover:underline cursor-pointer bg-transparent border-0 p-0">
+                        {{$L.T "pdf_preview.reset_defaults"}}
+                    </button>
+                </div>
+
+                <fieldset class="space-y-2.5">
+                    <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{$L.T "pdf_preview.layout_label"}}</legend>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="layout" value="modern" class="sr-only peer" {{if ne .Layout "classic"}}checked{{end}}>
+                            <span class="block text-center px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 dark:peer-checked:bg-emerald-900/30 dark:peer-checked:border-emerald-500 dark:peer-checked:text-emerald-300 transition-colors">
+                                {{$L.T "pdf_preview.layout_modern"}}
+                            </span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="layout" value="classic" class="sr-only peer" {{if eq .Layout "classic"}}checked{{end}}>
+                            <span class="block text-center px-3 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 dark:peer-checked:bg-emerald-900/30 dark:peer-checked:border-emerald-500 dark:peer-checked:text-emerald-300 transition-colors">
+                                {{$L.T "pdf_preview.layout_classic"}}
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div>
+                    <label for="pdf-lang" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                        {{$L.T "pdf_preview.lang_label"}}
+                    </label>
+                    <select id="pdf-lang"
+                            name="lang"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer">
+                        {{range .Languages}}
+                        <option value="{{.Code}}" {{if eq .Code $pdfLang}}selected{{end}}>{{.NativeName}}</option>
+                        {{end}}
+                    </select>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1.5">{{$L.T "pdf_preview.lang_help"}}</p>
+                </div>
+
+                <fieldset class="space-y-3">
+                    <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{$L.T "pdf_preview.dates_heading"}}</legend>
+                    <div>
+                        <label for="pdf-issue-date" class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                            {{$L.T "print.issue_date_label"}}
+                        </label>
+                        <input type="date"
+                               id="pdf-issue-date"
+                               name="issue_date"
+                               value="{{.IssueDate}}"
+                               class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                    <div>
+                        <label for="pdf-valid-until" class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                            {{$L.T "print.valid_until_label"}}
+                        </label>
+                        <input type="date"
+                               id="pdf-valid-until"
+                               name="valid_until"
+                               value="{{.ValidUntil}}"
+                               class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                </fieldset>
+
+                <fieldset class="space-y-2">
+                    <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{$L.T "pdf_preview.columns_heading"}}</legend>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                        <input type="checkbox"
+                               id="hide-unit-net"
+                               data-hide-key="unit_net"
+                               {{if .HideUnitNet}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_unit_net"}}</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                        <input type="checkbox"
+                               id="hide-unit-gross"
+                               data-hide-key="unit_gross"
+                               {{if .HideUnitGross}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_unit_gross"}}</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                        <input type="checkbox"
+                               id="hide-line-net"
+                               data-hide-key="line_net"
+                               {{if .HideLineNet}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_line_net"}}</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                        <input type="checkbox"
+                               id="hide-line-gross"
+                               data-hide-key="line_gross"
+                               {{if .HideLineGross}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_line_gross"}}</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                        <input type="checkbox"
+                               id="hide-warranty"
+                               data-hide-key="warranty"
+                               {{if .HideWarranty}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_warranty"}}</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300 cursor-pointer select-none pt-2 mt-2 border-t border-gray-200 dark:border-gray-700">
+                        <input type="checkbox"
+                               id="hide-subject"
+                               data-hide-key="subject"
+                               {{if .HideSubject}}checked{{end}}
+                               class="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary cursor-pointer">
+                        <span>{{$L.T "print.hide_subject"}}</span>
+                    </label>
+                </fieldset>
+
+                <p class="pt-3 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+                    {{$L.T "pdf_preview.settings_hint_prefix"}}
+                    <a href="/settings" class="text-primary hover:underline font-medium">{{$L.T "pdf_preview.settings_hint_link"}}</a>.
+                </p>
+            </aside>
+
+            <section class="lg:col-span-8 xl:col-span-9 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50">
+                    <div class="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+                        <span id="pdf-status-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span id="pdf-preview-status">{{$L.T "pdf_preview.status_live"}}</span>
+                    </div>
+                    <button type="button"
+                            id="refresh-pdf-preview"
+                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+                        {{$L.T "pdf_preview.refresh"}}
+                    </button>
+                </div>
+
+                <div class="relative w-full h-[78vh] min-h-[640px] bg-gray-100 dark:bg-gray-900">
+                    <div id="pdf-preview-loading"
+                         class="hidden absolute inset-0 z-10 flex items-center justify-center bg-white/75 dark:bg-gray-900/75 backdrop-blur-sm">
+                        <div class="flex items-center gap-3 px-4 py-2.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200">
+                            <span class="inline-block w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></span>
+                            <span>{{$L.T "pdf_preview.status_loading"}}</span>
+                        </div>
+                    </div>
+                    <iframe id="pdf-preview-frame"
+                            title="{{$L.T "pdf_preview.iframe_title"}}"
+                            src="{{.PreviewPDFURL}}"
+                            class="w-full h-full border-0 bg-white"></iframe>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 text-xs text-gray-500 dark:text-gray-400">
+                    <span>{{$L.T "pdf_preview.fallback_hint"}}</span>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <a data-pdf-open-mirror href="{{.PreviewPDFURL}}" target="_blank" rel="noopener" class="text-primary hover:underline font-medium">{{$L.T "pdf_preview.open_new_tab"}}</a>
+                        <a data-pdf-download-mirror href="{{.DownloadPDFURL}}" class="text-emerald-600 dark:text-emerald-400 hover:underline font-medium">{{$L.T "print.download_pdf"}}</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var root = document.getElementById("pdf-preview-app");
+            if (!root) return;
+
+            var quoteID = root.getAttribute("data-quote-id") || "";
+            var quoteVersion = root.getAttribute("data-quote-version") || "";
+            var defaultLayout = root.getAttribute("data-default-layout") || "modern";
+            var defaultLang = root.getAttribute("data-default-lang") || "";
+            var defaultIssueDate = root.getAttribute("data-default-issue-date") || "";
+            var defaultValidUntil = root.getAttribute("data-default-valid-until") || "";
+            var statusLiveText = root.getAttribute("data-status-live") || "";
+            var statusLoadingText = root.getAttribute("data-status-loading") || "";
+
+            var iframe = document.getElementById("pdf-preview-frame");
+            var loadingOverlay = document.getElementById("pdf-preview-loading");
+            var statusText = document.getElementById("pdf-preview-status");
+            var statusDot = document.getElementById("pdf-status-dot");
+            var downloadLink = document.getElementById("download-pdf-link");
+            var openTabLink = document.getElementById("open-pdf-tab-link");
+            var langSelect = document.getElementById("pdf-lang");
+            var issueDateInput = document.getElementById("pdf-issue-date");
+            var validUntilInput = document.getElementById("pdf-valid-until");
+            var resetBtn = document.getElementById("reset-pdf-options");
+            var refreshBtn = document.getElementById("refresh-pdf-preview");
+            var layoutRadios = document.querySelectorAll('input[name="layout"]');
+            var hideOrder = ["unit_net", "unit_gross", "line_net", "line_gross", "warranty", "subject"];
+            var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+            var lastLoadedURL = iframe ? (iframe.getAttribute("src") || "") : "";
+            var debounceTimer = null;
+            var safetyTimer = null;
+
+            function getSelectedLayout() {
+                for (var i = 0; i < layoutRadios.length; i++) {
+                    if (layoutRadios[i].checked) return layoutRadios[i].value;
+                }
+                return defaultLayout;
+            }
+
+            function getHiddenKeys() {
+                var keys = [];
+                for (var i = 0; i < hideOrder.length; i++) {
+                    var key = hideOrder[i];
+                    var cb = document.querySelector('input[data-hide-key="' + key + '"]');
+                    if (cb && cb.checked) keys.push(key);
+                }
+                return keys;
+            }
+
+            function buildExportParams(disposition) {
+                var params = new URLSearchParams();
+                if (quoteID) params.set("id", quoteID);
+                if (quoteVersion && parseInt(quoteVersion, 10) > 0) params.set("version", quoteVersion);
+                params.set("layout", getSelectedLayout());
+                if (langSelect && langSelect.value) params.set("lang", langSelect.value);
+                if (issueDateInput && dateRe.test(issueDateInput.value)) params.set("issue_date", issueDateInput.value);
+                if (validUntilInput && dateRe.test(validUntilInput.value)) params.set("valid_until", validUntilInput.value);
+                var hidden = getHiddenKeys();
+                if (hidden.length > 0) params.set("hide", hidden.join(","));
+                if (disposition) params.set("disposition", disposition);
+                return params;
+            }
+
+            function buildPageURL() {
+                var params = new URLSearchParams();
+                if (quoteID) params.set("id", quoteID);
+                if (quoteVersion && parseInt(quoteVersion, 10) > 0) params.set("version", quoteVersion);
+                params.set("layout", getSelectedLayout());
+                if (langSelect && langSelect.value && langSelect.value !== defaultLang) {
+                    params.set("lang", langSelect.value);
+                }
+                if (issueDateInput && dateRe.test(issueDateInput.value)) params.set("issue_date", issueDateInput.value);
+                if (validUntilInput && dateRe.test(validUntilInput.value)) params.set("valid_until", validUntilInput.value);
+                var hidden = getHiddenKeys();
+                if (hidden.length > 0) params.set("hide", hidden.join(","));
+                return "/pdf-quote?" + params.toString();
+            }
+
+            function setLoading(loading) {
+                if (safetyTimer) {
+                    clearTimeout(safetyTimer);
+                    safetyTimer = null;
+                }
+                if (loading) {
+                    if (loadingOverlay) loadingOverlay.classList.remove("hidden");
+                    if (statusText) statusText.textContent = statusLoadingText;
+                    if (statusDot) {
+                        statusDot.classList.remove("bg-emerald-500");
+                        statusDot.classList.add("bg-amber-500");
+                    }
+                    safetyTimer = setTimeout(function () {
+                        setLoading(false);
+                    }, 4000);
+                } else {
+                    if (loadingOverlay) loadingOverlay.classList.add("hidden");
+                    if (statusText) statusText.textContent = statusLiveText;
+                    if (statusDot) {
+                        statusDot.classList.remove("bg-amber-500");
+                        statusDot.classList.add("bg-emerald-500");
+                    }
+                }
+            }
+
+            function syncActionLinks() {
+                var inlineURL = "/export-quote-pdf?" + buildExportParams("inline").toString();
+                var downloadURL = "/export-quote-pdf?" + buildExportParams("attachment").toString();
+                var pageURL = buildPageURL();
+
+                if (downloadLink) downloadLink.href = downloadURL;
+                if (openTabLink) openTabLink.href = inlineURL;
+                document.querySelectorAll("[data-pdf-download-mirror]").forEach(function (el) {
+                    el.href = downloadURL;
+                });
+                document.querySelectorAll("[data-pdf-open-mirror]").forEach(function (el) {
+                    el.href = inlineURL;
+                });
+
+                try {
+                    window.history.replaceState(null, "", pageURL);
+                } catch (e) {}
+
+                var navRedirect = document.querySelector('form[action="/language"] input[name="redirect"]');
+                if (navRedirect) navRedirect.value = pageURL;
+
+                return inlineURL;
+            }
+
+            function reloadIframe(force) {
+                if (!iframe) return;
+                var targetURL = syncActionLinks();
+                if (!force && targetURL === lastLoadedURL) return;
+                lastLoadedURL = targetURL;
+                setLoading(true);
+                iframe.src = targetURL;
+            }
+
+            function scheduleReload(delayMs) {
+                syncActionLinks();
+                if (debounceTimer) clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    debounceTimer = null;
+                    reloadIframe(false);
+                }, delayMs);
+            }
+
+            if (iframe) {
+                iframe.addEventListener("load", function () {
+                    setLoading(false);
+                });
+            }
+
+            layoutRadios.forEach(function (radio) {
+                radio.addEventListener("change", function () {
+                    scheduleReload(120);
+                });
+            });
+
+            if (langSelect) {
+                langSelect.addEventListener("change", function () {
+                    scheduleReload(120);
+                });
+            }
+
+            if (issueDateInput) {
+                issueDateInput.addEventListener("change", function () {
+                    scheduleReload(250);
+                });
+            }
+
+            if (validUntilInput) {
+                validUntilInput.addEventListener("change", function () {
+                    scheduleReload(250);
+                });
+            }
+
+            hideOrder.forEach(function (key) {
+                var cb = document.querySelector('input[data-hide-key="' + key + '"]');
+                if (cb) {
+                    cb.addEventListener("change", function () {
+                        scheduleReload(120);
+                    });
+                }
+            });
+
+            if (refreshBtn) {
+                refreshBtn.addEventListener("click", function () {
+                    if (debounceTimer) {
+                        clearTimeout(debounceTimer);
+                        debounceTimer = null;
+                    }
+                    reloadIframe(true);
+                });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener("click", function () {
+                    if (debounceTimer) {
+                        clearTimeout(debounceTimer);
+                        debounceTimer = null;
+                    }
+                    layoutRadios.forEach(function (radio) {
+                        radio.checked = (radio.value === defaultLayout);
+                    });
+                    if (langSelect && defaultLang) langSelect.value = defaultLang;
+                    if (issueDateInput && defaultIssueDate) issueDateInput.value = defaultIssueDate;
+                    if (validUntilInput && defaultValidUntil) validUntilInput.value = defaultValidUntil;
+                    hideOrder.forEach(function (key) {
+                        var cb = document.querySelector('input[data-hide-key="' + key + '"]');
+                        if (cb) cb.checked = false;
+                    });
+                    reloadIframe(false);
+                });
+            }
+
+            syncActionLinks();
+        })();
+    </script>
+</body>
+</html>

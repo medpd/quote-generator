@@ -125,6 +125,33 @@ type QuotePrintData struct {
 	JSConfig                map[string]any
 }
 
+type QuotePDFPreviewData struct {
+	BasePageData
+	Quote             *model.Quote
+	RequestedVersion  int
+	ItemCount         int
+	IsOwner           bool
+	OwnerEmail        string
+	BackURL           string
+	BackLabel         string
+	Layout            string
+	DefaultLayout     string
+	PDFLang           string
+	DefaultPDFLang    string
+	IssueDate         string
+	DefaultIssueDate  string
+	ValidUntil        string
+	DefaultValidUntil string
+	HideUnitNet       bool
+	HideUnitGross     bool
+	HideLineNet       bool
+	HideLineGross     bool
+	HideWarranty      bool
+	HideSubject       bool
+	PreviewPDFURL     string
+	DownloadPDFURL    string
+}
+
 type DashboardData struct {
 	BasePageData
 	Quotes              []model.Quote

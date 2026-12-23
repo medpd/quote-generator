@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"context"
 	"encoding/hex"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -145,6 +146,9 @@ func TestExportQuotePDFHandler_HeadersOptionsAndVersionVAT(t *testing.T) {
 	if cd := wV1.Header().Get("Content-Disposition"); !strings.HasPrefix(cd, `attachment; filename="Oferta_`) {
 		t.Errorf("Content-Disposition = %q, want attachment Oferta_...", cd)
 	}
+	if xfo := wV1.Header().Get("X-Frame-Options"); xfo != "DENY" {
+		t.Errorf("attachment X-Frame-Options = %q, want DENY", xfo)
+	}
 	if !bytes.HasPrefix(wV1.Body.Bytes(), []byte("%PDF-1.")) {
 		t.Fatalf("body is not a valid PDF")
 	}
@@ -164,8 +168,14 @@ func TestExportQuotePDFHandler_HeadersOptionsAndVersionVAT(t *testing.T) {
 	if wV2.Code != http.StatusOK {
 		t.Fatalf("v2 PDF status = %d, want 200", wV2.Code)
 	}
-	if cd := wV2.Header().Get("Content-Disposition"); !strings.HasPrefix(cd, `inline; filename="Quote_`) || !strings.Contains(cd, "_v2.pdf") {
+	if cd := wV2.Header().Get("Content-Disposition"); !strings.HasPrefix(cd, `inline; filename="Quote_`) || !strings.Contains(cd, ".pdf") || strings.Contains(cd, "_v2") {
 		t.Errorf("v2 Content-Disposition = %q", cd)
+	}
+	if xfo := wV2.Header().Get("X-Frame-Options"); xfo != "SAMEORIGIN" {
+		t.Errorf("inline X-Frame-Options = %q, want SAMEORIGIN", xfo)
+	}
+	if csp := wV2.Header().Get("Content-Security-Policy"); csp != "frame-ancestors 'self'" {
+		t.Errorf("inline Content-Security-Policy = %q, want frame-ancestors 'self'", csp)
 	}
 	textV2 := extractServerPDFText(wV2.Body.Bytes())
 	if !strings.Contains(textV2, "PLN\u00a0100.00") || !strings.Contains(textV2, "COMMERCIAL QUOTE") {
@@ -203,25 +213,221 @@ func TestExportQuotePDFHandler_HeadersOptionsAndVersionVAT(t *testing.T) {
 		t.Errorf("expected classic layout heading OFERTA when default_pdf_layout=classic")
 	}
 
-	// Verify UI pages render PDF links and settings selector cleanly.
+	// Verify UI list pages use /pdf-quote and omit legacy print links, while print/settings pages stay intact.
 	for _, tc := range []struct {
-		path string
-		want string
+		path    string
+		want    string
+		forbids []string
 	}{
-		{"/", "/export-quote-pdf?id=" + qid},
-		{"/quotes", "/export-quote-pdf?id=" + qid},
-		{"/quote-versions?id=" + qid, "/export-quote-pdf?id=" + qid + "&version=1"},
-		{"/print-quote?id=" + qid, `id="download-pdf-link"`},
-		{"/print-quote-alt?id=" + qid, `id="download-pdf-link"`},
-		{"/settings", `name="default_pdf_layout"`},
+		{"/", "/pdf-quote?id=" + qid, []string{"/print-quote?id=", "/print-quote-alt?id="}},
+		{"/quotes", "/pdf-quote?id=" + qid, []string{"/print-quote?id=", "/print-quote-alt?id="}},
+		{"/quote-versions?id=" + qid, "/pdf-quote?id=" + qid + "&amp;version=1", []string{"/print-quote?id=", "/print-quote-alt?id="}},
+		{"/print-quote?id=" + qid, `id="download-pdf-link"`, nil},
+		{"/print-quote-alt?id=" + qid, `id="download-pdf-link"`, nil},
+		{"/settings", `name="default_pdf_layout"`, nil},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		attachSession(req, app, u)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, req)
-		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), tc.want) {
+		body := w.Body.String()
+		if w.Code != http.StatusOK || (!strings.Contains(body, tc.want) && !strings.Contains(html.UnescapeString(body), html.UnescapeString(tc.want))) {
 			t.Errorf("GET %s (status=%d) missing %q", tc.path, w.Code, tc.want)
 		}
+		for _, bad := range tc.forbids {
+			if strings.Contains(body, bad) {
+				t.Errorf("GET %s should not contain %q", tc.path, bad)
+			}
+		}
+	}
+}
+
+func TestPDFPreviewHandler_AuthValidationAndRendering(t *testing.T) {
+	app, store := newTestServer(t)
+	owner := seedUser(t, store, "preview_owner@test.com", "pass1234", false)
+	other := seedUser(t, store, "preview_other@test.com", "pass1234", false)
+	viewer := seedUser(t, store, "preview_viewer@test.com", "pass1234", false)
+	handler := app.routes()
+	ctx := context.Background()
+
+	qidInt := int(seedQuote(t, store, owner.ID, "Preview Quote", []model.DBRecord{
+		{Name: "Router", Value: "500.00", Quantity: 2, Markup: "0.00", Gwarancja: "24 mies."},
+	}))
+	qid := strconv.Itoa(qidInt)
+
+	// Unauthenticated redirects to /login.
+	reqAnon := httptest.NewRequest(http.MethodGet, "/pdf-quote?id="+qid, nil)
+	wAnon := httptest.NewRecorder()
+	handler.ServeHTTP(wAnon, reqAnon)
+	if wAnon.Code != http.StatusFound || wAnon.Header().Get("Location") != "/login" {
+		t.Errorf("unauthenticated got status=%d loc=%q, want 302 /login", wAnon.Code, wAnon.Header().Get("Location"))
+	}
+
+	// Cross-user access returns 404.
+	reqOther := httptest.NewRequest(http.MethodGet, "/pdf-quote?id="+qid, nil)
+	attachSession(reqOther, app, other)
+	wOther := httptest.NewRecorder()
+	handler.ServeHTTP(wOther, reqOther)
+	if wOther.Code != http.StatusNotFound {
+		t.Errorf("cross-user got status=%d, want 404", wOther.Code)
+	}
+
+	// POST rejected with 405.
+	reqPost := httptest.NewRequest(http.MethodPost, "/pdf-quote?id="+qid, nil)
+	attachSession(reqPost, app, owner)
+	wPost := httptest.NewRecorder()
+	handler.ServeHTTP(wPost, reqPost)
+	if wPost.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST got status=%d, want 405", wPost.Code)
+	}
+
+	// Validation errors.
+	badQueries := []struct {
+		name string
+		path string
+		want int
+	}{
+		{"invalid id", "/pdf-quote?id=abc", http.StatusBadRequest},
+		{"missing quote", "/pdf-quote?id=99999", http.StatusNotFound},
+		{"invalid version", "/pdf-quote?id=" + qid + "&version=0", http.StatusBadRequest},
+		{"missing version", "/pdf-quote?id=" + qid + "&version=99", http.StatusNotFound},
+		{"invalid layout", "/pdf-quote?id=" + qid + "&layout=fancy", http.StatusBadRequest},
+		{"invalid lang", "/pdf-quote?id=" + qid + "&lang=xx", http.StatusBadRequest},
+		{"invalid issue_date", "/pdf-quote?id=" + qid + "&issue_date=bad", http.StatusBadRequest},
+		{"invalid valid_until", "/pdf-quote?id=" + qid + "&valid_until=bad", http.StatusBadRequest},
+		{"invalid hide", "/pdf-quote?id=" + qid + "&hide=secret", http.StatusBadRequest},
+	}
+	for _, tc := range badQueries {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			attachSession(req, app, owner)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tc.want {
+				t.Errorf("GET %s status = %d, want %d", tc.path, w.Code, tc.want)
+			}
+		})
+	}
+
+	// Valid preview with all query overrides.
+	validPath := "/pdf-quote?id=" + qid + "&version=1&layout=classic&lang=en&issue_date=2026-12-22&valid_until=2027-01-15&hide=warranty,unit_gross,subject"
+	reqValid := httptest.NewRequest(http.MethodGet, validPath, nil)
+	attachSession(reqValid, app, owner)
+	wValid := httptest.NewRecorder()
+	handler.ServeHTTP(wValid, reqValid)
+	if wValid.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200", validPath, wValid.Code)
+	}
+	rawBody := wValid.Body.String()
+	body := html.UnescapeString(rawBody)
+
+	wantInline := "/export-quote-pdf?disposition=inline&hide=unit_gross%2Cwarranty%2Csubject&id=" + qid + "&issue_date=2026-12-22&lang=en&layout=classic&valid_until=2027-01-15&version=1"
+	wantAttach := "/export-quote-pdf?disposition=attachment&hide=unit_gross%2Cwarranty%2Csubject&id=" + qid + "&issue_date=2026-12-22&lang=en&layout=classic&valid_until=2027-01-15&version=1"
+	for _, want := range []string{
+		`id="pdf-preview-frame"`,
+		`id="download-pdf-link"`,
+		`id="open-pdf-tab-link"`,
+		`id="hide-unit-net"`,
+		`id="hide-unit-gross"`,
+		`id="hide-line-net"`,
+		`id="hide-line-gross"`,
+		`id="hide-warranty"`,
+		`id="hide-subject"`,
+		`value="2026-12-22"`,
+		`value="2027-01-15"`,
+		`href="/quote-versions?id=` + qid + `"`,
+		`src="` + wantInline + `"`,
+		`href="` + wantAttach + `"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("preview response missing %q", want)
+		}
+	}
+
+	assertAttrChecked := func(snippet string, wantChecked bool) {
+		idx := strings.Index(rawBody, snippet)
+		if idx < 0 {
+			t.Errorf("missing element containing %q", snippet)
+			return
+		}
+		end := strings.Index(rawBody[idx:], ">")
+		if end < 0 {
+			t.Errorf("unterminated tag for %q", snippet)
+			return
+		}
+		tag := rawBody[idx : idx+end+1]
+		hasChecked := strings.Contains(tag, "checked")
+		if hasChecked != wantChecked {
+			t.Errorf("element %q checked=%v, want %v (tag=%s)", snippet, hasChecked, wantChecked, tag)
+		}
+	}
+	assertAttrChecked(`value="classic"`, true)
+	assertAttrChecked(`value="modern"`, false)
+	assertAttrChecked(`id="hide-unit-gross"`, true)
+	assertAttrChecked(`id="hide-warranty"`, true)
+	assertAttrChecked(`id="hide-subject"`, true)
+	assertAttrChecked(`id="hide-unit-net"`, false)
+	assertAttrChecked(`id="hide-line-net"`, false)
+	assertAttrChecked(`id="hide-line-gross"`, false)
+	if !strings.Contains(rawBody, `<option value="en" selected>`) {
+		t.Errorf("expected English option selected in PDF language dropdown")
+	}
+
+	// Verify /export-quote-pdf honors hide=subject in modern layout.
+	reqShownSubj := httptest.NewRequest(http.MethodGet, "/export-quote-pdf?id="+qid+"&layout=modern", nil)
+	attachSession(reqShownSubj, app, owner)
+	wShownSubj := httptest.NewRecorder()
+	handler.ServeHTTP(wShownSubj, reqShownSubj)
+	if wShownSubj.Code != http.StatusOK {
+		t.Fatalf("modern PDF shown subject status = %d, want 200", wShownSubj.Code)
+	}
+	if !strings.Contains(extractServerPDFText(wShownSubj.Body.Bytes()), "Dotyczy:") {
+		t.Errorf("modern PDF without hide=subject should include Dotyczy:")
+	}
+
+	reqHideSubj := httptest.NewRequest(http.MethodGet, "/export-quote-pdf?id="+qid+"&layout=modern&hide=subject", nil)
+	attachSession(reqHideSubj, app, owner)
+	wHideSubj := httptest.NewRecorder()
+	handler.ServeHTTP(wHideSubj, reqHideSubj)
+	if wHideSubj.Code != http.StatusOK {
+		t.Fatalf("modern PDF hidden subject status = %d, want 200", wHideSubj.Code)
+	}
+	if strings.Contains(extractServerPDFText(wHideSubj.Body.Bytes()), "Dotyczy:") {
+		t.Errorf("modern PDF with hide=subject should omit Dotyczy:")
+	}
+
+	// Shared quote viewer uses viewer's default_pdf_layout, sees owner attribution and shared back link.
+	if err := store.SetSetting(ctx, "default_pdf_layout", "classic", viewer.ID); err != nil {
+		t.Fatalf("SetSetting viewer default_pdf_layout: %v", err)
+	}
+	if _, err := store.ShareQuote(ctx, qidInt, owner.ID, viewer.ID, model.SharePermissionView); err != nil {
+		t.Fatalf("ShareQuote: %v", err)
+	}
+	reqViewer := httptest.NewRequest(http.MethodGet, "/pdf-quote?id="+qid, nil)
+	attachSession(reqViewer, app, viewer)
+	wViewer := httptest.NewRecorder()
+	handler.ServeHTTP(wViewer, reqViewer)
+	if wViewer.Code != http.StatusOK {
+		t.Fatalf("viewer GET /pdf-quote status = %d, want 200", wViewer.Code)
+	}
+	viewerBody := wViewer.Body.String()
+	if !strings.Contains(viewerBody, owner.Email) || !strings.Contains(viewerBody, `href="/quotes?scope=shared"`) {
+		t.Errorf("viewer preview missing owner attribution or shared back link")
+	}
+	if !strings.Contains(viewerBody, `data-default-layout="classic"`) {
+		t.Errorf("viewer preview should use viewer's default_pdf_layout=classic")
+	}
+
+	// Revoked share returns 404.
+	if _, err := store.UnshareQuote(ctx, qidInt, owner.ID, viewer.ID); err != nil {
+		t.Fatalf("UnshareQuote: %v", err)
+	}
+	reqRevoked := httptest.NewRequest(http.MethodGet, "/pdf-quote?id="+qid, nil)
+	attachSession(reqRevoked, app, viewer)
+	wRevoked := httptest.NewRecorder()
+	handler.ServeHTTP(wRevoked, reqRevoked)
+	if wRevoked.Code != http.StatusNotFound {
+		t.Errorf("revoked viewer GET /pdf-quote status = %d, want 404", wRevoked.Code)
 	}
 }
 

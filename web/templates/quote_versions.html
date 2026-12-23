@@ -61,9 +61,7 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Percent .VATRate}}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Money .TotalValueWithVAT}}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm space-x-2">
-                                <a href="/print-quote?id={{$quoteID}}&version={{.Version}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600 transition-colors">{{$L.T "quotes.print"}}</a>
-                                <a href="/print-quote-alt?id={{$quoteID}}&version={{.Version}}" target="_blank" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">{{$L.T "quotes.print_alt"}}</a>
-                                <a href="/export-quote-pdf?id={{$quoteID}}&version={{.Version}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
+                                <a href="/pdf-quote?id={{$quoteID}}&version={{.Version}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
                             </td>
                         </tr>
                         {{end}}

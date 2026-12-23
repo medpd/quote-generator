@@ -100,9 +100,6 @@ func renderClassic(c *canvas, doc Document) error {
 	if quoteNum == "" && doc.Quote.ID > 0 {
 		quoteNum = fmt.Sprintf("#%d", doc.Quote.ID)
 	}
-	if doc.Quote.Version > 1 {
-		quoteNum += fmt.Sprintf(" (v%d)", doc.Quote.Version)
-	}
 	if err := drawKV(loc.T("print.number_label"), quoteNum); err != nil {
 		return err
 	}
