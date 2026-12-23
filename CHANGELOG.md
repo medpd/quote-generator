@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0](https://github.com/medpd/quote-generator/compare/v1.8.0...v1.9.0) (2026-12-23)
+
+
+### Features
+
+* **admin:** redesign admin panel and add quote ownership transfer ([6554143](https://github.com/medpd/quote-generator/commit/65541430e542716cde4071115e6364b0b6a68d54))
+* **admin:** redesign admin panel and add quote ownership transfer ([5cd1b3d](https://github.com/medpd/quote-generator/commit/5cd1b3d1fe60dbf5b24e72223b17782c7b458af7))
+
 ## [1.8.0](https://github.com/medpd/quote-generator/compare/v1.7.1...v1.8.0) (2026-12-23)
 
 
