@@ -104,6 +104,25 @@ type Quote struct {
 	TotalValue        float64
 	TotalValueWithVAT float64
 	TotalMarkup       float64
+	ShareCount        int
+}
+
+type QuoteShare struct {
+	ID               int
+	QuoteID          int
+	SharedWithUserID int
+	SharedWithEmail  string
+	SharedByUserID   int
+	SharedByEmail    string
+	Permission       string
+	CreatedAt        time.Time
+}
+
+type SharedQuote struct {
+	Quote
+	OwnerEmail string
+	Permission string
+	SharedAt   time.Time
 }
 
 type QuoteVersion struct {
@@ -122,6 +141,8 @@ type QuoteVersion struct {
 type DraftMeta struct {
 	SourceQuoteID     int
 	SourceVersion     int
+	SourceOwnerEmail  string
+	IsSharedSource    bool
 	QuoteName         string
 	ClientCompanyName string
 	VATRate           *float64
@@ -143,13 +164,15 @@ type ActivityLogEntry struct {
 }
 
 const (
-	ActionAdd         = "add"
-	ActionEdit        = "edit"
-	ActionDelete      = "delete"
-	ActionClear       = "clear"
-	ActionImport      = "import"
-	ActionSaveQuote   = "save_quote"
-	ActionSaveVersion = "save_version"
-	ActionLoadQuote   = "load_quote"
-	ActionQuoteStatus = "quote_status"
+	ActionAdd          = "add"
+	ActionEdit         = "edit"
+	ActionDelete       = "delete"
+	ActionClear        = "clear"
+	ActionImport       = "import"
+	ActionSaveQuote    = "save_quote"
+	ActionSaveVersion  = "save_version"
+	ActionLoadQuote    = "load_quote"
+	ActionQuoteStatus  = "quote_status"
+	ActionShareQuote   = "share_quote"
+	ActionUnshareQuote = "unshare_quote"
 )

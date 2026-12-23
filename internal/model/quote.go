@@ -23,6 +23,15 @@ func IsValidQuoteStatus(status string) bool {
 	}
 }
 
+const (
+	SharePermissionView = "view"
+	SharePermissionEdit = "edit"
+)
+
+func IsValidSharePermission(permission string) bool {
+	return permission == SharePermissionView || permission == SharePermissionEdit
+}
+
 func GenerateQuoteNumber(userID int, loc *time.Location) string {
 	if loc == nil {
 		loc = time.UTC

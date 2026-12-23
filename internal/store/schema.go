@@ -121,6 +121,25 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 	createActivityLogIndexSQL := `CREATE INDEX IF NOT EXISTS idx_activity_log_user
 		ON activity_log (user_id, id DESC);`
 
+	createQuoteSharesTableSQL := `CREATE TABLE IF NOT EXISTS quote_shares (
+		"id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+		"quote_id" INTEGER NOT NULL,
+		"shared_with_user_id" INTEGER NOT NULL,
+		"shared_by_user_id" INTEGER NOT NULL,
+		"permission" TEXT NOT NULL DEFAULT 'view' CHECK(permission IN ('view', 'edit')),
+		"created_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(quote_id, shared_with_user_id),
+		FOREIGN KEY (quote_id) REFERENCES quotes (id) ON DELETE CASCADE,
+		FOREIGN KEY (shared_with_user_id) REFERENCES users (id) ON DELETE CASCADE,
+		FOREIGN KEY (shared_by_user_id) REFERENCES users (id) ON DELETE CASCADE
+	);`
+
+	createQuoteSharesRecipientIndexSQL := `CREATE INDEX IF NOT EXISTS idx_quote_shares_recipient
+		ON quote_shares (shared_with_user_id, created_at DESC);`
+
+	createQuoteSharesQuoteIndexSQL := `CREATE INDEX IF NOT EXISTS idx_quote_shares_quote
+		ON quote_shares (quote_id);`
+
 	tablesSQL := []string{
 		createUsersTableSQL,
 		createRecordsTableSQL,
@@ -133,6 +152,9 @@ func (s *SQLiteRecordStore) Init(ctx context.Context) error {
 		createAppSettingsTableSQL,
 		createActivityLogTableSQL,
 		createActivityLogIndexSQL,
+		createQuoteSharesTableSQL,
+		createQuoteSharesRecipientIndexSQL,
+		createQuoteSharesQuoteIndexSQL,
 	}
 
 	for _, sqlStmt := range tablesSQL {

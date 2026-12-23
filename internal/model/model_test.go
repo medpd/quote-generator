@@ -157,3 +157,21 @@ func TestFinancialPrecision_NoPennyDiscrepancy(t *testing.T) {
 		t.Errorf("line invariant broken: %.2f + %.2f != %.2f", dr.LineTotalValue(), dr.LineMarkupAmount(), dr.LineTotalValueWithMarkup())
 	}
 }
+
+func TestIsValidSharePermission(t *testing.T) {
+	tests := []struct {
+		in   string
+		want bool
+	}{
+		{"view", true},
+		{"edit", true},
+		{"", false},
+		{"owner", false},
+		{"VIEW", false},
+	}
+	for _, tt := range tests {
+		if got := IsValidSharePermission(tt.in); got != tt.want {
+			t.Errorf("IsValidSharePermission(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}

@@ -286,4 +286,22 @@ func TestStatusAndActivityLabels(t *testing.T) {
 	if got := en.ActivityLabel("custom_action"); got != "custom_action" {
 		t.Errorf("unknown action = %q, want custom_action", got)
 	}
+	if got := pl.ActivityLabel(model.ActionShareQuote); got != "Udostępniono ofertę" {
+		t.Errorf("pl share_quote = %q", got)
+	}
+	if got := en.ActivityLabel(model.ActionUnshareQuote); got != "Revoked quote share" {
+		t.Errorf("en unshare_quote = %q", got)
+	}
+	if got := pl.SharePermissionLabel(model.SharePermissionView); got != "Podgląd" {
+		t.Errorf("pl permission view = %q", got)
+	}
+	if got := pl.SharePermissionLabel(model.SharePermissionEdit); got != "Edycja" {
+		t.Errorf("pl permission edit = %q", got)
+	}
+	if got := en.SharePermissionLabel(model.SharePermissionView); got != "View" {
+		t.Errorf("en permission view = %q", got)
+	}
+	if got := en.SharePermissionLabel(model.SharePermissionEdit); got != "Edit" {
+		t.Errorf("en permission edit = %q", got)
+	}
 }

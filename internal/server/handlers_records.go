@@ -63,6 +63,12 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 		quoteCount = len(quotes)
 	}
 
+	sharedCount, err := app.store.CountSharedQuotesWithUser(ctx, user.ID)
+	if err != nil {
+		app.logger.ErrorContext(ctx, "Failed to count shared quotes for dashboard", slog.Any("error", err))
+		sharedCount = 0
+	}
+
 	data := DashboardData{
 		BasePageData:        app.basePageData(r, loc, user),
 		Quotes:              quotes[:quoteCount],
@@ -76,6 +82,7 @@ func (app *Application) dashboardHandler(w http.ResponseWriter, r *http.Request)
 		AverageQuoteValue:   avgQuote,
 		DraftItemCount:      draftItemCount,
 		DraftTotalValue:     draftTotal,
+		SharedQuotesCount:   sharedCount,
 	}
 
 	app.render(w, r, "dashboard.html", data)
@@ -125,7 +132,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 	activity, _ := app.store.GetRecentActivity(ctx, user.ID, 10)
 
 	clientCompanyName, _ := app.store.GetSetting(ctx, "client_company_name", user.ID)
-	var quoteName string
+	var quoteName, editingSharedOwnerEmail string
 	var editingQuoteID, editingQuoteVersion int
 	if draftMeta, err := app.store.GetDraftMeta(ctx, user.ID); err == nil && draftMeta != nil {
 		quoteName = draftMeta.QuoteName
@@ -135,6 +142,9 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 		if draftMeta.SourceQuoteID > 0 && draftMeta.SourceVersion > 0 {
 			editingQuoteID = draftMeta.SourceQuoteID
 			editingQuoteVersion = draftMeta.SourceVersion
+			if draftMeta.IsSharedSource {
+				editingSharedOwnerEmail = draftMeta.SourceOwnerEmail
+			}
 		}
 	}
 
@@ -155,6 +165,7 @@ func (app *Application) indexHandler(w http.ResponseWriter, r *http.Request) {
 		QuoteName:               quoteName,
 		EditingQuoteID:          editingQuoteID,
 		EditingQuoteVersion:     editingQuoteVersion,
+		EditingSharedOwnerEmail: editingSharedOwnerEmail,
 		JSConfig:                editorJSConfig(loc),
 	}
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -64,9 +65,11 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 	// If saving without changing the name of the loaded quote (or matching an existing
 	// quote with the exact same name), save as a new version under the same quote ID.
 	var targetQuoteID int
+	var isSharedTarget bool
 	if draftMeta, err := app.store.GetDraftMeta(ctx, user.ID); err == nil && draftMeta != nil {
 		if draftMeta.SourceQuoteID > 0 && strings.TrimSpace(draftMeta.QuoteName) == quoteName {
 			targetQuoteID = draftMeta.SourceQuoteID
+			isSharedTarget = draftMeta.IsSharedSource
 		}
 	}
 	if targetQuoteID == 0 {
@@ -91,7 +94,15 @@ func (app *Application) saveQuoteHandler(w http.ResponseWriter, r *http.Request)
 				app.logger.WarnContext(ctx, "activity log failed", "err", err)
 			}
 			app.logger.InfoContext(ctx, "Quote version saved successfully", slog.Int("quoteID", targetQuoteID), slog.Int("version", newVersion), slog.String("name", quoteName))
-			redirectFlash(w, r, "message", "/quotes", loc.Tf("quotes.saved_version", targetQuoteID, newVersion))
+			redirectTarget := "/quotes"
+			if isSharedTarget {
+				redirectTarget = "/quotes?scope=shared"
+			}
+			redirectFlash(w, r, "message", redirectTarget, loc.Tf("quotes.saved_version", targetQuoteID, newVersion))
+			return
+		}
+		if errors.Is(err, store.ErrQuoteReadOnly) {
+			redirectFlash(w, r, "error", "/new", loc.T("quotes.error_shared_edit_revoked"))
 			return
 		}
 		if errors.Is(err, store.ErrQuoteArchived) {
@@ -135,11 +146,24 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := currentUser(r)
 	loc := app.localizer(r)
-	allQuotes, err := app.store.GetAllQuotes(ctx, user.ID)
+
+	ownedQuotes, err := app.store.GetAllQuotes(ctx, user.ID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to fetch quotes", slog.Any("error", err))
 		http.Error(w, "Error fetching quotes", http.StatusInternalServerError)
 		return
+	}
+
+	sharedQuotes, err := app.store.GetSharedQuotesWithUser(ctx, user.ID)
+	if err != nil {
+		app.logger.ErrorContext(ctx, "Failed to fetch shared quotes", slog.Any("error", err))
+		http.Error(w, "Error fetching shared quotes", http.StatusInternalServerError)
+		return
+	}
+
+	scope := "owned"
+	if r.URL.Query().Get("scope") == "shared" {
+		scope = "shared"
 	}
 
 	statusFilter := r.URL.Query().Get("status")
@@ -147,30 +171,54 @@ func (app *Application) quotesHandler(w http.ResponseWriter, r *http.Request) {
 		statusFilter = ""
 	}
 
-	var countActive, countWon, countArchived int
-	filtered := make([]model.Quote, 0, len(allQuotes))
-	for _, q := range allQuotes {
-		switch q.Status {
-		case model.QuoteStatusWon:
-			countWon++
-		case model.QuoteStatusArchived:
-			countArchived++
-		default:
-			countActive++
+	var countAll, countActive, countWon, countArchived int
+	filteredOwned := make([]model.Quote, 0, len(ownedQuotes))
+	filteredShared := make([]model.SharedQuote, 0, len(sharedQuotes))
+
+	if scope == "shared" {
+		countAll = len(sharedQuotes)
+		for _, sq := range sharedQuotes {
+			switch sq.Status {
+			case model.QuoteStatusWon:
+				countWon++
+			case model.QuoteStatusArchived:
+				countArchived++
+			default:
+				countActive++
+			}
+			if statusFilter == "" || sq.Status == statusFilter {
+				filteredShared = append(filteredShared, sq)
+			}
 		}
-		if statusFilter == "" || q.Status == statusFilter {
-			filtered = append(filtered, q)
+	} else {
+		countAll = len(ownedQuotes)
+		for _, q := range ownedQuotes {
+			switch q.Status {
+			case model.QuoteStatusWon:
+				countWon++
+			case model.QuoteStatusArchived:
+				countArchived++
+			default:
+				countActive++
+			}
+			if statusFilter == "" || q.Status == statusFilter {
+				filteredOwned = append(filteredOwned, q)
+			}
 		}
 	}
 
 	data := QuotesPageData{
 		BasePageData:  app.basePageData(r, loc, user),
-		Quotes:        filtered,
+		Scope:         scope,
+		Quotes:        filteredOwned,
+		SharedQuotes:  filteredShared,
 		StatusFilter:  statusFilter,
-		CountAll:      len(allQuotes),
+		CountAll:      countAll,
 		CountActive:   countActive,
 		CountWon:      countWon,
 		CountArchived: countArchived,
+		CountOwned:    len(ownedQuotes),
+		CountShared:   len(sharedQuotes),
 		Error:         r.URL.Query().Get("error"),
 		Message:       r.URL.Query().Get("message"),
 	}
@@ -189,8 +237,17 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	redirectPath := "/quotes"
 	if r.FormValue("redirect_to") == "dashboard" {
 		redirectPath = "/"
-	} else if filter := r.FormValue("redirect_status"); model.IsValidQuoteStatus(filter) {
-		redirectPath = "/quotes?status=" + filter
+	} else {
+		q := url.Values{}
+		if r.FormValue("redirect_scope") == "shared" {
+			q.Set("scope", "shared")
+		}
+		if filter := r.FormValue("redirect_status"); model.IsValidQuoteStatus(filter) {
+			q.Set("status", filter)
+		}
+		if encoded := q.Encode(); encoded != "" {
+			redirectPath = "/quotes?" + encoded
+		}
 	}
 
 	quoteID, err := parseFormID(r, "quote_id")
@@ -206,6 +263,10 @@ func (app *Application) updateQuoteStatusHandler(w http.ResponseWriter, r *http.
 	}
 
 	if err := app.store.UpdateQuoteStatus(ctx, quoteID, user.ID, status); err != nil {
+		if errors.Is(err, store.ErrQuoteReadOnly) {
+			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_status_readonly"))
+			return
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_not_found"))
 			return
@@ -233,28 +294,37 @@ func (app *Application) loadQuoteHandler(w http.ResponseWriter, r *http.Request)
 	user := currentUser(r)
 	loc := app.localizer(r)
 
-	if !requirePost(w, r, "/quotes") {
+	redirectPath := "/quotes"
+	if r.FormValue("redirect_scope") == "shared" {
+		redirectPath = "/quotes?scope=shared"
+	}
+
+	if !requirePost(w, r, redirectPath) {
 		return
 	}
 
 	quoteID, err := parseFormID(r, "quote_id")
 	if err != nil {
-		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_invalid_id"))
+		redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_invalid_id"))
 		return
 	}
 
 	quoteName, err := app.store.LoadQuoteToDraftTx(ctx, quoteID, user.ID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_not_found"))
+			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_not_found"))
+			return
+		}
+		if errors.Is(err, store.ErrQuoteReadOnly) {
+			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_load_readonly"))
 			return
 		}
 		if errors.Is(err, store.ErrQuoteArchived) {
-			redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_load_archived"))
+			redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_load_archived"))
 			return
 		}
 		app.logger.ErrorContext(ctx, "Failed to load quote into draft", slog.Int("quoteID", quoteID), slog.Any("error", err))
-		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_load_failed"))
+		redirectFlash(w, r, "error", redirectPath, loc.T("quotes.error_load_failed"))
 		return
 	}
 
@@ -305,7 +375,8 @@ func (app *Application) duplicateQuoteHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if _, err := app.store.GetQuote(ctx, quoteID, user.ID); err != nil {
+	quote, err := app.store.GetQuote(ctx, quoteID, user.ID)
+	if err != nil {
 		redirectFlash(w, r, "error", "/quotes", loc.T("quotes.error_not_found"))
 		return
 	}
@@ -316,6 +387,10 @@ func (app *Application) duplicateQuoteHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	if quote.UserID != user.ID {
+		redirectFlash(w, r, "message", "/quotes", loc.T("share.copied_success"))
+		return
+	}
 	redirectFlash(w, r, "message", "/quotes", loc.T("quotes.duplicated"))
 }
 
@@ -433,10 +508,20 @@ func (app *Application) quoteVersionsHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	isOwner := quote.UserID == user.ID
+	var ownerEmail string
+	if !isOwner {
+		if owner, err := app.store.GetUserByID(ctx, quote.UserID); err == nil && owner != nil {
+			ownerEmail = owner.Email
+		}
+	}
+
 	data := QuoteVersionsPageData{
 		BasePageData: app.basePageData(r, loc, user),
 		Quote:        quote,
 		Versions:     versions,
+		IsOwner:      isOwner,
+		OwnerEmail:   ownerEmail,
 	}
 	app.render(w, r, "quote_versions.html", data)
 }
@@ -495,7 +580,7 @@ func (app *Application) loadQuoteForExport(ctx context.Context, userID int, quot
 		}
 	}
 
-	settings, err := app.store.GetAllSettings(ctx, userID)
+	settings, err := app.store.GetAllSettings(ctx, quote.UserID)
 	if err != nil {
 		app.logger.ErrorContext(ctx, "Failed to fetch settings for export", slog.Any("error", err))
 		settings = make(map[string]string)
