@@ -272,35 +272,34 @@
         </datalist>
 
         {{if .Records}}
-            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden mb-8">
-                <div class="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700">
+            <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden mb-5">
+                <div class="flex items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-700/30 border-b border-gray-200 dark:border-gray-700">
                     <span class="text-xs text-gray-500 dark:text-gray-400">{{$L.T "editor.drag_hint"}}</span>
                     <span id="reorder-status" class="text-xs font-medium" aria-live="polite"></span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <table class="w-full divide-y divide-gray-200 dark:divide-gray-700">
                         <thead class="bg-gray-50 dark:bg-gray-700/50">
                             <tr>
-                                <th class="px-3 py-3 w-10 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider" aria-label="{{$L.T "editor.drag_aria"}}"></th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_pos"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_name"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_comments"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_unit_net"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_unit_gross"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_markup"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_qty"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_warranty"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_net"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_net_markup"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_line_gross"}}</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "editor.col_actions"}}</th>
+                                <th class="w-7 pl-2.5 pr-1 py-2.5 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom" aria-label="{{$L.T "editor.drag_aria"}}"></th>
+                                <th class="w-9 px-1.5 py-2.5 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_pos"}}</th>
+                                <th class="px-2.5 py-2.5 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_name"}} <span class="font-normal text-gray-400 dark:text-gray-500">/ {{$L.T "editor.col_comments"}}</span></th>
+                                <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_unit_net"}}</th>
+                                <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_unit_gross"}}</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_markup"}}</th>
+                                <th class="px-2 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_qty"}}</th>
+                                <th class="px-2.5 py-2.5 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_warranty"}}</th>
+                                <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom border-l border-gray-200 dark:border-gray-700">{{$L.T "editor.col_line_net"}}</th>
+                                <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_line_net_markup"}}</th>
+                                <th class="px-2.5 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_line_gross"}}</th>
+                                <th class="pl-2 pr-3 py-2.5 text-right text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide leading-tight align-bottom">{{$L.T "editor.col_actions"}}</th>
                             </tr>
                         </thead>
                         <tbody id="records-tbody" class="divide-y divide-gray-200 dark:divide-gray-700">
                             {{range $index, $rec := .Records}}
                             <tr draggable="true" data-record-id="{{$rec.ID}}" class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td class="px-3 py-4 text-center text-gray-400 dark:text-gray-500 drag-handle" title="{{$L.T "editor.drag_tooltip"}}">
-                                    <svg class="inline-block w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <td class="pl-2.5 pr-1 py-2.5 text-center text-gray-400 dark:text-gray-500 drag-handle align-middle" title="{{$L.T "editor.drag_tooltip"}}">
+                                    <svg class="inline-block w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                         <circle cx="5.5" cy="3.5" r="1.25"/>
                                         <circle cx="10.5" cy="3.5" r="1.25"/>
                                         <circle cx="5.5" cy="8" r="1.25"/>
@@ -309,54 +308,56 @@
                                         <circle cx="10.5" cy="12.5" r="1.25"/>
                                     </svg>
                                 </td>
-                                <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400 row-position">{{add $index 1}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$rec.Name}}</td>
-                                <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 comment-cell cursor-pointer" title="{{$L.T "editor.comment_tooltip"}}">{{$rec.Comments}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number $rec.Value}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number $rec.UnitBaseValueWithVAT}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.PercentFixed $rec.Markup}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Int $rec.Quantity}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$rec.Gwarancja}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValue}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValueWithMarkup}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-gray-100">{{$L.Number $rec.LineTotalValueWithVAT}}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm space-x-4">
-                                    <a href="/edit?id={{$rec.ID}}"
-                                       class="text-primary hover:opacity-80 font-medium">{{$L.T "common.edit"}}</a>
-                                    <form method="POST" action="/delete" class="inline" data-confirm="{{$L.T "editor.delete_item_confirm"}}">
-                                        <input type="hidden" name="id" value="{{$rec.ID}}">
-                                        <button type="submit"
-                                                class="text-danger hover:opacity-80 font-medium">
-                                            {{$L.T "common.delete"}}
-                                        </button>
-                                    </form>
+                                <td class="px-1.5 py-2.5 text-center whitespace-nowrap text-xs font-mono text-gray-500 dark:text-gray-400 row-position align-middle">{{add $index 1}}</td>
+                                <td class="px-2.5 py-2.5 text-sm align-middle min-w-[200px] max-w-[340px] 2xl:max-w-[480px]">
+                                    <div class="font-medium text-gray-900 dark:text-gray-100 leading-snug break-words">{{$rec.Name}}</div>
+                                    {{if $rec.Comments}}<div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 leading-snug [overflow-wrap:anywhere] comment-cell cursor-pointer hover:text-gray-700 dark:hover:text-gray-200" title="{{$L.T "editor.comment_tooltip"}}">{{$rec.Comments}}</div>{{end}}
+                                </td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Number $rec.Value}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Number $rec.UnitBaseValueWithVAT}}</td>
+                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.PercentFixed $rec.Markup}}</td>
+                                <td class="px-2 py-2.5 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300 align-middle">{{$L.Int $rec.Quantity}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-xs text-gray-600 dark:text-gray-400 align-middle">{{if $rec.Gwarancja}}{{$rec.Gwarancja}}{{else}}<span class="text-gray-400 dark:text-gray-600">—</span>{{end}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700 align-middle">{{$L.Number $rec.LineTotalValue}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-medium text-gray-900 dark:text-gray-100 align-middle">{{$L.Number $rec.LineTotalValueWithMarkup}}</td>
+                                <td class="px-2.5 py-2.5 whitespace-nowrap text-right text-sm tabular-nums font-bold text-gray-900 dark:text-white align-middle">{{$L.Number $rec.LineTotalValueWithVAT}}</td>
+                                <td class="pl-2 pr-3 py-2.5 whitespace-nowrap text-right text-xs align-middle">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        <a href="/edit?id={{$rec.ID}}"
+                                           class="px-2 py-1 rounded text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 font-medium transition-colors">{{$L.T "common.edit"}}</a>
+                                        <form method="POST" action="/delete" class="inline-flex" data-confirm="{{$L.T "editor.delete_item_confirm"}}">
+                                            <input type="hidden" name="id" value="{{$rec.ID}}">
+                                            <button type="submit"
+                                                    class="px-2 py-1 rounded text-danger hover:bg-red-50 dark:hover:bg-red-900/30 font-medium transition-colors">
+                                                {{$L.T "common.delete"}}
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                             {{end}}
                         </tbody>
-                        <tfoot class="bg-gray-100 dark:bg-gray-800/80 font-bold text-gray-800 dark:text-gray-200">
-                            <tr>
-                                <td colspan="9" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_net"}}</td>
-                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValue}}</td>
-                                <td colspan="3"></td>
-                            </tr>
-                            <tr>
-                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_markup"}}</td>
-                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalMarkup}}</td>
-                                <td colspan="2"></td>
-                            </tr>
-                            <tr>
-                                <td colspan="10" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.T "editor.total_net_markup"}}</td>
-                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValueWithMarkup}}</td>
-                                <td colspan="2"></td>
-                            </tr>
-                            <tr class="text-base">
-                                <td colspan="11" class="px-6 py-3 text-right text-sm uppercase tracking-wider">{{$L.Tf "editor.total_gross" $displayVAT}}</td>
-                                <td class="px-6 py-3 text-sm">{{$L.Number .SumTotalValueWithVAT}}</td>
-                                <td></td>
-                            </tr>
-                        </tfoot>
                     </table>
+                </div>
+                <div class="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                    <div class="grid grid-cols-2 lg:grid-cols-12 gap-3">
+                        <div class="lg:col-span-3 flex flex-col justify-between items-start lg:items-end lg:text-right">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{$L.T "editor.total_net"}}</span>
+                            <span class="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{$L.Number .SumTotalValue}}</span>
+                        </div>
+                        <div class="lg:col-span-2 flex flex-col justify-between items-start lg:items-end lg:text-right lg:border-l border-gray-200 dark:border-gray-700 lg:pl-3">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{$L.T "editor.total_markup"}}</span>
+                            <span class="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{$L.Number .SumTotalMarkup}}</span>
+                        </div>
+                        <div class="lg:col-span-3 flex flex-col justify-between items-start lg:items-end lg:text-right lg:border-l border-gray-200 dark:border-gray-700 lg:pl-3">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{$L.T "editor.total_net_markup"}}</span>
+                            <span class="mt-0.5 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{$L.Number .SumTotalValueWithMarkup}}</span>
+                        </div>
+                        <div class="lg:col-span-4 flex flex-col justify-between items-start lg:items-end lg:text-right lg:border-l border-gray-200 dark:border-gray-700 lg:pl-3">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{$L.Tf "editor.total_gross" $displayVAT}}</span>
+                            <span class="mt-0.5 text-base font-bold tabular-nums text-primary dark:text-blue-400">{{$L.Number .SumTotalValueWithVAT}}</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -758,7 +759,7 @@
             // --- Comment Truncation Logic ---
             document.querySelectorAll('.comment-cell').forEach(cell => {
                 const fullText = cell.textContent.trim();
-                const maxLength = 30; // Truncate after 30 characters
+                const maxLength = 60; // Truncate after 60 characters
                 if (fullText.length > maxLength) {
                     const shortText = fullText.substring(0, maxLength) + '...';
                     cell.textContent = shortText;
