@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0](https://github.com/medpd/quote-generator/compare/v1.3.0...v1.4.0) (2026-12-23)
+
+
+### Features
+
+* add client directory and remove legacy code ([ba9d4a0](https://github.com/medpd/quote-generator/commit/ba9d4a0e81d57d23342cd2dbcbab9353d57e99eb))
+* add client directory and remove legacy code ([48d3b17](https://github.com/medpd/quote-generator/commit/48d3b175722669f381c8a224751244632eda38e1))
+
 ## [1.3.0](https://github.com/medpd/quote-generator/compare/v1.2.0...v1.3.0) (2026-12-23)
 
 
