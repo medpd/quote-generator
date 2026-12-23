@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0](https://github.com/medpd/quote-generator/compare/v1.1.0...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* add native server-side PDF export ([b6f88bf](https://github.com/medpd/quote-generator/commit/b6f88bf79557094a32008ee53005c072e065446b))
+* count only won quotes in dashboard financial summary ([84d20ed](https://github.com/medpd/quote-generator/commit/84d20edf53009d1ac6916ff63ff19a9a199d0378))
+* count only won quotes in dashboard financial summary ([f3fe68d](https://github.com/medpd/quote-generator/commit/f3fe68d6a3125079b8d95e3dc9100f04c86d43ba))
+
+
+### Bug Fixes
+
+* resolve golangci-lint staticcheck issues in internal/pdf ([08f97e8](https://github.com/medpd/quote-generator/commit/08f97e8911ae3334e125378cb218e6db31ee9b34))
+
 ## [1.1.0](https://github.com/medpd/quote-generator/compare/v1.0.2...v1.1.0) (2026-12-22)
 
 
