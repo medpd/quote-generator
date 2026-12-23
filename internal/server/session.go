@@ -6,11 +6,26 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/gorilla/sessions"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/medpd/quote-generator/internal/model"
 )
+
+// sessionName is the name of the signed session cookie.
+const sessionName = "qg_session"
+
+// dummyPasswordHash returns a bcrypt hash (at the same cost as real user
+// hashes) used to keep login timing constant when an email is not registered.
+var dummyPasswordHash = sync.OnceValue(func() []byte {
+	h, err := bcrypt.GenerateFromPassword([]byte("timing-equalization-dummy"), bcrypt.DefaultCost)
+	if err != nil {
+		panic("generate dummy bcrypt hash: " + err.Error())
+	}
+	return h
+})
 
 func currentUser(r *http.Request) *model.User {
 	user, _ := r.Context().Value(userContextKey).(*model.User)

@@ -1,9 +1,15 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,7 +70,7 @@ func TestRequireLogin_InvalidSession(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	// Add a garbage session cookie
-	req.AddCookie(&http.Cookie{Name: "session-name", Value: "garbage"})
+	req.AddCookie(&http.Cookie{Name: sessionName, Value: "garbage"})
 
 	called := false
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -266,5 +272,231 @@ func TestAuthRateLimiter(t *testing.T) {
 	h.ServeHTTP(getW, getReq)
 	if getW.Code != http.StatusOK {
 		t.Errorf("GET status = %d, want 200", getW.Code)
+	}
+}
+
+func TestLimitRequestBody(t *testing.T) {
+	routeLimits := map[string]int64{
+		"/upload": 32,
+	}
+	mw := limitRequestBody(10, routeLimits)
+
+	readHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, err := io.ReadAll(r.Body)
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				http.Error(w, "too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	h := mw(readHandler)
+
+	t.Run("rejects default route exceeding Content-Length", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/form", strings.NewReader("0123456789a"))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("status = %d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+		}
+	})
+
+	t.Run("enforces MaxBytesError when Content-Length is unknown", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/form", io.NopCloser(strings.NewReader("0123456789a")))
+		req.ContentLength = -1
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("status = %d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+		}
+	})
+
+	t.Run("allows override route up to override limit", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(strings.Repeat("x", 24)))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("status = %d, want 200", w.Code)
+		}
+	})
+
+	t.Run("caps override route above override limit via handler MaxBytesError", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(strings.Repeat("x", 40)))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("status = %d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+		}
+	})
+
+	t.Run("does not short-circuit override route before handler runs", func(t *testing.T) {
+		called := false
+		jsonHandler := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "custom"})
+		}))
+		req := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(strings.Repeat("x", 40)))
+		w := httptest.NewRecorder()
+		jsonHandler.ServeHTTP(w, req)
+		if !called {
+			t.Error("expected override route handler to be called so it can return localized JSON")
+		}
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("status = %d, want 400", w.Code)
+		}
+	})
+}
+
+func TestRequestIDMiddleware(t *testing.T) {
+	var gotCtxID string
+	h := requestIDMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotCtxID = requestIDFromContext(r.Context())
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+
+	headerID := w.Header().Get("X-Request-ID")
+	if len(headerID) != 32 {
+		t.Fatalf("X-Request-ID len = %d (%q), want 32", len(headerID), headerID)
+	}
+	if _, err := hex.DecodeString(headerID); err != nil {
+		t.Fatalf("X-Request-ID %q is not valid hex: %v", headerID, err)
+	}
+	if gotCtxID != headerID {
+		t.Errorf("context request_id = %q, want header %q", gotCtxID, headerID)
+	}
+}
+
+func TestRecoverPanic(t *testing.T) {
+	t.Run("recovers panic and logs structured fields", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := wrapLoggerWithRequestID(slog.New(slog.NewJSONHandler(&buf, nil)))
+		app := &Application{logger: logger}
+
+		panicHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			panic("boom")
+		})
+		h := requestIDMiddleware(app.accessLog(app.recoverPanic(panicHandler)))
+
+		req := httptest.NewRequest(http.MethodGet, "/explode", nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+
+		if w.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", w.Code)
+		}
+		out := buf.String()
+		reqID := w.Header().Get("X-Request-ID")
+		for _, want := range []string{`"HTTP handler panic"`, `"boom"`, `"stack"`, reqID} {
+			if !strings.Contains(out, want) {
+				t.Errorf("log output missing %q: %s", want, out)
+			}
+		}
+	})
+
+	t.Run("re-panics http.ErrAbortHandler", func(t *testing.T) {
+		app := &Application{}
+		abortHandler := app.recoverPanic(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			panic(http.ErrAbortHandler)
+		}))
+
+		defer func() {
+			rec := recover()
+			if rec != http.ErrAbortHandler {
+				t.Fatalf("recovered = %v, want http.ErrAbortHandler", rec)
+			}
+		}()
+
+		req := httptest.NewRequest(http.MethodGet, "/abort", nil)
+		abortHandler.ServeHTTP(httptest.NewRecorder(), req)
+	})
+}
+
+func TestAccessLog(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	app := &Application{logger: logger}
+
+	okHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("hello"))
+	})
+	errHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "fail", http.StatusInternalServerError)
+	})
+
+	t.Run("logs method path status bytes request_id and omits query string", func(t *testing.T) {
+		buf.Reset()
+		h := requestIDMiddleware(app.accessLog(okHandler))
+		req := httptest.NewRequest(http.MethodGet, "/quotes?secret=should-not-log", nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+
+		out := buf.String()
+		reqID := w.Header().Get("X-Request-ID")
+		for _, want := range []string{`"GET"`, `"/quotes"`, `"status":200`, `"bytes":5`, reqID} {
+			if !strings.Contains(out, want) {
+				t.Errorf("log missing %q: %s", want, out)
+			}
+		}
+		if strings.Contains(out, "should-not-log") {
+			t.Errorf("access log leaked query string: %s", out)
+		}
+	})
+
+	t.Run("logs /health 200 at debug level", func(t *testing.T) {
+		buf.Reset()
+		h := requestIDMiddleware(app.accessLog(okHandler))
+		req := httptest.NewRequest(http.MethodGet, "/health", nil)
+		h.ServeHTTP(httptest.NewRecorder(), req)
+		if buf.Len() != 0 {
+			t.Errorf("expected no Info log for /health 200, got: %s", buf.String())
+		}
+
+		var dbgBuf bytes.Buffer
+		dbgApp := &Application{logger: slog.New(slog.NewJSONHandler(&dbgBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+		requestIDMiddleware(dbgApp.accessLog(okHandler)).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/health", nil))
+		if !strings.Contains(dbgBuf.String(), `"level":"DEBUG"`) {
+			t.Errorf("expected Debug log for /health 200, got: %s", dbgBuf.String())
+		}
+	})
+
+	t.Run("logs 500 at error level", func(t *testing.T) {
+		buf.Reset()
+		h := requestIDMiddleware(app.accessLog(errHandler))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/boom", nil))
+		if !strings.Contains(buf.String(), `"level":"ERROR"`) {
+			t.Errorf("expected Error log for 500, got: %s", buf.String())
+		}
+	})
+}
+
+func TestRequestIDLogHandler(t *testing.T) {
+	var buf bytes.Buffer
+	logger := wrapLoggerWithRequestID(slog.New(slog.NewJSONHandler(&buf, nil)))
+	ctx := context.WithValue(context.Background(), requestIDContextKey, "abc123")
+
+	logger.InfoContext(ctx, "auto attached")
+	if count := strings.Count(buf.String(), `"request_id"`); count != 1 {
+		t.Errorf("expected 1 request_id field, got %d: %s", count, buf.String())
+	}
+	if !strings.Contains(buf.String(), `"request_id":"abc123"`) {
+		t.Errorf("missing expected request_id value: %s", buf.String())
+	}
+
+	buf.Reset()
+	logger.InfoContext(ctx, "explicit id", slog.String("request_id", "override"))
+	if count := strings.Count(buf.String(), `"request_id"`); count != 1 {
+		t.Errorf("expected no duplicate request_id field, got %d: %s", count, buf.String())
+	}
+	if !strings.Contains(buf.String(), `"request_id":"override"`) {
+		t.Errorf("expected explicit request_id to be preserved: %s", buf.String())
 	}
 }

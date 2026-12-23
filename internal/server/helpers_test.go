@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -351,7 +352,7 @@ func TestNewCookieStore_GeneratesRandomKeyWhenUnset(t *testing.T) {
 	// Two ephemeral stores created without SESSION_KEY must not share a static key.
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	w := httptest.NewRecorder()
-	sess, err := s1.Get(req, "session-name")
+	sess, err := s1.Get(req, sessionName)
 	if err != nil {
 		t.Fatalf("get session: %v", err)
 	}
@@ -364,7 +365,7 @@ func TestNewCookieStore_GeneratesRandomKeyWhenUnset(t *testing.T) {
 	for _, c := range w.Result().Cookies() {
 		req2.AddCookie(c)
 	}
-	if _, err := s2.Get(req2, "session-name"); err == nil {
+	if _, err := s2.Get(req2, sessionName); err == nil {
 		t.Error("expected cookie signed by first ephemeral store to fail verification on second ephemeral store")
 	}
 }
@@ -444,21 +445,38 @@ func TestSanitizeCSVCell(t *testing.T) {
 
 func TestHealthHandler(t *testing.T) {
 	app, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/health", nil)
-	w := httptest.NewRecorder()
-	app.healthHandler(w, req)
-	resp := w.Result()
-	if resp.StatusCode != http.StatusOK {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+
+	check := func(wantVersion string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/health", nil)
+		w := httptest.NewRecorder()
+		app.healthHandler(w, req)
+		resp := w.Result()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+		}
+		ct := resp.Header.Get("Content-Type")
+		if ct != "application/json" {
+			t.Errorf("Content-Type = %q, want application/json", ct)
+		}
+		var payload struct {
+			Status  string `json:"status"`
+			Version string `json:"version"`
+		}
+		if err := json.NewDecoder(w.Body).Decode(&payload); err != nil {
+			t.Fatalf("decode /health JSON: %v", err)
+		}
+		if payload.Status != "ok" {
+			t.Errorf("status = %q, want ok", payload.Status)
+		}
+		if payload.Version != wantVersion {
+			t.Errorf("version = %q, want %q", payload.Version, wantVersion)
+		}
 	}
-	ct := resp.Header.Get("Content-Type")
-	if ct != "application/json" {
-		t.Errorf("Content-Type = %q, want application/json", ct)
-	}
-	body := w.Body.String()
-	if !containsSubstr(body, `"status":"ok"`) {
-		t.Errorf("body = %q, missing ok status", body)
-	}
+
+	check("dev")
+	app.SetVersion("1.7.0")
+	check("1.7.0")
 }
 
 func TestAppCSSHandler(t *testing.T) {

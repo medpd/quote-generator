@@ -128,7 +128,7 @@ func newTestServer(t *testing.T) (*Application, *store.SQLiteRecordStore) {
 }
 
 func attachSession(req *http.Request, app *Application, user *model.User) {
-	session, err := app.sessions.Get(req, "session-name")
+	session, err := app.sessions.Get(req, sessionName)
 	if err != nil {
 		panic(err)
 	}

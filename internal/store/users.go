@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -9,6 +10,20 @@ import (
 
 	"github.com/medpd/quote-generator/internal/model"
 )
+
+// ErrEmailExists is returned when creating a user whose email is already registered.
+var ErrEmailExists = errors.New("store: email already exists")
+
+// wrapUserUniqueErr maps a UNIQUE constraint violation on users.email to ErrEmailExists.
+func wrapUserUniqueErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if IsUniqueConstraintErr(err) {
+		return fmt.Errorf("%w: %w", ErrEmailExists, err)
+	}
+	return err
+}
 
 func (s *SQLiteRecordStore) CreateUser(ctx context.Context, email, password string) error {
 	email = model.NormalizeEmail(email)
@@ -36,7 +51,7 @@ func (s *SQLiteRecordStore) CreateUser(ctx context.Context, email, password stri
 	}
 
 	if _, err = tx.ExecContext(ctx, "INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)", email, string(hashedPassword), isAdmin); err != nil {
-		return err
+		return wrapUserUniqueErr(err)
 	}
 	return tx.Commit()
 }
@@ -124,7 +139,7 @@ func (s *SQLiteRecordStore) CreateUserAdmin(ctx context.Context, email, password
 		adminFlag = 1
 	}
 	_, err = s.db.ExecContext(ctx, "INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)", email, string(hashedPassword), adminFlag)
-	return err
+	return wrapUserUniqueErr(err)
 }
 
 func (s *SQLiteRecordStore) UpdateUserAdmin(ctx context.Context, user model.User) error {
@@ -133,5 +148,5 @@ func (s *SQLiteRecordStore) UpdateUserAdmin(ctx context.Context, user model.User
 		isAdminFlag = 1
 	}
 	_, err := s.db.ExecContext(ctx, "UPDATE users SET email = ?, is_admin = ? WHERE id = ?", user.Email, isAdminFlag, user.ID)
-	return err
+	return wrapUserUniqueErr(err)
 }

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestLoginHandler_GET(t *testing.T) {
@@ -40,7 +42,7 @@ func TestLoginHandler_POST_Valid(t *testing.T) {
 	cookies := w.Result().Cookies()
 	hasSession := false
 	for _, c := range cookies {
-		if c.Name == "session-name" {
+		if c.Name == sessionName {
 			hasSession = true
 		}
 	}
@@ -226,7 +228,7 @@ func TestLoginHandler_CookieDoesNotExposePasswordHash(t *testing.T) {
 	for _, c := range w.Result().Cookies() {
 		req2.AddCookie(c)
 	}
-	sess, err := app.sessions.Get(req2, "session-name")
+	sess, err := app.sessions.Get(req2, sessionName)
 	if err != nil {
 		t.Fatalf("decode session: %v", err)
 	}
@@ -252,5 +254,19 @@ func TestSignupHandler_ShortPasswordRejected(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "co najmniej 8 znaków") {
 		t.Error("expected Polish password length error")
+	}
+}
+
+func TestDummyPasswordHash_UsesDefaultCost(t *testing.T) {
+	hash := dummyPasswordHash()
+	cost, err := bcrypt.Cost(hash)
+	if err != nil {
+		t.Fatalf("bcrypt.Cost: %v", err)
+	}
+	if cost != bcrypt.DefaultCost {
+		t.Errorf("dummy hash cost = %d, want %d", cost, bcrypt.DefaultCost)
+	}
+	if err := bcrypt.CompareHashAndPassword(hash, []byte("wrong")); err == nil {
+		t.Error("expected dummy hash comparison with arbitrary password to fail")
 	}
 }

@@ -1,6 +1,10 @@
 package server
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/medpd/quote-generator/internal/importer"
+)
 
 func (app *Application) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -72,5 +76,20 @@ func (app *Application) routes() http.Handler {
 	adminHandler := http.StripPrefix("/admin", adminMux)
 	mux.Handle("/admin/", app.requireLogin(app.requireAdmin(adminHandler)))
 
-	return securityHeaders(requireSameOrigin(mux))
+	routeBodyLimits := map[string]int64{
+		"/import/preview": importer.MaxExcelUploadBytes,
+		"/import/excel":   importConfirmMaxBodyBytes,
+	}
+
+	return requestIDMiddleware(
+		app.accessLog(
+			app.recoverPanic(
+				securityHeaders(
+					requireSameOrigin(
+						limitRequestBody(defaultMaxBodyBytes, routeBodyLimits)(mux),
+					),
+				),
+			),
+		),
+	)
 }

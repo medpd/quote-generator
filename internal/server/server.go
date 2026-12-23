@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/sessions"
@@ -27,6 +28,7 @@ type Application struct {
 	loc         *time.Location
 	i18n        *i18n.Bundle
 	defaultLang string
+	version     string
 }
 
 // New constructs an initialized Application with embedded templates, session store, and rate limiter.
@@ -34,6 +36,7 @@ func New(logger *slog.Logger, recordStore *store.SQLiteRecordStore, loc *time.Lo
 	if loc == nil {
 		loc = time.UTC
 	}
+	logger = wrapLoggerWithRequestID(logger)
 
 	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(web.TemplatesFS, "templates/*.html", "templates/partials/*.html")
 	if err != nil {
@@ -49,7 +52,23 @@ func New(logger *slog.Logger, recordStore *store.SQLiteRecordStore, loc *time.Lo
 		loc:         loc,
 		i18n:        i18n.Default(),
 		defaultLang: i18n.DefaultLang,
+		version:     "dev",
 	}, nil
+}
+
+// SetVersion sets the application build version reported by /health.
+func (app *Application) SetVersion(v string) {
+	v = strings.TrimSpace(v)
+	if v != "" {
+		app.version = v
+	}
+}
+
+func (app *Application) versionString() string {
+	if app != nil && app.version != "" {
+		return app.version
+	}
+	return "dev"
 }
 
 // SetDefaultLanguage sets the fallback language when no user setting, cookie, or Accept-Language matches.

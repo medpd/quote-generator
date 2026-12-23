@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -17,6 +18,18 @@ import (
 	"github.com/medpd/quote-generator/internal/server"
 	"github.com/medpd/quote-generator/internal/store"
 )
+
+var version = "dev"
+
+func resolvedVersion() string {
+	if version != "" && version != "dev" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
+}
 
 func main() {
 	cfg := config.Load()
@@ -29,14 +42,9 @@ func main() {
 	}
 	defer func() { _ = db.Close() }()
 
-	// SQLite handles one writer at a time; a single pooled connection guarantees
-	// per-connection pragmas (like foreign_keys) apply consistently.
+	// SQLite handles one writer at a time; a single pooled connection avoids
+	// SQLITE_BUSY contention and keeps DSN-configured pragmas consistent.
 	db.SetMaxOpenConns(1)
-
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		logger.Error("Failed to enable SQLite foreign keys", slog.Any("error", err))
-		os.Exit(1)
-	}
 
 	recordStore := store.NewSQLiteRecordStore(db, logger, cfg.Location)
 	if err := recordStore.Init(context.Background()); err != nil {
@@ -54,6 +62,8 @@ func main() {
 		logger.Error("Failed to initialize application server", slog.Any("error", err))
 		os.Exit(1)
 	}
+	appVersion := resolvedVersion()
+	app.SetVersion(appVersion)
 	app.SetDefaultLanguage(cfg.DefaultLanguage)
 
 	srv := &http.Server{
@@ -69,7 +79,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		logger.Info("Server starting", slog.String("addr", cfg.Addr))
+		logger.Info("Server starting", slog.String("addr", cfg.Addr), slog.String("version", appVersion))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("Server failed to start", slog.Any("error", err))
 			os.Exit(1)
