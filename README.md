@@ -27,6 +27,7 @@ A lightweight, self-hosted web application for creating, versioning, managing, a
   - **Classic** (`/print-quote`) and **Modern Editorial** (`/print-quote-alt`) browser print layouts with interactive date pickers, column toggles, and clean `@media print` pagination.
   - Pure-Go server-side PDF export (`/export-quote-pdf`) powered by `github.com/signintech/gopdf` with embedded **Liberation Sans** fonts (SIL OFL 1.1, full Polish/English glyph coverage and tabular numerals), font subsetting, repeating table headers, exact `Page X of Y` running footers, historical version export, live date/column-visibility sync, and a configurable default layout in user settings.
 - **Multi-User & Admin Panel**
+  - Live quote sharing between registered users with **View** (print, PDF, version history, copy to own quotes) and **Edit** (collaborative versioning and status updates while preserving ownership) permissions, share management UI (`/share-quote`), and a **Shared with me** tab (`/quotes?scope=shared`).
   - Dashboard with revenue, markup, status counts, and active draft overview.
   - User management (create/delete users, password resets, admin promotion, toggle open self-registration) and cross-user quote import.
   - Light and dark mode toggle.

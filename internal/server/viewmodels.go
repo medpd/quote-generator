@@ -23,8 +23,18 @@ type AuthPageData struct {
 
 type QuoteVersionsPageData struct {
 	BasePageData
-	Quote    *model.Quote
-	Versions []model.QuoteVersion
+	Quote      *model.Quote
+	Versions   []model.QuoteVersion
+	IsOwner    bool
+	OwnerEmail string
+}
+
+type QuoteSharePageData struct {
+	BasePageData
+	Quote   *model.Quote
+	Shares  []model.QuoteShare
+	Error   string
+	Message string
 }
 
 type PageData struct {
@@ -45,6 +55,7 @@ type PageData struct {
 	QuoteName               string
 	EditingQuoteID          int
 	EditingQuoteVersion     int
+	EditingSharedOwnerEmail string
 	JSConfig                map[string]any
 }
 
@@ -67,12 +78,16 @@ type SettingsData struct {
 
 type QuotesPageData struct {
 	BasePageData
+	Scope         string
 	Quotes        []model.Quote
+	SharedQuotes  []model.SharedQuote
 	StatusFilter  string
 	CountAll      int
 	CountActive   int
 	CountWon      int
 	CountArchived int
+	CountOwned    int
+	CountShared   int
 	Error         string
 	Message       string
 }
@@ -106,6 +121,7 @@ type DashboardData struct {
 	AverageQuoteValue   float64
 	DraftItemCount      int
 	DraftTotalValue     float64
+	SharedQuotesCount   int
 }
 
 type AdminPageData struct {

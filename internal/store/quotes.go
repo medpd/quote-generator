@@ -186,13 +186,22 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var ownerID int
+	var access string
 	var origName, origClient, status string
 	var curVersion int
 	var origVATRate, origTotal, origTotalVAT, origMarkup float64
 	var origCreatedAt time.Time
 	err = tx.QueryRowContext(ctx,
-		"SELECT name, COALESCE(client_company_name, ''), COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup, created_at FROM quotes WHERE id = ? AND user_id = ?",
-		quoteID, userID).Scan(&origName, &origClient, &status, &curVersion, &origVATRate, &origTotal, &origTotalVAT, &origMarkup, &origCreatedAt)
+		`SELECT q.user_id,
+		        CASE WHEN q.user_id = ? THEN 'owner' ELSE COALESCE(qs.permission, '') END,
+		        q.name, COALESCE(q.client_company_name, ''), COALESCE(NULLIF(q.status, ''), 'active'),
+		        COALESCE(q.version, 1), COALESCE(q.vat_rate, 23), q.total_value, q.total_value_with_vat,
+		        q.total_markup, q.created_at
+		FROM quotes q
+		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = ?
+		WHERE q.id = ? AND (q.user_id = ? OR qs.id IS NOT NULL)`,
+		userID, userID, quoteID, userID).Scan(&ownerID, &access, &origName, &origClient, &status, &curVersion, &origVATRate, &origTotal, &origTotalVAT, &origMarkup, &origCreatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, fmt.Errorf("quote with ID %d not found: %w", quoteID, err)
@@ -200,6 +209,9 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 		return 0, fmt.Errorf("error querying existing quote: %w", err)
 	}
 
+	if access != "owner" && access != model.SharePermissionEdit {
+		return 0, fmt.Errorf("quote %d: %w", quoteID, ErrQuoteReadOnly)
+	}
 	if status == model.QuoteStatusArchived {
 		return 0, fmt.Errorf("quote %d: %w", quoteID, ErrQuoteArchived)
 	}
@@ -237,7 +249,7 @@ func (s *SQLiteRecordStore) SaveNewQuoteVersionTx(ctx context.Context, quoteID i
 
 	if _, err := tx.ExecContext(ctx,
 		"UPDATE quotes SET name = ?, client_company_name = ?, version = ?, vat_rate = ?, total_value = ?, total_value_with_vat = ?, total_markup = ?, created_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
-		name, clientName, newVersion, vatRate, total, totalVAT, totalMarkup, quoteID, userID); err != nil {
+		name, clientName, newVersion, vatRate, total, totalVAT, totalMarkup, quoteID, ownerID); err != nil {
 		return 0, fmt.Errorf("error updating quote to version %d: %w", newVersion, err)
 	}
 
@@ -284,16 +296,27 @@ func (s *SQLiteRecordStore) LoadQuoteToDraftTx(ctx context.Context, quoteID int,
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var access string
 	var quoteName, clientName, status string
 	var vatRate float64
 	err = tx.QueryRowContext(ctx,
-		"SELECT name, COALESCE(client_company_name, ''), COALESCE(NULLIF(status, ''), 'active'), COALESCE(vat_rate, 23) FROM quotes WHERE id = ? AND user_id = ?",
-		quoteID, userID).Scan(&quoteName, &clientName, &status, &vatRate)
+		`SELECT CASE WHEN q.user_id = ? THEN 'owner' ELSE COALESCE(qs.permission, '') END,
+		        q.name, COALESCE(q.client_company_name, ''), COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.vat_rate, 23)
+		FROM quotes q
+		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = ?
+		WHERE q.id = ? AND (q.user_id = ? OR qs.id IS NOT NULL)`,
+		userID, userID, quoteID, userID).Scan(&access, &quoteName, &clientName, &status, &vatRate)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", fmt.Errorf("quote with ID %d not found: %w", quoteID, err)
 		}
 		return "", fmt.Errorf("error querying quote: %w", err)
+	}
+	if access == "" {
+		return "", fmt.Errorf("quote with ID %d not found: %w", quoteID, sql.ErrNoRows)
+	}
+	if access != "owner" && access != model.SharePermissionEdit {
+		return "", fmt.Errorf("quote %d: %w", quoteID, ErrQuoteReadOnly)
 	}
 	if status == model.QuoteStatusArchived {
 		return "", fmt.Errorf("quote %d: %w", quoteID, ErrQuoteArchived)
@@ -375,18 +398,35 @@ func (s *SQLiteRecordStore) ClearEmptyDraftVATRate(ctx context.Context, userID i
 
 func (s *SQLiteRecordStore) GetDraftMeta(ctx context.Context, userID int) (*model.DraftMeta, error) {
 	var dm model.DraftMeta
+	var isShared int
 	var vatRate sql.NullFloat64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT dm.source_quote_id, COALESCE(q.version, 0), dm.quote_name, dm.client_company_name, dm.vat_rate
+		`SELECT dm.source_quote_id,
+		        CASE
+		            WHEN q.id IS NOT NULL AND (q.user_id = dm.user_id OR qs.permission = 'edit') THEN COALESCE(q.version, 0)
+		            ELSE 0
+		        END,
+		        CASE
+		            WHEN q.id IS NOT NULL AND q.user_id != dm.user_id AND qs.permission = 'edit' THEN COALESCE(u.email, '')
+		            ELSE ''
+		        END,
+		        CASE
+		            WHEN q.id IS NOT NULL AND q.user_id != dm.user_id THEN 1
+		            ELSE 0
+		        END,
+		        dm.quote_name, dm.client_company_name, dm.vat_rate
 		FROM draft_meta dm
-		LEFT JOIN quotes q ON q.id = dm.source_quote_id AND q.user_id = dm.user_id
-		WHERE dm.user_id = ?`, userID).Scan(&dm.SourceQuoteID, &dm.SourceVersion, &dm.QuoteName, &dm.ClientCompanyName, &vatRate)
+		LEFT JOIN quotes q ON q.id = dm.source_quote_id
+		LEFT JOIN users u ON u.id = q.user_id
+		LEFT JOIN quote_shares qs ON qs.quote_id = q.id AND qs.shared_with_user_id = dm.user_id
+		WHERE dm.user_id = ?`, userID).Scan(&dm.SourceQuoteID, &dm.SourceVersion, &dm.SourceOwnerEmail, &isShared, &dm.QuoteName, &dm.ClientCompanyName, &vatRate)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("error getting draft metadata: %w", err)
 	}
+	dm.IsSharedSource = isShared != 0
 	if vatRate.Valid {
 		v := vatRate.Float64
 		dm.VATRate = &v
@@ -531,7 +571,7 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 	defer func() { _ = tx.Rollback() }()
 
 	row := tx.QueryRowContext(ctx,
-		"SELECT name, client_company_name, COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ?", quoteID)
+		"SELECT name, COALESCE(client_company_name, ''), COALESCE(vat_rate, 23), total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ?", quoteID)
 	var name, clientName string
 	var vatRate, total, totalVAT, totalMarkup float64
 	err = row.Scan(&name, &clientName, &vatRate, &total, &totalVAT, &totalMarkup)
@@ -612,7 +652,13 @@ func (s *SQLiteRecordStore) CopyQuote(ctx context.Context, quoteID int, newUserI
 
 func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]model.Quote, error) {
 	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE user_id = ? ORDER BY created_at DESC", userID)
+		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
+		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
+		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id)
+		FROM quotes q
+		WHERE q.user_id = ?
+		ORDER BY q.created_at DESC`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("error querying quotes: %w", err)
 	}
@@ -622,7 +668,7 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]mod
 	for rows.Next() {
 		var q model.Quote
 		var qn sql.NullString
-		if err := rows.Scan(&q.ID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup); err != nil {
+		if err := rows.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount); err != nil {
 			s.logger.ErrorContext(ctx, "Error scanning a quote row", slog.Any("error", err))
 			continue
 		}
@@ -633,9 +679,12 @@ func (s *SQLiteRecordStore) GetAllQuotes(ctx context.Context, userID int) ([]mod
 }
 
 func (s *SQLiteRecordStore) GetQuoteItems(ctx context.Context, quoteID int, userID int) ([]model.DBRecord, error) {
-	var dbUserID int
-	err := s.db.QueryRowContext(ctx, "SELECT user_id FROM quotes WHERE id = ?", quoteID).Scan(&dbUserID)
-	if err != nil || dbUserID != userID {
+	var hasAccess int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT 1 FROM quotes q
+		WHERE q.id = ? AND (q.user_id = ? OR EXISTS (SELECT 1 FROM quote_shares qs WHERE qs.quote_id = q.id AND qs.shared_with_user_id = ?))`,
+		quoteID, userID, userID).Scan(&hasAccess)
+	if err != nil {
 		return nil, fmt.Errorf("quote not found or access denied")
 	}
 
@@ -696,7 +745,13 @@ func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, 
 	if !model.IsValidQuoteStatus(status) {
 		return fmt.Errorf("invalid quote status: %s", status)
 	}
-	res, err := s.db.ExecContext(ctx, "UPDATE quotes SET status = ? WHERE id = ? AND user_id = ?", status, quoteID, userID)
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE quotes SET status = ?
+		WHERE id = ? AND (user_id = ? OR EXISTS (
+			SELECT 1 FROM quote_shares qs
+			WHERE qs.quote_id = quotes.id AND qs.shared_with_user_id = ? AND qs.permission = ?
+		))`,
+		status, quoteID, userID, userID, model.SharePermissionEdit)
 	if err != nil {
 		return fmt.Errorf("error updating status for quote %d: %w", quoteID, err)
 	}
@@ -705,6 +760,12 @@ func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, 
 		return fmt.Errorf("error checking rows affected for quote %d: %w", quoteID, err)
 	}
 	if affected == 0 {
+		var exists int
+		if checkErr := s.db.QueryRowContext(ctx,
+			"SELECT 1 FROM quote_shares WHERE quote_id = ? AND shared_with_user_id = ?",
+			quoteID, userID).Scan(&exists); checkErr == nil {
+			return fmt.Errorf("quote %d: %w", quoteID, ErrQuoteReadOnly)
+		}
 		return fmt.Errorf("quote with ID %d not found: %w", quoteID, sql.ErrNoRows)
 	}
 	return nil
@@ -712,10 +773,16 @@ func (s *SQLiteRecordStore) UpdateQuoteStatus(ctx context.Context, quoteID int, 
 
 func (s *SQLiteRecordStore) GetQuote(ctx context.Context, quoteID int, userID int) (*model.Quote, error) {
 	row := s.db.QueryRowContext(ctx,
-		"SELECT id, user_id, name, client_company_name, quote_number, COALESCE(NULLIF(status, ''), 'active'), COALESCE(version, 1), COALESCE(vat_rate, 23), created_at, total_value, total_value_with_vat, total_markup FROM quotes WHERE id = ? AND user_id = ?", quoteID, userID)
+		`SELECT q.id, q.user_id, q.name, COALESCE(q.client_company_name, ''), q.quote_number,
+		        COALESCE(NULLIF(q.status, ''), 'active'), COALESCE(q.version, 1), COALESCE(q.vat_rate, 23),
+		        q.created_at, q.total_value, q.total_value_with_vat, q.total_markup,
+		        (SELECT COUNT(*) FROM quote_shares qs WHERE qs.quote_id = q.id)
+		FROM quotes q
+		WHERE q.id = ? AND (q.user_id = ? OR EXISTS (SELECT 1 FROM quote_shares qs WHERE qs.quote_id = q.id AND qs.shared_with_user_id = ?))`,
+		quoteID, userID, userID)
 	var q model.Quote
 	var qn sql.NullString
-	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup)
+	err := row.Scan(&q.ID, &q.UserID, &q.Name, &q.ClientCompanyName, &qn, &q.Status, &q.Version, &q.VATRate, &q.CreatedAt, &q.TotalValue, &q.TotalValueWithVAT, &q.TotalMarkup, &q.ShareCount)
 	q.QuoteNumber = qn.String
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

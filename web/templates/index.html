@@ -351,7 +351,11 @@
                 <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "editor.save_heading"}}</h3>
                 {{if .EditingQuoteID}}
                 <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 px-4 py-3 rounded mb-4 text-sm">
+                    {{if .EditingSharedOwnerEmail}}
+                    {{$L.T "editor.editing_shared_banner_part1"}} <strong>#{{.EditingQuoteID}}</strong> (v{{.EditingQuoteVersion}}, {{$L.Tf "editor.editing_shared_owner" .EditingSharedOwnerEmail}}) {{$L.T "editor.editing_banner_part2"}} <strong>v{{add .EditingQuoteVersion 1}}</strong> {{$L.T "editor.editing_shared_banner_part3"}}
+                    {{else}}
                     {{$L.T "editor.editing_banner_part1"}} <strong>#{{.EditingQuoteID}}</strong> (v{{.EditingQuoteVersion}}) {{$L.T "editor.editing_banner_part2"}} <strong>v{{add .EditingQuoteVersion 1}}</strong> {{$L.T "editor.editing_banner_part3"}}
+                    {{end}}
                 </div>
                 {{end}}
                 <form action="/save-quote" method="post" class="flex flex-col md:flex-row md:items-end gap-3">

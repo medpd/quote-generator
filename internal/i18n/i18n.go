@@ -406,6 +406,14 @@ func (l *Localizer) StatusLabel(status string) string {
 	}
 }
 
+// SharePermissionLabel returns the localized label for a quote share permission.
+func (l *Localizer) SharePermissionLabel(permission string) string {
+	if permission == model.SharePermissionEdit {
+		return l.T("share.permission_edit")
+	}
+	return l.T("share.permission_view")
+}
+
 // ActivityLabel returns the localized label for an activity log action, or the raw action if unknown.
 func (l *Localizer) ActivityLabel(action string) string {
 	key := "activity." + action

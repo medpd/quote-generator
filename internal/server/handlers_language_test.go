@@ -180,6 +180,8 @@ func TestAllPagesRenderInPolishAndEnglishWithProperNumberFormatting(t *testing.T
 		"/",
 		"/new",
 		"/quotes",
+		"/quotes?scope=shared",
+		"/share-quote?id=" + qidStr,
 		"/quote-versions?id=" + qidStr,
 		"/print-quote?id=" + qidStr,
 		"/print-quote-alt?id=" + qidStr,

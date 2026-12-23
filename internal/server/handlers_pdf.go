@@ -59,7 +59,13 @@ func (app *Application) exportQuotePDFHandler(w http.ResponseWriter, r *http.Req
 		}
 		layout = parsed
 	} else {
-		parsed, ok := pdf.ParseLayout(loaded.Settings["default_pdf_layout"])
+		rawDefault := loaded.Settings["default_pdf_layout"]
+		if loaded.Quote.UserID != user.ID {
+			if viewerLayout, err := app.store.GetSetting(ctx, "default_pdf_layout", user.ID); err == nil && viewerLayout != "" {
+				rawDefault = viewerLayout
+			}
+		}
+		parsed, ok := pdf.ParseLayout(rawDefault)
 		if !ok {
 			parsed = pdf.LayoutModern
 		}

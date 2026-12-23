@@ -11,12 +11,23 @@
             <div>
                 <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-200">{{$L.Tf "versions.heading" .Quote.Name}}</h1>
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {{$L.Tf "versions.meta" .Quote.ID .Quote.QuoteNumber .Quote.Version}}
+                    {{$L.Tf "versions.meta" .Quote.ID .Quote.QuoteNumber .Quote.Version}}{{if and (not .IsOwner) .OwnerEmail}} · {{$L.Tf "versions.shared_by" .OwnerEmail}}{{end}}
                 </p>
             </div>
-            <a href="/quotes" class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
-                &larr; {{$L.T "versions.back"}}
-            </a>
+            <div class="flex items-center gap-2">
+                {{if .IsOwner}}
+                <a href="/share-quote?id={{.Quote.ID}}" class="px-4 py-2 text-sm font-medium bg-sky-600 text-white rounded-md hover:bg-sky-700 transition-colors">
+                    {{$L.T "quotes.share"}}
+                </a>
+                <a href="/quotes" class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                    &larr; {{$L.T "versions.back"}}
+                </a>
+                {{else}}
+                <a href="/quotes?scope=shared" class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                    &larr; {{$L.T "versions.back_shared"}}
+                </a>
+                {{end}}
+            </div>
         </div>
 
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">

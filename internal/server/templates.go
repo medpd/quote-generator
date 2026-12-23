@@ -12,15 +12,17 @@ import (
 )
 
 var activityLabels = map[string]string{
-	model.ActionAdd:         "Dodano",
-	model.ActionEdit:        "Zmieniono",
-	model.ActionDelete:      "Usunięto",
-	model.ActionClear:       "Wyczyszczono szkic",
-	model.ActionImport:      "Zaimportowano z Excela",
-	model.ActionSaveQuote:   "Zapisano ofertę",
-	model.ActionSaveVersion: "Zapisano nową wersję oferty",
-	model.ActionLoadQuote:   "Wczytano ofertę",
-	model.ActionQuoteStatus: "Zmieniono status oferty",
+	model.ActionAdd:          "Dodano",
+	model.ActionEdit:         "Zmieniono",
+	model.ActionDelete:       "Usunięto",
+	model.ActionClear:        "Wyczyszczono szkic",
+	model.ActionImport:       "Zaimportowano z Excela",
+	model.ActionSaveQuote:    "Zapisano ofertę",
+	model.ActionSaveVersion:  "Zapisano nową wersję oferty",
+	model.ActionLoadQuote:    "Wczytano ofertę",
+	model.ActionQuoteStatus:  "Zmieniono status oferty",
+	model.ActionShareQuote:   "Udostępniono ofertę",
+	model.ActionUnshareQuote: "Cofnięto udostępnienie",
 }
 
 var quoteStatusLabels = map[string]string{

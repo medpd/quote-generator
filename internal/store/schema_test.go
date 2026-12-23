@@ -11,7 +11,7 @@ func TestInitCreatesTables(t *testing.T) {
 	store := newTestDB(t)
 	ctx := context.Background()
 
-	tables := []string{"users", "records", "settings", "quotes", "quote_items", "quote_versions", "quote_version_items", "draft_meta", "app_settings", "activity_log"}
+	tables := []string{"users", "records", "settings", "quotes", "quote_items", "quote_versions", "quote_version_items", "draft_meta", "app_settings", "activity_log", "quote_shares"}
 	for _, table := range tables {
 		var count int
 		err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&count)
@@ -43,6 +43,16 @@ func TestInitCreatesIndex(t *testing.T) {
 	}
 	if count != 1 {
 		t.Error("idx_quotes_quote_number unique index not found")
+	}
+
+	for _, idx := range []string{"idx_quote_shares_recipient", "idx_quote_shares_quote"} {
+		err = store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name=?", idx).Scan(&count)
+		if err != nil {
+			t.Fatalf("query index %s: %v", idx, err)
+		}
+		if count != 1 {
+			t.Errorf("%s index not found", idx)
+		}
 	}
 }
 

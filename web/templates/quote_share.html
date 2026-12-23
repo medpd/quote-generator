@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}" class="light">
+<head>
+{{template "head" (.L.T "share.title")}}
+</head>
+<body class="font-sans bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+    {{template "navbar" .}}
+    {{$L := .L}}
+    <div class="container mx-auto px-6 py-8">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-200">{{$L.Tf "share.heading" .Quote.Name}}</h1>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    {{$L.Tf "share.meta" .Quote.ID .Quote.QuoteNumber .Quote.Version}}
+                </p>
+            </div>
+            <a href="/quotes" class="px-4 py-2 text-sm font-medium bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors">
+                &larr; {{$L.T "versions.back"}}
+            </a>
+        </div>
+
+        {{if .Error}}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300">
+            {{$L.T "common.error_prefix"}} {{.Error}}
+        </div>
+        {{end}}
+        {{if .Message}}
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300">
+            {{.Message}}
+        </div>
+        {{end}}
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800 dark:text-gray-200">{{$L.T "share.form_heading"}}</h2>
+            <form action="/share-quote" method="post" class="flex flex-col md:flex-row md:items-end gap-3">
+                <input type="hidden" name="quote_id" value="{{.Quote.ID}}">
+                <div class="flex-grow">
+                    <label for="share-email" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "share.email_label"}}</label>
+                    <input type="email" id="share-email" name="email" required
+                           placeholder="{{$L.T "share.email_placeholder"}}"
+                           class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                </div>
+                <div class="md:w-80">
+                    <label for="share-permission" class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">{{$L.T "share.permission_label"}}</label>
+                    <select id="share-permission" name="permission"
+                            class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100">
+                        <option value="view">{{$L.T "share.permission_view_desc"}}</option>
+                        <option value="edit">{{$L.T "share.permission_edit_desc"}}</option>
+                    </select>
+                </div>
+                <button type="submit"
+                        class="px-6 py-2 bg-sky-600 text-white font-medium rounded-md hover:bg-sky-700 transition-colors whitespace-nowrap cursor-pointer">
+                    {{$L.T "share.submit"}}
+                </button>
+            </form>
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{$L.T "share.form_hint"}}</p>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">{{$L.T "share.list_heading"}}</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-700/50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "share.col_email"}}</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "share.col_permission"}}</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "share.col_shared_at"}}</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "share.col_actions"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {{$quoteID := .Quote.ID}}
+                        {{range .Shares}}
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{.SharedWithEmail}}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <form action="/share-quote" method="post" class="inline">
+                                    <input type="hidden" name="quote_id" value="{{$quoteID}}">
+                                    <input type="hidden" name="email" value="{{.SharedWithEmail}}">
+                                    <select name="permission" onchange="this.form.submit()" aria-label="{{$L.Tf "share.permission_aria" .SharedWithEmail}}"
+                                            class="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-primary {{if eq .Permission "edit"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
+                                        <option value="view" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Permission "view"}}selected{{end}}>{{$L.T "share.permission_view"}}</option>
+                                        <option value="edit" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Permission "edit"}}selected{{end}}>{{$L.T "share.permission_edit"}}</option>
+                                    </select>
+                                </form>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.DateTime .CreatedAt}}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <form action="/unshare-quote" method="post" class="inline" data-confirm="{{$L.Tf "share.revoke_confirm" .SharedWithEmail}}">
+                                    <input type="hidden" name="quote_id" value="{{$quoteID}}">
+                                    <input type="hidden" name="target_user_id" value="{{.SharedWithUserID}}">
+                                    <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-danger rounded-md hover:opacity-90 transition-opacity cursor-pointer border-none">
+                                        {{$L.T "share.revoke"}}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr>
+                            <td colspan="4" class="px-6 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{$L.T "share.empty"}}</td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
