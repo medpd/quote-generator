@@ -2,6 +2,8 @@ package exporter
 
 import (
 	"bytes"
+	"context"
+	"log/slog"
 	"math"
 	"strconv"
 	"strings"
@@ -20,7 +22,7 @@ func approxEqual(a, b float64) bool {
 }
 
 func sampleQuoteDoc(loc *i18n.Localizer, quoteName string, vatRate float64, items []model.DBRecord) QuoteDocument {
-	displayItems, totals := model.DBRecordsToDisplayRecords(nil, nil, items, vatRate)
+	displayItems, totals := model.DBRecordsToDisplayRecords(context.Background(), slog.New(slog.DiscardHandler), items, vatRate)
 	return QuoteDocument{
 		Localizer: loc,
 		Quote: &model.Quote{
