@@ -119,6 +119,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number .TotalValueWithVAT}}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm space-x-3">
                             <a href="/pdf-quote?id={{.ID}}" class="text-emerald-600 dark:text-emerald-400 hover:opacity-80 font-medium" title="{{$L.T "dashboard.pdf_tooltip"}}">{{$L.T "dashboard.pdf"}}</a>
+                            <a href="/export-quote-excel?id={{.ID}}" class="text-green-600 dark:text-green-400 hover:opacity-80 font-medium" title="{{$L.T "dashboard.excel_tooltip"}}">{{$L.T "dashboard.excel"}}</a>
                             <a href="/share-quote?id={{.ID}}" class="text-sky-600 dark:text-sky-400 hover:opacity-80 text-xs font-medium" title="{{$L.T "dashboard.share_tooltip"}}">{{$L.T "dashboard.share"}}{{if gt .ShareCount 0}} ({{.ShareCount}}){{end}}</a>
                             {{if eq .Status "archived"}}
                             <span title="{{$L.T "quotes.archived_tooltip"}}" class="text-gray-400 dark:text-gray-500 font-medium cursor-not-allowed">{{$L.T "dashboard.load"}}</span>

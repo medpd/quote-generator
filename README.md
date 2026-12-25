@@ -23,9 +23,10 @@ A lightweight, self-hosted web application for creating, versioning, managing, a
   - Status workflow: **Active** (`active`), **Won** (`won`), and **Archived** (`archived` — protected against accidental edits).
   - Automatic version history (`v1`, `v2`, …) when saving changes under the same quote name, with full version browsing and historical print rendering.
   - One-click quote duplication and full CSV export (with spreadsheet formula-injection sanitization).
-- **Excel (`.xlsx` / `.xlsm`) Import**
+- **Excel (`.xlsx` / `.xlsm`) Import & Export**
   - Downloadable ready-to-use `.xlsx` template (`/import/template.xlsx`).
   - Multi-sheet upload preview supporting both simple tabular sheets and multi-row *Kalkulator* margin spreadsheets, with append or replace-draft modes and ZIP-bomb protection.
+  - Single-quote Excel export (`/export-quote-excel`) generating a formula-driven two-sheet `.xlsx` workbook (line items compatible with lossless re-import plus a localized summary sheet with client/seller details, VAT rate, and totals), including historical version and language query support.
 - **Interactive PDF Preview & Native Server-Side PDF Export**
   - Dedicated **PDF Preview & Export** page (`/pdf-quote`) with a live embedded PDF preview, template switcher (**Modern** / **Classic**), PDF-only language selector, issue/valid-until date pickers, column-visibility toggles (unit net/gross, line net/gross, warranty), reset-to-defaults, open-in-new-tab, and download actions.
   - Pure-Go server-side PDF export (`/export-quote-pdf`) powered by `github.com/signintech/gopdf` with embedded **Liberation Sans** fonts (SIL OFL 1.1, full Polish/English glyph coverage and tabular numerals), font subsetting, repeating table headers, exact `Page X of Y` running footers, historical version export, and a configurable default layout in user settings.
@@ -149,6 +150,7 @@ Locales are auto-discovered from embedded JSON files under `internal/i18n/locale
 │   ├── model/              # Domain structs, integer-grosze financial math, price/VAT parsing
 │   ├── store/              # SQLite schema, migrations, and transactional queries
 │   ├── importer/           # .xlsx/.xlsm workbook parser and Excel template generator
+│   ├── exporter/           # Single-quote .xlsx workbook exporter (importer-compatible + formulas)
 │   ├── pdf/                # Pure-Go A4 PDF renderer (Modern/Classic layouts + embedded Liberation Sans fonts)
 │   └── server/             # HTTP routing, middleware, sessions, template funcs, handlers
 ├── web/

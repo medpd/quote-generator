@@ -197,6 +197,7 @@ func (app *Application) pdfPreviewHandler(w http.ResponseWriter, r *http.Request
 		HideSubject:       opts.Columns.HideSubject,
 		PreviewPDFURL:     buildExportPDFURL(loaded.Quote.ID, requestedVersion, opts, "inline"),
 		DownloadPDFURL:    buildExportPDFURL(loaded.Quote.ID, requestedVersion, opts, "attachment"),
+		DownloadExcelURL:  buildExportExcelURL(loaded.Quote.ID, requestedVersion, opts.Localizer.Lang()),
 	}
 
 	app.render(w, r, "quote_pdf_preview.html", data)

@@ -38,6 +38,12 @@
                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                     {{$L.T "pdf_preview.open_new_tab"}}
                 </a>
+                <a id="download-excel-link"
+                   href="{{.DownloadExcelURL}}"
+                   title="{{$L.T "quotes.excel_tooltip"}}"
+                   class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                    {{$L.T "pdf_preview.download_excel"}}
+                </a>
                 <a id="download-pdf-link"
                    href="{{.DownloadPDFURL}}"
                    class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors shadow-sm">
@@ -228,6 +234,7 @@
             var statusText = document.getElementById("pdf-preview-status");
             var statusDot = document.getElementById("pdf-status-dot");
             var downloadLink = document.getElementById("download-pdf-link");
+            var downloadExcelLink = document.getElementById("download-excel-link");
             var openTabLink = document.getElementById("open-pdf-tab-link");
             var langSelect = document.getElementById("pdf-lang");
             var issueDateInput = document.getElementById("pdf-issue-date");
@@ -319,6 +326,13 @@
                 var pageURL = buildPageURL();
 
                 if (downloadLink) downloadLink.href = downloadURL;
+                if (downloadExcelLink) {
+                    var excelParams = new URLSearchParams();
+                    if (quoteID) excelParams.set("id", quoteID);
+                    if (quoteVersion && parseInt(quoteVersion, 10) > 0) excelParams.set("version", quoteVersion);
+                    if (langSelect && langSelect.value) excelParams.set("lang", langSelect.value);
+                    downloadExcelLink.href = "/export-quote-excel?" + excelParams.toString();
+                }
                 if (openTabLink) openTabLink.href = inlineURL;
                 document.querySelectorAll("[data-pdf-download-mirror]").forEach(function (el) {
                     el.href = downloadURL;
