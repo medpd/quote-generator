@@ -803,3 +803,129 @@ func TestPrintAndCSV_DescriptionAndLinkBehavior(t *testing.T) {
 		t.Errorf("CSV data missing description or link: %q", dataLine)
 	}
 }
+
+func TestQuoteActionsMarkup(t *testing.T) {
+	app, store := newTestServer(t)
+	owner := seedUser(t, store, "actions-owner@test.com", "pass", false)
+	viewer := seedUser(t, store, "actions-viewer@test.com", "pass", false)
+	handler := app.routes()
+
+	qid := seedQuote(t, store, owner.ID, "Compact Actions Quote", []model.DBRecord{
+		{Name: "Laptop", Value: "5000.00", Quantity: 1, Markup: "10.00"},
+	})
+	if _, err := store.ShareQuote(context.Background(), int(qid), owner.ID, viewer.ID, model.SharePermissionView); err != nil {
+		t.Fatalf("ShareQuote: %v", err)
+	}
+	qidStr := strconv.FormatInt(qid, 10)
+
+	cases := []struct {
+		name      string
+		user      *model.User
+		path      string
+		want      []string
+		forbidden []string
+	}{
+		{
+			name: "dashboard owned",
+			user: owner,
+			path: "/",
+			want: []string{
+				"quote-table-wrapper",
+				`role="region"`,
+				`tabindex="0"`,
+				`command="toggle-popover"`,
+				`popover="auto"`,
+				`focusgroup="menu nomemory"`,
+				`action="/load-quote"`,
+				`/pdf-quote?id=` + qidStr,
+				`/export-quote-excel?id=` + qidStr,
+				`/share-quote?id=` + qidStr,
+				`action="/duplicate-quote"`,
+				`action="/delete-quote"`,
+				`/quote-versions?id=` + qidStr,
+			},
+			forbidden: []string{
+				`popovertarget=`,
+				`popovertargetaction=`,
+				`role="menu"`,
+				`role="menuitem"`,
+			},
+		},
+		{
+			name: "quotes owned",
+			user: owner,
+			path: "/quotes",
+			want: []string{
+				"quote-table-wrapper",
+				`role="region"`,
+				`tabindex="0"`,
+				`command="toggle-popover"`,
+				`popover="auto"`,
+				`focusgroup="menu nomemory"`,
+				`command="--sort"`,
+				`action="/load-quote"`,
+				`/pdf-quote?id=` + qidStr,
+				`/export-quote-excel?id=` + qidStr,
+				`/share-quote?id=` + qidStr,
+				`action="/duplicate-quote"`,
+				`action="/delete-quote"`,
+				`/quote-versions?id=` + qidStr,
+				"Udostępniona (1)",
+			},
+			forbidden: []string{
+				`popovertarget=`,
+				`popovertargetaction=`,
+				`role="menu"`,
+				`role="menuitem"`,
+			},
+		},
+		{
+			name: "quotes shared view-only",
+			user: viewer,
+			path: "/quotes?scope=shared",
+			want: []string{
+				"quote-table-wrapper",
+				`role="region"`,
+				`tabindex="0"`,
+				`command="toggle-popover"`,
+				`popover="auto"`,
+				`focusgroup="menu nomemory"`,
+				`/pdf-quote?id=` + qidStr,
+				`/export-quote-excel?id=` + qidStr,
+				`action="/duplicate-quote"`,
+				`action="/leave-shared-quote"`,
+				`/quote-versions?id=` + qidStr,
+			},
+			forbidden: []string{
+				`popovertarget=`,
+				`popovertargetaction=`,
+				`role="menu"`,
+				`role="menuitem"`,
+				`action="/load-quote"`,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			attachSession(req, app, tc.user)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want 200", tc.path, w.Code)
+			}
+			body := w.Body.String()
+			for _, sub := range tc.want {
+				if !strings.Contains(body, sub) {
+					t.Errorf("GET %s missing %q", tc.path, sub)
+				}
+			}
+			for _, bad := range tc.forbidden {
+				if strings.Contains(body, bad) {
+					t.Errorf("GET %s unexpectedly contains %q", tc.path, bad)
+				}
+			}
+		})
+	}
+}

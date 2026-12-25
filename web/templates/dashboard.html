@@ -7,13 +7,13 @@
     {{template "navbar" .}}
     {{$L := .L}}
     {{$fmt := .L.Format}}
-    <div class="container mx-auto px-6 py-8">
+    <div class="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <h1 class="text-3xl font-bold mb-6 text-gray-800 dark:text-gray-200">{{$L.T "dashboard.heading"}}</h1>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
                 <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.kpi_quotes_count"}}</p>
-                <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-gray-100">{{$L.Int .TotalQuotes}}</p>
+                <p class="mt-2 text-2xl 2xl:text-3xl font-bold tabular-nums text-gray-900 dark:text-gray-100">{{$L.Int .TotalQuotes}}</p>
                 <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     <span class="text-blue-600 dark:text-blue-400 font-medium">{{$L.Int .ActiveQuotes}} {{$L.T "dashboard.kpi_active_short"}}</span> &middot;
                     <span class="text-green-600 dark:text-green-400 font-medium">{{$L.Int .WonQuotes}} {{$L.T "dashboard.kpi_won_short"}}</span> &middot;
@@ -22,32 +22,32 @@
             </div>
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
                 <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.kpi_revenue_net"}}</p>
-                <p class="mt-2 text-3xl font-bold text-primary">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalRevenue}}{{else}}{{$L.Number .TotalRevenue}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
+                <p class="mt-2 text-2xl 2xl:text-3xl font-bold tabular-nums text-primary">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalRevenue}}{{else}}{{$L.Number .TotalRevenue}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
             </div>
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
                 <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.kpi_revenue_gross"}}</p>
-                <p class="mt-2 text-3xl font-bold text-success">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalRevenueWithVAT}}{{else}}{{$L.Number .TotalRevenueWithVAT}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
+                <p class="mt-2 text-2xl 2xl:text-3xl font-bold tabular-nums text-success">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalRevenueWithVAT}}{{else}}{{$L.Number .TotalRevenueWithVAT}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
             </div>
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
                 <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.kpi_avg_value"}}</p>
-                <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-gray-100">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .AverageQuoteValue}}{{else}}{{$L.Number .AverageQuoteValue}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
+                <p class="mt-2 text-2xl 2xl:text-3xl font-bold tabular-nums text-gray-900 dark:text-gray-100">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .AverageQuoteValue}}{{else}}{{$L.Number .AverageQuoteValue}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
             </div>
             <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-5 shadow-sm">
                 <p class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.kpi_markup_earned"}}</p>
-                <p class="mt-2 text-3xl font-bold text-warning">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalMarkupEarned}}{{else}}{{$L.Number .TotalMarkupEarned}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
+                <p class="mt-2 text-2xl 2xl:text-3xl font-bold tabular-nums text-warning">{{if eq $fmt.CurrencyPosition "prefix"}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{$fmt.CurrencySpace}}{{$L.Number .TotalMarkupEarned}}{{else}}{{$L.Number .TotalMarkupEarned}}{{$fmt.CurrencySpace}}<span class="text-sm font-normal text-gray-500 dark:text-gray-400">{{$fmt.CurrencyCode}}</span>{{end}}</p>
             </div>
         </div>
 
         {{if .DraftItemCount}}
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-8 shadow-sm">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h3 class="text-xl font-semibold text-gray-800 dark:text-gray-200">{{$L.T "dashboard.current_draft"}}</h3>
                     <p class="text-gray-600 dark:text-gray-400 mt-1">{{$L.Tn "dashboard.draft_items" .DraftItemCount}}</p>
                 </div>
                 <div class="text-right">
                     <p class="text-sm text-gray-500 dark:text-gray-400">{{$L.T "dashboard.draft_net_total"}}</p>
-                    <p class="text-2xl font-bold text-primary">{{$L.Money .DraftTotalValue}}</p>
+                    <p class="text-2xl font-bold tabular-nums text-primary">{{$L.Money .DraftTotalValue}}</p>
                 </div>
             </div>
             <div class="mt-4">
@@ -68,9 +68,9 @@
         </div>
         {{end}}
 
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">{{$L.T "dashboard.recent_quotes"}}</h2>
-            <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 id="dashboard-recent-quotes-heading" class="text-xl font-semibold text-gray-800 dark:text-gray-200">{{$L.T "dashboard.recent_quotes"}}</h2>
+            <div class="flex flex-wrap items-center gap-4">
                 {{if gt .SharedQuotesCount 0}}
                 <a href="/quotes?scope=shared" class="text-sm text-sky-600 dark:text-sky-400 hover:underline font-medium">{{$L.Tf "dashboard.shared_with_me" ($L.Int .SharedQuotesCount)}} &rarr;</a>
                 {{end}}
@@ -80,64 +80,58 @@
 
         {{if .Quotes}}
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-700/50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_quote_number"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_name"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_client"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_status"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_date"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_net"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_gross"}}</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_actions"}}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    {{range .Quotes}}
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">{{.QuoteNumber}}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
-                            {{.Name}}
-                            <a href="/quote-versions?id={{.ID}}" title="{{$L.T "dashboard.version_tooltip"}}" class="ml-1 inline-block px-1.5 py-0.5 text-xs font-mono rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">v{{.Version}}</a>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{if .ClientID}}<a href="/quotes?client_id={{.ClientID}}" class="text-primary hover:underline">{{.ClientCompanyName}}</a>{{else}}{{.ClientCompanyName}}{{end}}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm">
-                            <form action="/quote-status" method="post" class="inline">
-                                <input type="hidden" name="quote_id" value="{{.ID}}">
-                                <input type="hidden" name="redirect_to" value="dashboard">
-                                <select name="status" onchange="this.form.submit()" aria-label="{{$L.Tf "dashboard.status_aria" .ID}}"
-                                    class="text-xs font-semibold rounded-full px-2.5 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-primary {{if eq .Status "won"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else if eq .Status "archived"}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
-                                    <option value="active" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "active"}}selected{{end}}>{{$L.T "status.active"}}</option>
-                                    <option value="won" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "won"}}selected{{end}}>{{$L.T "status.won"}}</option>
-                                    <option value="archived" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "archived"}}selected{{end}}>{{$L.T "status.archived"}}</option>
-                                </select>
-                            </form>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.DateTime .CreatedAt}}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number .TotalValue}}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{$L.Number .TotalValueWithVAT}}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm space-x-3">
-                            <a href="/pdf-quote?id={{.ID}}" class="text-emerald-600 dark:text-emerald-400 hover:opacity-80 font-medium" title="{{$L.T "dashboard.pdf_tooltip"}}">{{$L.T "dashboard.pdf"}}</a>
-                            <a href="/export-quote-excel?id={{.ID}}" class="text-green-600 dark:text-green-400 hover:opacity-80 font-medium" title="{{$L.T "dashboard.excel_tooltip"}}">{{$L.T "dashboard.excel"}}</a>
-                            <a href="/share-quote?id={{.ID}}" class="text-sky-600 dark:text-sky-400 hover:opacity-80 text-xs font-medium" title="{{$L.T "dashboard.share_tooltip"}}">{{$L.T "dashboard.share"}}{{if gt .ShareCount 0}} ({{.ShareCount}}){{end}}</a>
-                            {{if eq .Status "archived"}}
-                            <span title="{{$L.T "quotes.archived_tooltip"}}" class="text-gray-400 dark:text-gray-500 font-medium cursor-not-allowed">{{$L.T "dashboard.load"}}</span>
-                            {{else}}
-                            <form action="/load-quote" method="post" class="inline">
-                                <input type="hidden" name="quote_id" value="{{.ID}}">
-                                <button type="submit" class="text-primary hover:opacity-80 font-medium">{{$L.T "dashboard.load"}}</button>
-                            </form>
-                            {{end}}
-                            <form action="/delete-quote" method="post" class="inline" data-confirm="{{$L.T "dashboard.delete_confirm"}}">
-                                <input type="hidden" name="quote_id" value="{{.ID}}">
-                                <button type="submit" class="text-danger hover:opacity-80 font-medium">{{$L.T "common.delete"}}</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
+            <div tabindex="0" role="region" aria-labelledby="dashboard-recent-quotes-heading" class="quote-table-wrapper">
+                <table class="quote-table w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead class="bg-gray-50 dark:bg-gray-700/50">
+                        <tr>
+                            <th scope="col" class="px-3.5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_quote"}}</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_client"}}</th>
+                            <th scope="col" class="w-px px-2.5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_status"}}</th>
+                            <th scope="col" class="w-px px-2.5 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_date"}}</th>
+                            <th scope="col" class="w-px px-2.5 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_net"}}</th>
+                            <th scope="col" class="w-px px-2.5 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_gross"}}</th>
+                            <th scope="col" class="w-px pl-2 pr-3.5 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{$L.T "dashboard.col_actions"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        {{range .Quotes}}
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors {{if eq .Status "archived"}}opacity-75{{end}}">
+                            <td class="quote-cell-primary px-3.5 py-3 text-sm">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-medium text-gray-900 dark:text-gray-100 break-words">{{.Name}}</span>
+                                    <a href="/quote-versions?id={{.ID}}" title="{{$L.T "dashboard.version_tooltip"}}" class="inline-block px-1.5 py-0.5 text-xs font-mono rounded bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600">v{{.Version}}</a>
+                                    {{if gt .ShareCount 0}}
+                                    <a href="/share-quote?id={{.ID}}" title="{{$L.T "quotes.shared_badge_tooltip"}}" class="inline-block px-1.5 py-0.5 text-xs font-medium rounded bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200 hover:bg-sky-200 dark:hover:bg-sky-900/60">{{$L.Tf "quotes.shared_badge" .ShareCount}}</a>
+                                    {{end}}
+                                </div>
+                                {{if .QuoteNumber}}
+                                <div class="text-xs font-mono text-gray-500 dark:text-gray-400 mt-0.5">{{.QuoteNumber}}</div>
+                                {{end}}
+                            </td>
+                            <td data-label="{{$L.T "dashboard.col_client"}}" class="px-3 py-3 text-sm max-w-[180px] break-words text-gray-700 dark:text-gray-300">{{if .ClientID}}<a href="/quotes?client_id={{.ClientID}}" class="text-primary hover:underline">{{.ClientCompanyName}}</a>{{else}}{{.ClientCompanyName}}{{end}}</td>
+                            <td data-label="{{$L.T "dashboard.col_status"}}" class="px-2.5 py-3 whitespace-nowrap text-sm">
+                                <form action="/quote-status" method="post" class="inline">
+                                    <input type="hidden" name="quote_id" value="{{.ID}}">
+                                    <input type="hidden" name="redirect_to" value="dashboard">
+                                    <select name="status" onchange="this.form.submit()" aria-label="{{$L.Tf "dashboard.status_aria" .ID}}"
+                                        class="text-xs font-semibold rounded-full px-2 py-1 border-0 cursor-pointer focus:ring-2 focus:ring-primary {{if eq .Status "won"}}bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200{{else if eq .Status "archived"}}bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300{{else}}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200{{end}}">
+                                        <option value="active" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "active"}}selected{{end}}>{{$L.T "status.active"}}</option>
+                                        <option value="won" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "won"}}selected{{end}}>{{$L.T "status.won"}}</option>
+                                        <option value="archived" class="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100" {{if eq .Status "archived"}}selected{{end}}>{{$L.T "status.archived"}}</option>
+                                    </select>
+                                </form>
+                            </td>
+                            <td data-label="{{$L.T "dashboard.col_date"}}" class="px-2.5 py-3 text-xs text-gray-600 dark:text-gray-400"><span class="quote-date-cell inline-block">{{$L.DateTime .CreatedAt}}</span></td>
+                            <td data-label="{{$L.T "dashboard.col_net"}}" class="px-2.5 py-3 whitespace-nowrap text-right text-sm tabular-nums text-gray-700 dark:text-gray-300">{{$L.Number .TotalValue}}</td>
+                            <td data-label="{{$L.T "dashboard.col_gross"}}" class="px-2.5 py-3 whitespace-nowrap text-right text-sm tabular-nums font-semibold text-gray-900 dark:text-gray-100">{{$L.Number .TotalValueWithVAT}}</td>
+                            <td class="pl-2 pr-3.5 py-3 whitespace-nowrap text-right text-sm quote-cell-actions">
+                                {{template "quote_actions_owned" (dict "Quote" . "L" $L "Prefix" "dash" "DeleteConfirm" ($L.T "dashboard.delete_confirm"))}}
+                            </td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
         </div>
         {{else}}
         <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-8 text-center shadow-sm">
@@ -146,5 +140,6 @@
         </div>
         {{end}}
     </div>
+    {{template "quote_actions_assets" .}}
 </body>
 </html>

@@ -29,6 +29,7 @@
     "nav.logout": "Log out",
     "nav.login": "Log in",
     "nav.signup": "Sign up",
+    "nav.menu_toggle": "Toggle navigation menu",
 
     "common.error_prefix": "Error:",
     "common.cancel": "Cancel",
@@ -842,6 +843,14 @@
     "export_excel.field_phone": "Phone",
     "export_excel.field_address": "Address",
     "export_excel.field_payment_details": "Payment details",
-    "export_excel.field_footer": "Notes / Footer"
+    "export_excel.field_footer": "Notes / Footer",
+
+    "dashboard.col_quote": "Quote",
+    "quotes.col_quote": "Quote",
+    "quotes.table_caption": "Saved quotes list",
+    "quotes.shared_table_caption": "Quotes shared with you",
+    "quotes.more_actions": "More actions",
+    "quotes.more_actions_aria": "More actions for quote %s",
+    "quotes.versions": "Version history"
   }
 }

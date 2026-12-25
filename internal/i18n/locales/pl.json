@@ -29,6 +29,7 @@
     "nav.logout": "Wyloguj się",
     "nav.login": "Zaloguj się",
     "nav.signup": "Rejestracja",
+    "nav.menu_toggle": "Przełącz menu nawigacji",
 
     "common.error_prefix": "Błąd:",
     "common.cancel": "Anuluj",
@@ -843,6 +844,14 @@
     "export_excel.field_phone": "Telefon",
     "export_excel.field_address": "Adres",
     "export_excel.field_payment_details": "Warunki płatności",
-    "export_excel.field_footer": "Uwagi / Stopka"
+    "export_excel.field_footer": "Uwagi / Stopka",
+
+    "dashboard.col_quote": "Oferta",
+    "quotes.col_quote": "Oferta",
+    "quotes.table_caption": "Lista zapisanych ofert",
+    "quotes.shared_table_caption": "Lista ofert udostępnionych użytkownikowi",
+    "quotes.more_actions": "Więcej akcji",
+    "quotes.more_actions_aria": "Więcej akcji dla oferty %s",
+    "quotes.versions": "Historia wersji"
   }
 }

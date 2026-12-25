@@ -188,3 +188,426 @@ th[aria-sort="descending"] .admin-sort-icon .sort-up {
   display: block;
 }
 
+/* Responsive quote tables (dashboard & saved quotes) */
+.quote-table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+@supports selector(:popover-open) {
+  .quote-table-wrapper {
+    container-type: inline-size;
+  }
+}
+
+.quote-table-wrapper:focus-visible {
+  outline: 2px solid #007bff;
+  outline-offset: -2px;
+}
+
+th:has(> .quote-sort-btn) {
+  padding: 0;
+}
+
+.quote-sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.625rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.quote-sort-btn.justify-end {
+  text-align: right;
+}
+
+.quote-date-cell {
+  max-inline-size: 5.5rem;
+  line-height: 1.3;
+}
+
+.quote-sort-btn:hover {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+.dark .quote-sort-btn:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.quote-sort-btn:focus-visible {
+  outline: 2px solid #007bff;
+  outline-offset: -2px;
+}
+
+.quote-sort-icon {
+  display: inline-flex;
+  flex-direction: column;
+  width: 0.6rem;
+  height: 0.8rem;
+  opacity: 0.35;
+  flex-shrink: 0;
+}
+
+th[aria-sort="ascending"] .quote-sort-icon,
+th[aria-sort="descending"] .quote-sort-icon {
+  opacity: 1;
+  color: #007bff;
+}
+
+.dark th[aria-sort="ascending"] .quote-sort-icon,
+.dark th[aria-sort="descending"] .quote-sort-icon {
+  color: #60a5fa;
+}
+
+th[aria-sort="ascending"] .quote-sort-icon .sort-down,
+th[aria-sort="descending"] .quote-sort-icon .sort-up {
+  opacity: 0.25;
+}
+
+/* Quote actions overflow menu popover */
+.quote-menu-trigger[aria-expanded="true"] {
+  background-color: #f3f4f6;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+.dark .quote-menu-trigger[aria-expanded="true"] {
+  background-color: #374151;
+  border-color: #6b7280;
+  color: #ffffff;
+}
+
+.quote-menu-trigger:focus-visible {
+  outline: 2px solid #007bff;
+  outline-offset: 2px;
+}
+
+.quote-action-popover {
+  background-color: #ffffff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  padding: 0.35rem;
+  min-inline-size: 12rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+.dark .quote-action-popover {
+  background-color: #1f2937;
+  color: #f3f4f6;
+  border-color: #374151;
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5), 0 4px 10px -4px rgba(0, 0, 0, 0.35);
+}
+
+@supports (position-area: block-end) {
+  .quote-action-popover {
+    inset: auto;
+    margin: 0.25rem 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .quote-action-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+
+.quote-action-popover.qa-js-pos {
+  position: fixed;
+  position-area: normal;
+  inset: auto;
+  margin: 0;
+}
+
+@supports not selector(:popover-open) {
+  .quote-action-popover:not(.qa-open) {
+    display: none;
+  }
+  .quote-action-popover.qa-open {
+    display: block;
+    z-index: 50;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(:popover-open) {
+    .quote-action-popover {
+      opacity: 0;
+      translate: 0 -0.25rem;
+      transition: opacity 0.14s ease, translate 0.14s ease, display 0.14s ease, overlay 0.14s ease;
+      transition-behavior: allow-discrete;
+    }
+    .quote-action-popover:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 0.1s;
+    }
+    @starting-style {
+      .quote-action-popover:popover-open {
+        opacity: 0;
+        translate: 0 -0.25rem;
+      }
+    }
+  }
+}
+
+.quote-action-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.quote-menu-form {
+  margin: 0;
+  display: block;
+}
+
+.quote-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.625rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.quote-menu-item:hover,
+.quote-menu-item:focus {
+  background-color: #f3f4f6;
+  outline: none;
+}
+
+.dark .quote-menu-item:hover,
+.dark .quote-menu-item:focus {
+  background-color: #374151;
+}
+
+.quote-menu-item:focus-visible {
+  outline: 2px solid #007bff;
+  outline-offset: -2px;
+}
+
+.quote-menu-item-danger {
+  color: #dc2626;
+}
+
+.dark .quote-menu-item-danger {
+  color: #f87171;
+}
+
+.quote-menu-item-danger:hover,
+.quote-menu-item-danger:focus {
+  background-color: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+.dark .quote-menu-item-danger:hover,
+.dark .quote-menu-item-danger:focus {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.quote-menu-icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
+}
+
+.quote-menu-badge {
+  margin-inline-start: auto;
+  padding: 0.0625rem 0.4rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.dark .quote-menu-badge {
+  background-color: rgba(14, 165, 233, 0.22);
+  color: #7dd3fc;
+}
+
+.quote-menu-hint {
+  margin-inline-start: auto;
+  font-size: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6b7280;
+}
+
+.dark .quote-menu-hint {
+  color: #9ca3af;
+}
+
+.quote-menu-sep {
+  border: 0;
+  border-top: 1px solid #e5e7eb;
+  margin: 0.25rem 0;
+}
+
+.dark .quote-menu-sep {
+  border-top-color: #374151;
+}
+
+/* Stacked card layout for narrow containers */
+@container (width < 680px) {
+  .quote-table,
+  .quote-table tbody {
+    display: block;
+  }
+
+  .quote-table thead {
+    display: none;
+  }
+
+  .quote-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .quote-table tbody tr:not([data-empty-row]) {
+    display: block;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 0.75rem 0.875rem;
+    background-color: #ffffff;
+  }
+
+  .dark .quote-table tbody tr:not([data-empty-row]) {
+    border-color: #374151;
+    background-color: rgba(17, 24, 39, 0.35);
+  }
+
+  .quote-table tbody tr[data-empty-row] {
+    display: block;
+    border: 0;
+    padding: 1.5rem 0.5rem;
+    text-align: center;
+  }
+
+  .quote-table tbody tr[data-empty-row] td {
+    display: block;
+    text-align: center;
+    padding: 0;
+  }
+
+  .quote-table tbody td[data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0;
+    max-width: none;
+    text-align: right;
+  }
+
+  .quote-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #6b7280;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .dark .quote-table tbody td[data-label]::before {
+    color: #9ca3af;
+  }
+
+  .quote-table tbody td.quote-cell-primary {
+    display: block;
+    text-align: left;
+    padding: 0 0 0.5rem 0;
+    margin-bottom: 0.35rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .dark .quote-table tbody td.quote-cell-primary {
+    border-bottom-color: #374151;
+  }
+
+  .quote-table tbody td.quote-cell-primary::before {
+    content: none;
+  }
+
+  .quote-table tbody td.quote-cell-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.625rem 0 0 0;
+    margin-top: 0.5rem;
+    border-top: 1px solid #e5e7eb;
+    white-space: normal;
+  }
+
+  .dark .quote-table tbody td.quote-cell-actions {
+    border-top-color: #374151;
+  }
+
+  .quote-table tbody td.quote-cell-actions::before {
+    content: none;
+  }
+
+  .quote-table tbody td.quote-cell-actions .quote-actions-cluster {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .quote-date-cell {
+    max-inline-size: none;
+  }
+}
+
+/* Compact quote action cluster on medium desktop containers (e.g. 1024px) */
+@container (min-width: 680px) and (max-width: 1040px) {
+  .quote-table th:not(:has(> .quote-sort-btn)),
+  .quote-table td {
+    padding-inline: 0.375rem;
+  }
+
+  .quote-sort-btn {
+    padding-inline: 0.375rem;
+  }
+
+  .quote-actions-cluster {
+    gap: 0.25rem;
+  }
+
+  .quote-actions-cluster button:not(.quote-menu-trigger),
+  .quote-actions-cluster a {
+    padding-inline: 0.45rem;
+  }
+
+  .quote-actions-cluster button:not(.quote-menu-trigger) svg,
+  .quote-actions-cluster a svg {
+    display: none;
+  }
+}
+

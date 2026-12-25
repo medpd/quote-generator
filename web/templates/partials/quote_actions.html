@@ -1,0 +1,468 @@
+{{define "quote_sort_icon"}}
+<span class="quote-sort-icon" aria-hidden="true">
+    <svg viewBox="0 0 10 14" fill="currentColor" class="w-full h-full">
+        <path class="sort-up" d="M5 1L9 6H1L5 1Z"/>
+        <path class="sort-down" d="M5 13L1 8H9L5 13Z"/>
+    </svg>
+</span>
+{{end}}
+
+{{define "quote_actions_owned"}}
+{{$q := .Quote}}
+{{$L := .L}}
+{{$prefix := .Prefix}}
+<div class="quote-actions-cluster inline-flex items-center justify-end gap-1.5">
+    {{if eq $q.Status "archived"}}
+    <button type="button" disabled title="{{$L.T "quotes.archived_tooltip"}}"
+            class="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium rounded-md border border-gray-200 dark:border-gray-600/60 bg-gray-100 dark:bg-gray-700/60 text-gray-400 dark:text-gray-500 cursor-not-allowed">
+        <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-load"></use></svg>
+        <span>{{$L.T "quotes.load"}}</span>
+    </button>
+    {{else}}
+    <form action="/load-quote" method="post" class="inline-flex m-0">
+        <input type="hidden" name="quote_id" value="{{$q.ID}}">
+        <button type="submit"
+                class="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium rounded-md bg-primary text-white hover:opacity-90 transition-opacity shadow-sm cursor-pointer border-0">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-load"></use></svg>
+            <span>{{$L.T "quotes.load"}}</span>
+        </button>
+    </form>
+    {{end}}
+    <div class="inline-flex items-center h-7 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800/80 divide-x divide-gray-200 dark:divide-gray-600 shadow-sm overflow-hidden">
+        <a href="/pdf-quote?id={{$q.ID}}" title="{{$L.T "quotes.pdf_tooltip"}}"
+           class="inline-flex items-center gap-1 h-full px-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-pdf"></use></svg>
+            <span>{{$L.T "quotes.pdf"}}</span>
+        </a>
+        <a href="/export-quote-excel?id={{$q.ID}}" title="{{$L.T "quotes.excel_tooltip"}}"
+           class="inline-flex items-center gap-1 h-full px-2 text-xs font-medium text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/60 transition-colors">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-excel"></use></svg>
+            <span>{{$L.T "quotes.excel"}}</span>
+        </a>
+    </div>
+    <button id="qa-trigger-{{$prefix}}-{{$q.ID}}"
+            type="button"
+            class="quote-menu-trigger inline-flex items-center justify-center w-7 h-7 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white transition-colors shadow-sm cursor-pointer"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-label="{{$L.Tf "quotes.more_actions_aria" $q.Name}}"
+            title="{{$L.T "quotes.more_actions"}}"
+            commandfor="qa-menu-{{$prefix}}-{{$q.ID}}"
+            command="toggle-popover">
+        <svg class="w-4 h-4" aria-hidden="true"><use href="#qa-icon-more"></use></svg>
+    </button>
+    <div id="qa-menu-{{$prefix}}-{{$q.ID}}" popover="auto" class="quote-action-popover">
+        <div focusgroup="menu nomemory" aria-labelledby="qa-trigger-{{$prefix}}-{{$q.ID}}" class="quote-action-menu">
+            <a href="/share-quote?id={{$q.ID}}" title="{{$L.T "quotes.share_tooltip"}}" class="quote-menu-item">
+                <svg class="quote-menu-icon text-sky-600 dark:text-sky-400" aria-hidden="true"><use href="#qa-icon-share"></use></svg>
+                <span>{{$L.T "quotes.share"}}</span>
+                {{if gt $q.ShareCount 0}}<span class="quote-menu-badge">{{$q.ShareCount}}</span>{{end}}
+            </a>
+            <a href="/quote-versions?id={{$q.ID}}" title="{{$L.T "dashboard.version_tooltip"}}" class="quote-menu-item">
+                <svg class="quote-menu-icon text-gray-500 dark:text-gray-400" aria-hidden="true"><use href="#qa-icon-history"></use></svg>
+                <span>{{$L.T "quotes.versions"}}</span>
+                <span class="quote-menu-hint">v{{$q.Version}}</span>
+            </a>
+            <form role="none" action="/duplicate-quote" method="post" class="quote-menu-form">
+                <input type="hidden" name="quote_id" value="{{$q.ID}}">
+                <button type="submit" class="quote-menu-item">
+                    <svg class="quote-menu-icon text-gray-500 dark:text-gray-400" aria-hidden="true"><use href="#qa-icon-copy"></use></svg>
+                    <span>{{$L.T "quotes.duplicate"}}</span>
+                </button>
+            </form>
+            <hr aria-hidden="true" class="quote-menu-sep">
+            <form role="none" action="/delete-quote" method="post" class="quote-menu-form" data-confirm="{{.DeleteConfirm}}">
+                <input type="hidden" name="quote_id" value="{{$q.ID}}">
+                <button type="submit" class="quote-menu-item quote-menu-item-danger">
+                    <svg class="quote-menu-icon" aria-hidden="true"><use href="#qa-icon-trash"></use></svg>
+                    <span>{{$L.T "common.delete"}}</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "quote_actions_shared"}}
+{{$q := .Quote}}
+{{$L := .L}}
+{{$prefix := .Prefix}}
+<div class="quote-actions-cluster inline-flex items-center justify-end gap-1.5">
+    {{if eq $q.Permission "edit"}}
+        {{if eq $q.Status "archived"}}
+        <button type="button" disabled title="{{$L.T "quotes.archived_tooltip"}}"
+                class="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium rounded-md border border-gray-200 dark:border-gray-600/60 bg-gray-100 dark:bg-gray-700/60 text-gray-400 dark:text-gray-500 cursor-not-allowed">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-load"></use></svg>
+            <span>{{$L.T "quotes.load"}}</span>
+        </button>
+        {{else}}
+        <form action="/load-quote" method="post" class="inline-flex m-0">
+            <input type="hidden" name="quote_id" value="{{$q.ID}}">
+            <input type="hidden" name="redirect_scope" value="shared">
+            <button type="submit"
+                    class="inline-flex items-center gap-1 h-7 px-2.5 text-xs font-medium rounded-md bg-primary text-white hover:opacity-90 transition-opacity shadow-sm cursor-pointer border-0">
+                <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-load"></use></svg>
+                <span>{{$L.T "quotes.load"}}</span>
+            </button>
+        </form>
+        {{end}}
+    {{end}}
+    <div class="inline-flex items-center h-7 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800/80 divide-x divide-gray-200 dark:divide-gray-600 shadow-sm overflow-hidden">
+        <a href="/pdf-quote?id={{$q.ID}}" title="{{$L.T "quotes.pdf_tooltip"}}"
+           class="inline-flex items-center gap-1 h-full px-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-pdf"></use></svg>
+            <span>{{$L.T "quotes.pdf"}}</span>
+        </a>
+        <a href="/export-quote-excel?id={{$q.ID}}" title="{{$L.T "quotes.excel_tooltip"}}"
+           class="inline-flex items-center gap-1 h-full px-2 text-xs font-medium text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/60 transition-colors">
+            <svg class="w-3.5 h-3.5 shrink-0" aria-hidden="true"><use href="#qa-icon-excel"></use></svg>
+            <span>{{$L.T "quotes.excel"}}</span>
+        </a>
+    </div>
+    <button id="qa-trigger-{{$prefix}}-{{$q.ID}}"
+            type="button"
+            class="quote-menu-trigger inline-flex items-center justify-center w-7 h-7 rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white transition-colors shadow-sm cursor-pointer"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-label="{{$L.Tf "quotes.more_actions_aria" $q.Name}}"
+            title="{{$L.T "quotes.more_actions"}}"
+            commandfor="qa-menu-{{$prefix}}-{{$q.ID}}"
+            command="toggle-popover">
+        <svg class="w-4 h-4" aria-hidden="true"><use href="#qa-icon-more"></use></svg>
+    </button>
+    <div id="qa-menu-{{$prefix}}-{{$q.ID}}" popover="auto" class="quote-action-popover">
+        <div focusgroup="menu nomemory" aria-labelledby="qa-trigger-{{$prefix}}-{{$q.ID}}" class="quote-action-menu">
+            <form role="none" action="/duplicate-quote" method="post" class="quote-menu-form">
+                <input type="hidden" name="quote_id" value="{{$q.ID}}">
+                <button type="submit" title="{{$L.T "quotes.copy_to_mine_tooltip"}}" class="quote-menu-item">
+                    <svg class="quote-menu-icon text-gray-500 dark:text-gray-400" aria-hidden="true"><use href="#qa-icon-copy"></use></svg>
+                    <span>{{$L.T "quotes.copy_to_mine"}}</span>
+                </button>
+            </form>
+            <a href="/quote-versions?id={{$q.ID}}" title="{{$L.T "dashboard.version_tooltip"}}" class="quote-menu-item">
+                <svg class="quote-menu-icon text-gray-500 dark:text-gray-400" aria-hidden="true"><use href="#qa-icon-history"></use></svg>
+                <span>{{$L.T "quotes.versions"}}</span>
+                <span class="quote-menu-hint">v{{$q.Version}}</span>
+            </a>
+            <hr aria-hidden="true" class="quote-menu-sep">
+            <form role="none" action="/leave-shared-quote" method="post" class="quote-menu-form" data-confirm="{{$L.Tf "share.leave_confirm" $q.Name}}">
+                <input type="hidden" name="quote_id" value="{{$q.ID}}">
+                <button type="submit" title="{{$L.T "share.leave_tooltip"}}" class="quote-menu-item quote-menu-item-danger">
+                    <svg class="quote-menu-icon" aria-hidden="true"><use href="#qa-icon-leave"></use></svg>
+                    <span>{{$L.T "share.leave"}}</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "quote_actions_assets"}}
+<svg class="hidden" aria-hidden="true" focusable="false">
+    <defs>
+        <symbol id="qa-icon-load" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/>
+        </symbol>
+        <symbol id="qa-icon-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="8" y1="13" x2="16" y2="13"/>
+            <line x1="8" y1="17" x2="13" y2="17"/>
+        </symbol>
+        <symbol id="qa-icon-excel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="3" y1="15" x2="21" y2="15"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+        </symbol>
+        <symbol id="qa-icon-more" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="1.8"/>
+            <circle cx="12" cy="12" r="1.8"/>
+            <circle cx="19" cy="12" r="1.8"/>
+        </symbol>
+        <symbol id="qa-icon-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/>
+            <circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </symbol>
+        <symbol id="qa-icon-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M12 7v5l3 2"/>
+        </symbol>
+        <symbol id="qa-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </symbol>
+        <symbol id="qa-icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"/>
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <line x1="10" y1="11" x2="10" y2="17"/>
+            <line x1="14" y1="11" x2="14" y2="17"/>
+        </symbol>
+        <symbol id="qa-icon-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </symbol>
+    </defs>
+</svg>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.__quoteActionsInit) return;
+    window.__quoteActionsInit = true;
+
+    var hasPopover = 'popover' in HTMLElement.prototype;
+    var hasCommandAPI = 'commandForElement' in HTMLButtonElement.prototype;
+    var hasFocusgroup = 'focusGroup' in HTMLElement.prototype;
+    var hasNativeAnchoredCommand = hasPopover && hasCommandAPI &&
+        typeof CSS !== 'undefined' && CSS.supports && CSS.supports('position-area', 'block-end') &&
+        typeof ToggleEvent !== 'undefined' && 'source' in ToggleEvent.prototype;
+    var canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+
+    var triggers = Array.from(document.querySelectorAll('.quote-menu-trigger[commandfor]'));
+    if (triggers.length === 0) return;
+
+    var enterOnOpen = new WeakSet();
+    var openAtLast = new WeakSet();
+    var pointerTrigger = null;
+    var triggerByMenu = new WeakMap();
+    var menuByTrigger = new WeakMap();
+    var openManual = new Set();
+
+    var getItems = function(group) {
+        if (!group) return [];
+        return Array.from(group.querySelectorAll('a[href], button')).filter(function(el) {
+            return !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+        });
+    };
+
+    var isOpen = function(popover) {
+        return hasPopover ? popover.matches(':popover-open') : popover.classList.contains('qa-open');
+    };
+
+    var positionPopover = function(popover, trigger) {
+        popover.classList.add('qa-js-pos');
+        var tr = trigger.getBoundingClientRect();
+        var mw = popover.offsetWidth;
+        var mh = popover.offsetHeight;
+        var pad = 8;
+        var left = tr.right - mw;
+        var top = tr.bottom + 4;
+        if (top + mh > window.innerHeight - pad && tr.top - mh - 4 >= pad) {
+            top = tr.top - mh - 4;
+        }
+        left = Math.max(pad, Math.min(left, window.innerWidth - mw - pad));
+        top = Math.max(pad, Math.min(top, window.innerHeight - mh - pad));
+        popover.style.left = Math.round(left) + 'px';
+        popover.style.top = Math.round(top) + 'px';
+    };
+
+    var handleOpen = function(popover, trigger) {
+        trigger.setAttribute('aria-expanded', 'true');
+        if (!hasNativeAnchoredCommand) {
+            positionPopover(popover, trigger);
+        }
+        var group = popover.querySelector('[focusgroup~="menu"]');
+        var items = getItems(group);
+        if (items.length > 0) {
+            if (openAtLast.has(popover)) {
+                items[items.length - 1].focus({ preventScroll: true });
+            } else if (enterOnOpen.has(popover)) {
+                items[0].focus({ preventScroll: true });
+            }
+        }
+        enterOnOpen.delete(popover);
+        openAtLast.delete(popover);
+    };
+
+    var handleClose = function(popover, trigger) {
+        var focusInside = popover.contains(document.activeElement);
+        trigger.setAttribute('aria-expanded', 'false');
+        enterOnOpen.delete(popover);
+        openAtLast.delete(popover);
+        if (focusInside) {
+            trigger.focus({ preventScroll: true });
+        }
+    };
+
+    var closePopover = function(popover) {
+        if (!popover || !isOpen(popover)) return;
+        if (hasPopover) {
+            popover.hidePopover();
+        } else {
+            popover.classList.remove('qa-open');
+            openManual.delete(popover);
+            var trigger = triggerByMenu.get(popover);
+            if (trigger) handleClose(popover, trigger);
+        }
+    };
+
+    var toggleManual = function(popover, trigger) {
+        if (hasPopover) {
+            if (popover.matches(':popover-open')) {
+                popover.hidePopover();
+            } else {
+                popover.showPopover();
+            }
+            return;
+        }
+        if (popover.classList.contains('qa-open')) {
+            closePopover(popover);
+        } else {
+            openManual.forEach(function(other) {
+                if (other !== popover) closePopover(other);
+            });
+            popover.classList.add('qa-open');
+            openManual.add(popover);
+            handleOpen(popover, trigger);
+        }
+    };
+
+    triggers.forEach(function(trigger) {
+        var popover = document.getElementById(trigger.getAttribute('commandfor'));
+        if (!popover) return;
+        triggerByMenu.set(popover, trigger);
+        menuByTrigger.set(trigger, popover);
+
+        var group = popover.querySelector('[focusgroup~="menu"]');
+        if (group && !hasFocusgroup) {
+            group.setAttribute('role', 'menu');
+            group.querySelectorAll('a[href], button').forEach(function(item) {
+                if (!item.hasAttribute('role')) {
+                    item.setAttribute('role', 'menuitem');
+                }
+            });
+        }
+
+        trigger.addEventListener('pointerdown', function() {
+            pointerTrigger = trigger;
+            setTimeout(function() {
+                if (pointerTrigger === trigger) pointerTrigger = null;
+            }, 0);
+        });
+
+        trigger.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (isOpen(popover)) {
+                    var items = getItems(group);
+                    if (items.length > 0) items[0].focus({ preventScroll: true });
+                } else {
+                    enterOnOpen.add(popover);
+                    if (hasCommandAPI) trigger.click();
+                    else toggleManual(popover, trigger);
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (isOpen(popover)) {
+                    var items = getItems(group);
+                    if (items.length > 0) items[items.length - 1].focus({ preventScroll: true });
+                } else {
+                    openAtLast.add(popover);
+                    if (hasCommandAPI) trigger.click();
+                    else toggleManual(popover, trigger);
+                }
+            } else if ((e.key === 'Enter' || e.key === ' ') && !isOpen(popover)) {
+                enterOnOpen.add(popover);
+            }
+        });
+
+        if (!hasCommandAPI) {
+            trigger.addEventListener('click', function() {
+                if (pointerTrigger === trigger) {
+                    enterOnOpen.delete(popover);
+                    openAtLast.delete(popover);
+                }
+                toggleManual(popover, trigger);
+            });
+        }
+
+        if (hasPopover) {
+            popover.addEventListener('toggle', function(e) {
+                if (e.newState === 'open') {
+                    handleOpen(popover, trigger);
+                } else {
+                    handleClose(popover, trigger);
+                }
+            });
+        }
+
+        if (group) {
+            group.addEventListener('keydown', function(e) {
+                var items = getItems(group);
+                if (items.length === 0) return;
+                var idx = items.indexOf(document.activeElement);
+
+                if (e.key === 'Home') {
+                    e.preventDefault();
+                    items[0].focus({ preventScroll: true });
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    items[items.length - 1].focus({ preventScroll: true });
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    trigger.focus({ preventScroll: true });
+                    closePopover(popover);
+                } else if (e.key === 'Tab') {
+                    closePopover(popover);
+                } else if (!hasFocusgroup && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    var delta = e.key === 'ArrowUp' ? -1 : 1;
+                    var next = idx < 0 ? (delta > 0 ? 0 : items.length - 1) : (idx + delta + items.length) % items.length;
+                    items[next].focus({ preventScroll: true });
+                }
+            }, true);
+
+            if (canHover) {
+                group.addEventListener('pointermove', function(e) {
+                    var item = e.target && e.target.closest ? e.target.closest('.quote-menu-item') : null;
+                    if (!item || item.disabled || document.activeElement === item) return;
+                    item.focus({ preventScroll: true });
+                });
+            }
+        }
+    });
+
+    document.addEventListener('focusin', function(e) {
+        triggers.forEach(function(trigger) {
+            var popover = menuByTrigger.get(trigger);
+            if (!popover || !isOpen(popover)) return;
+            if (!popover.contains(e.target) && e.target !== trigger && !trigger.contains(e.target)) {
+                closePopover(popover);
+            }
+        });
+    });
+
+    if (!hasPopover) {
+        document.addEventListener('click', function(e) {
+            Array.from(openManual).forEach(function(popover) {
+                var trigger = triggerByMenu.get(popover);
+                if (!popover.contains(e.target) && (!trigger || !trigger.contains(e.target))) {
+                    closePopover(popover);
+                }
+            });
+        });
+    }
+
+    if (!hasNativeAnchoredCommand) {
+        var closeAllPositioned = function() {
+            triggers.forEach(function(trigger) {
+                var popover = menuByTrigger.get(trigger);
+                if (popover && isOpen(popover)) {
+                    closePopover(popover);
+                }
+            });
+        };
+        window.addEventListener('resize', closeAllPositioned);
+        document.addEventListener('scroll', closeAllPositioned, true);
+    }
+});
+</script>
+{{end}}
