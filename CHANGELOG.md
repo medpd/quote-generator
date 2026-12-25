@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1](https://github.com/medpd/quote-generator/compare/v1.11.0...v1.11.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **static:** add content-hash cache busting and ETag for static assets ([2a0473f](https://github.com/medpd/quote-generator/commit/2a0473f8a5f4379d740b3e5f59b29e7c4d17dede))
+
 ## [1.11.0](https://github.com/medpd/quote-generator/compare/v1.10.0...v1.11.0) (2026-12-25)
 
 
