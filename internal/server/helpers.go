@@ -18,11 +18,45 @@ import (
 	"github.com/medpd/quote-generator/web"
 )
 
-func appCSSHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+func ifNoneMatchMatches(header, etag string) bool {
+	if header == "" {
+		return false
+	}
+	target := strings.TrimPrefix(etag, "W/")
+	for _, part := range strings.Split(header, ",") {
+		candidate := strings.TrimSpace(part)
+		if candidate == "*" {
+			return true
+		}
+		if strings.TrimPrefix(candidate, "W/") == target {
+			return true
+		}
+	}
+	return false
+}
+
+func serveEmbeddedAsset(w http.ResponseWriter, r *http.Request, contentType string, data []byte, hash, etag string) {
+	h := w.Header()
+	h.Set("Content-Type", contentType)
+	h.Set("ETag", etag)
+	if r.URL.Query().Get("v") == hash {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "public, max-age=0, must-revalidate")
+	}
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && ifNoneMatchMatches(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	h.Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(web.AppCSS)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+}
+
+func appCSSHandler(w http.ResponseWriter, r *http.Request) {
+	serveEmbeddedAsset(w, r, "text/css; charset=utf-8", web.AppCSS, web.AppCSSHash(), web.AppCSSETag())
 }
 
 func (app *Application) fetchAndPrepareDisplayData(ctx context.Context, userID int, vatRatePct float64) ([]model.DisplayRecord, float64, float64, float64, float64, error) {
@@ -132,10 +166,7 @@ func parseMarkupValue(r *http.Request, loc *i18n.Localizer) (float64, error) {
 }
 
 func faviconHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(web.FaviconSVG)
+	serveEmbeddedAsset(w, r, "image/svg+xml; charset=utf-8", web.FaviconSVG, web.FaviconHash(), web.FaviconETag())
 }
 
 func (app *Application) healthHandler(w http.ResponseWriter, r *http.Request) {

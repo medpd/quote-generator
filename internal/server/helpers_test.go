@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/medpd/quote-generator/internal/i18n"
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/web"
 )
 
 func testDefaultLoc() *i18n.Localizer {
@@ -495,6 +497,131 @@ func TestAppCSSHandler(t *testing.T) {
 	}
 	if w.Body.Len() == 0 {
 		t.Error("expected non-empty compiled CSS")
+	}
+}
+
+func TestEmbeddedAssetsCacheBustingAndETag(t *testing.T) {
+	app, _ := newTestServer(t)
+	handler := app.routes()
+
+	assets := []struct {
+		name        string
+		path        string
+		hash        string
+		etag        string
+		contentType string
+		wantLen     int
+	}{
+		{
+			name:        "app.css",
+			path:        "/static/app.css",
+			hash:        web.AppCSSHash(),
+			etag:        web.AppCSSETag(),
+			contentType: "text/css",
+			wantLen:     len(web.AppCSS),
+		},
+		{
+			name:        "favicon.ico",
+			path:        "/favicon.ico",
+			hash:        web.FaviconHash(),
+			etag:        web.FaviconETag(),
+			contentType: "image/svg+xml",
+			wantLen:     len(web.FaviconSVG),
+		},
+	}
+
+	for _, asset := range assets {
+		t.Run(asset.name, func(t *testing.T) {
+			// Versioned request -> long immutable cache.
+			req := httptest.NewRequest(http.MethodGet, asset.path+"?v="+asset.hash, nil)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("versioned status = %d, want 200", w.Code)
+			}
+			if ct := w.Header().Get("Content-Type"); !containsSubstr(ct, asset.contentType) {
+				t.Errorf("Content-Type = %q, want %q", ct, asset.contentType)
+			}
+			if got := w.Header().Get("ETag"); got != asset.etag {
+				t.Errorf("ETag = %q, want %q", got, asset.etag)
+			}
+			if got := w.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+				t.Errorf("versioned Cache-Control = %q, want immutable", got)
+			}
+			if w.Body.Len() != asset.wantLen {
+				t.Errorf("body len = %d, want %d", w.Body.Len(), asset.wantLen)
+			}
+
+			// Unversioned and stale ?v= requests -> must-revalidate.
+			for _, q := range []string{"", "?v=stale"} {
+				req := httptest.NewRequest(http.MethodGet, asset.path+q, nil)
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, req)
+				if w.Code != http.StatusOK {
+					t.Fatalf("%s status = %d, want 200", q, w.Code)
+				}
+				if got := w.Header().Get("Cache-Control"); got != "public, max-age=0, must-revalidate" {
+					t.Errorf("%s Cache-Control = %q, want must-revalidate", q, got)
+				}
+				if got := w.Header().Get("ETag"); got != asset.etag {
+					t.Errorf("%s ETag = %q, want %q", q, got, asset.etag)
+				}
+			}
+
+			// Matching If-None-Match variants -> 304 with empty body.
+			for _, inm := range []string{asset.etag, "W/" + asset.etag, `"other", ` + asset.etag, "*"} {
+				req := httptest.NewRequest(http.MethodGet, asset.path+"?v="+asset.hash, nil)
+				req.Header.Set("If-None-Match", inm)
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, req)
+				if w.Code != http.StatusNotModified {
+					t.Errorf("If-None-Match=%q status = %d, want 304", inm, w.Code)
+				}
+				if w.Body.Len() != 0 {
+					t.Errorf("If-None-Match=%q body len = %d, want 0", inm, w.Body.Len())
+				}
+			}
+
+			// Mismatched If-None-Match -> 200 with full body.
+			reqMiss := httptest.NewRequest(http.MethodGet, asset.path+"?v="+asset.hash, nil)
+			reqMiss.Header.Set("If-None-Match", `"different"`)
+			wMiss := httptest.NewRecorder()
+			handler.ServeHTTP(wMiss, reqMiss)
+			if wMiss.Code != http.StatusOK || wMiss.Body.Len() != asset.wantLen {
+				t.Errorf("mismatched If-None-Match = (%d, len=%d), want (200, len=%d)", wMiss.Code, wMiss.Body.Len(), asset.wantLen)
+			}
+
+			// HEAD -> 200 with Content-Length and empty body.
+			reqHead := httptest.NewRequest(http.MethodHead, asset.path+"?v="+asset.hash, nil)
+			wHead := httptest.NewRecorder()
+			handler.ServeHTTP(wHead, reqHead)
+			if wHead.Code != http.StatusOK {
+				t.Errorf("HEAD status = %d, want 200", wHead.Code)
+			}
+			if got := wHead.Header().Get("Content-Length"); got != strconv.Itoa(asset.wantLen) {
+				t.Errorf("HEAD Content-Length = %q, want %d", got, asset.wantLen)
+			}
+			if wHead.Body.Len() != 0 {
+				t.Errorf("HEAD body len = %d, want 0", wHead.Body.Len())
+			}
+		})
+	}
+
+	// Rendered pages must emit versioned static URLs.
+	reqLogin := httptest.NewRequest(http.MethodGet, "/login", nil)
+	wLogin := httptest.NewRecorder()
+	handler.ServeHTTP(wLogin, reqLogin)
+	if wLogin.Code != http.StatusOK {
+		t.Fatalf("GET /login status = %d, want 200", wLogin.Code)
+	}
+	body := wLogin.Body.String()
+	wantCSS := `href="` + web.AppCSSURL() + `"`
+	wantFav := `href="` + web.FaviconURL() + `"`
+	if !containsSubstr(body, wantCSS) {
+		t.Errorf("GET /login missing %s", wantCSS)
+	}
+	if !containsSubstr(body, wantFav) {
+		t.Errorf("GET /login missing %s", wantFav)
 	}
 }
 
