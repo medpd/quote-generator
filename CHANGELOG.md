@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0](https://github.com/medpd/quote-generator/compare/v1.9.0...v1.10.0) (2026-12-25)
+
+
+### Features
+
+* add single-quote Excel (.xlsx) export ([b03189f](https://github.com/medpd/quote-generator/commit/b03189f3e7fa6e85cba9035e378537d2d6b25bd5))
+* add single-quote Excel (.xlsx) export ([9ca8860](https://github.com/medpd/quote-generator/commit/9ca8860fef8cb8d6ab829dd79c35e23a79281a6f))
+
 ## [1.9.0](https://github.com/medpd/quote-generator/compare/v1.8.0...v1.9.0) (2026-12-23)
 
 
