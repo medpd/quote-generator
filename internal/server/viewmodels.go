@@ -150,6 +150,7 @@ type QuotePDFPreviewData struct {
 	HideSubject       bool
 	PreviewPDFURL     string
 	DownloadPDFURL    string
+	DownloadExcelURL  string
 }
 
 type DashboardData struct {

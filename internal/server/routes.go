@@ -57,6 +57,7 @@ func (app *Application) routes() http.Handler {
 	mux.Handle("/print-quote-alt", app.requireLogin(http.HandlerFunc(app.printQuoteAltHandler)))
 	mux.Handle("/pdf-quote", app.requireLogin(http.HandlerFunc(app.pdfPreviewHandler)))
 	mux.Handle("/export-quote-pdf", app.requireLogin(http.HandlerFunc(app.exportQuotePDFHandler)))
+	mux.Handle("/export-quote-excel", app.requireLogin(http.HandlerFunc(app.exportQuoteExcelHandler)))
 	mux.Handle(
 		"/export-quotes-csv",
 		app.requireLogin(http.HandlerFunc(app.exportQuotesCSVHandler)),

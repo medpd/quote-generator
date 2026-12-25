@@ -62,6 +62,7 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">{{$L.Money .TotalValueWithVAT}}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm space-x-2">
                                 <a href="/pdf-quote?id={{$quoteID}}&version={{.Version}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-colors" title="{{$L.T "quotes.pdf_tooltip"}}">{{$L.T "quotes.pdf"}}</a>
+                                <a href="/export-quote-excel?id={{$quoteID}}&amp;version={{.Version}}" class="inline-block px-3 py-1.5 text-xs font-medium text-white bg-success rounded-md hover:opacity-90 transition-opacity" title="{{$L.T "quotes.excel_tooltip"}}">{{$L.T "quotes.excel"}}</a>
                             </td>
                         </tr>
                         {{end}}
