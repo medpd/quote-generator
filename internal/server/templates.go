@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/medpd/quote-generator/internal/model"
+	"github.com/medpd/quote-generator/web"
 )
 
 func formatPercent(v float64) string {
@@ -17,6 +18,8 @@ func formatPercent(v float64) string {
 
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
+		"appCSSURL":  web.AppCSSURL,
+		"faviconURL": web.FaviconURL,
 		"default": func(defValue, value any) any {
 			v := fmt.Sprintf("%v", value)
 			if v == "" || v == "0" || v == "<nil>" {
