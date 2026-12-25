@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0](https://github.com/medpd/quote-generator/compare/v1.10.0...v1.11.0) (2026-12-25)
+
+
+### Features
+
+* **ui:** compact quote actions menu and responsive tables ([4bdfedf](https://github.com/medpd/quote-generator/commit/4bdfedf0da8ba70f926b0bd986ee2441171e0cb3))
+* **ui:** compact quote actions menu and responsive tables ([c6f49f1](https://github.com/medpd/quote-generator/commit/c6f49f1d44753fdb8870dcf9bbe50a1f5e7ab8ac))
+
 ## [1.10.0](https://github.com/medpd/quote-generator/compare/v1.9.0...v1.10.0) (2026-12-25)
 
 
