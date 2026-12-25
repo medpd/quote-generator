@@ -2,7 +2,7 @@
 <form method="POST" action="/language" class="inline">
     <input type="hidden" name="redirect" value="{{.CurrentPath}}">
     <select name="lang" onchange="this.form.submit()" aria-label="{{.L.T "nav.language_label"}}"
-            class="px-2.5 py-1.5 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer">
+            class="px-1.5 sm:px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer">
         {{$cur := .Lang}}
         {{range .Languages}}
         <option value="{{.Code}}" {{if eq .Code $cur}}selected{{end}}>{{.NativeName}}</option>
@@ -13,39 +13,73 @@
 
 {{define "navbar"}}
 <nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
-            <div class="flex items-center">
-                <a href="/" class="text-xl font-bold text-gray-800 dark:text-white">{{.L.T "app.name"}}</a>
-                <div class="ml-10 flex items-baseline space-x-4">
-                    {{if .IsAuthenticated}}
-                    <a href="/" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.dashboard"}}</a>
-                    <a href="/new" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.new_quote"}}</a>
-                    <a href="/quotes" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.quotes"}}</a>
-                    <a href="/clients" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.clients"}}</a>
-                    <a href="/settings" class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.settings"}}</a>
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-2 h-16">
+            <div class="flex items-center min-w-0">
+                <a href="/" class="text-base sm:text-lg xl:text-xl font-bold whitespace-nowrap truncate text-gray-800 dark:text-white">{{.L.T "app.name"}}</a>
+                {{if .IsAuthenticated}}
+                <div class="hidden lg:flex items-center ml-5 xl:ml-8 gap-1 xl:gap-2">
+                    <a href="/" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors">{{.L.T "nav.dashboard"}}</a>
+                    <a href="/new" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors">{{.L.T "nav.new_quote"}}</a>
+                    <a href="/quotes" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors">{{.L.T "nav.quotes"}}</a>
+                    <a href="/clients" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors">{{.L.T "nav.clients"}}</a>
+                    <a href="/settings" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-colors">{{.L.T "nav.settings"}}</a>
                     {{if .IsAdmin}}
-                    <a href="/admin" class="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">{{.L.T "nav.admin"}}</a>
-                    {{end}}
+                    <a href="/admin" class="whitespace-nowrap px-2 xl:px-3 py-2 text-sm font-medium rounded-md text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors">{{.L.T "nav.admin"}}</a>
                     {{end}}
                 </div>
+                {{end}}
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {{template "lang_switcher" .}}
-                <button id="theme-toggle" class="px-3 py-2 text-sm font-medium rounded-md transition-colors bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600" title="{{.L.T "nav.theme_toggle"}}">
+                <button id="theme-toggle" type="button" class="px-2 sm:px-3 py-1.5 sm:py-2 text-sm font-medium rounded-md transition-colors bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 shrink-0" title="{{.L.T "nav.theme_toggle"}}">
                     <span class="light-mode-text">🌙</span>
                     <span class="dark-mode-text" style="display:none;">☀️</span>
                 </button>
                 {{if .IsAuthenticated}}
-                <form action="/logout" method="POST" class="inline">
-                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">{{.L.T "nav.logout"}}</button>
+                <form action="/logout" method="POST" class="hidden sm:inline shrink-0">
+                    <button type="submit" class="whitespace-nowrap px-3 xl:px-4 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">{{.L.T "nav.logout"}}</button>
                 </form>
                 {{else}}
-                <a href="/login" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.login"}}</a>
-                <a href="/signup" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">{{.L.T "nav.signup"}}</a>
+                <a href="/login" class="hidden sm:inline-block whitespace-nowrap px-3 xl:px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">{{.L.T "nav.login"}}</a>
+                <a href="/signup" class="hidden sm:inline-block whitespace-nowrap px-3 xl:px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition-colors">{{.L.T "nav.signup"}}</a>
                 {{end}}
+                <button id="mobile-nav-toggle"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="mobile-nav-menu"
+                        aria-label="{{.L.T "nav.menu_toggle"}}"
+                        class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors cursor-pointer shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
             </div>
         </div>
+    </div>
+    <div id="mobile-nav-menu" hidden class="lg:hidden border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 space-y-1">
+        {{if .IsAuthenticated}}
+        <a href="/" class="block px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.dashboard"}}</a>
+        <a href="/new" class="block px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.new_quote"}}</a>
+        <a href="/quotes" class="block px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.quotes"}}</a>
+        <a href="/clients" class="block px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.clients"}}</a>
+        <a href="/settings" class="block px-3 py-2 text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.settings"}}</a>
+        {{if .IsAdmin}}
+        <a href="/admin" class="block px-3 py-2 text-sm font-medium rounded-md text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30">{{.L.T "nav.admin"}}</a>
+        {{end}}
+        <div class="sm:hidden pt-2 mt-2 border-t border-gray-200 dark:border-gray-700">
+            <form action="/logout" method="POST" class="block">
+                <button type="submit" class="w-full px-3 py-2 text-sm font-medium text-white bg-red-500 rounded-md hover:bg-red-600 transition-colors cursor-pointer">{{.L.T "nav.logout"}}</button>
+            </form>
+        </div>
+        {{else}}
+        <div class="sm:hidden flex flex-col gap-2">
+            <a href="/login" class="block px-3 py-2 text-center text-sm font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700">{{.L.T "nav.login"}}</a>
+            <a href="/signup" class="block px-3 py-2 text-center text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 transition-colors">{{.L.T "nav.signup"}}</a>
+        </div>
+        {{end}}
     </div>
 </nav>
 
@@ -59,6 +93,23 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
     });
+
+    var mobileToggle = document.getElementById('mobile-nav-toggle');
+    var mobileMenu = document.getElementById('mobile-nav-menu');
+    if (mobileToggle && mobileMenu) {
+        mobileToggle.addEventListener('click', function() {
+            var nextHidden = !mobileMenu.hidden;
+            mobileMenu.hidden = nextHidden;
+            mobileToggle.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !mobileMenu.hidden) {
+                mobileMenu.hidden = true;
+                mobileToggle.setAttribute('aria-expanded', 'false');
+                mobileToggle.focus({ preventScroll: true });
+            }
+        });
+    }
 
     var html = document.documentElement;
     var btn = document.getElementById('theme-toggle');

@@ -121,3 +121,28 @@ func TestTemplateFuncsSafeHTTPURLAndLinkLabel(t *testing.T) {
 		t.Errorf("linkLabel = %q", got)
 	}
 }
+
+func TestTemplateFuncsDict(t *testing.T) {
+	funcs := templateFuncs()
+	dict := funcs["dict"].(func(...any) (map[string]any, error))
+
+	m, err := dict("a", 1, "b", "two")
+	if err != nil {
+		t.Fatalf("dict returned unexpected error: %v", err)
+	}
+	if m["a"] != 1 || m["b"] != "two" {
+		t.Errorf("dict = %#v, want map[a:1 b:two]", m)
+	}
+
+	empty, err := dict()
+	if err != nil || len(empty) != 0 {
+		t.Errorf("dict() = (%#v, %v), want (empty map, nil)", empty, err)
+	}
+
+	if _, err := dict("odd"); err == nil {
+		t.Error("expected error for odd argument count")
+	}
+	if _, err := dict(123, "val"); err == nil {
+		t.Error("expected error for non-string key")
+	}
+}
