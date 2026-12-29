@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/gorilla/sessions v1.4.0
 	github.com/mattn/go-sqlite3 v1.14.55
-	github.com/signintech/gopdf v0.40.0
+	github.com/signintech/gopdf v0.41.0
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/crypto v0.62.0
 )
